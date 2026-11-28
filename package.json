@@ -61,8 +61,8 @@
     "@tik-choco/mistlib-web": ">=0.3.1-beta.4 <0.4.0"
   },
   "devDependencies": {
+    "@tik-choco/mistai": "^0.10.5",
     "@tik-choco/mistlib-web": "0.3.1-beta.4",
-    "@tik-choco/mistai": "github:tik-choco-lab/mistai",
     "typescript": "~6.0.2",
     "vitest": "^4.0.0"
   },
