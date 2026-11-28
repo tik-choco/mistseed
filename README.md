@@ -1,6 +1,30 @@
+<div align="center">
+
 # mistseed
 
+**Headless app foundation for browser apps on mistlib.**
+
+[![npm](https://img.shields.io/npm/v/@tik-choco/mistseed?logo=npm&logoColor=white&label=npm&color=cb3837)](https://www.npmjs.com/package/@tik-choco/mistseed)
+[![license](https://img.shields.io/badge/license-MPL--2.0-blue)](LICENSE)
+
+English · [日本語](README.ja.md) · [简体中文](README.zh.md)
+
+</div>
+
+---
+
 `@tik-choco/mistseed` is a headless TypeScript foundation for browser apps in the tik-choco P2P ecosystem. It shares one MistNode per page, the family discovery namespace, a same-origin notification bus, a DID identity and room-bound peer proofs. It has no UI or framework dependency.
+
+## Features
+
+|  |  |
+| --- | --- |
+| **One node per page** | Every part of an app shares a single MistNode, with room leases and per-room event routing |
+| **Shared discovery** | The family's signaling settings, so apps in the family find each other's peers |
+| **Notification bus** | Same-origin publish/subscribe over localStorage, BroadcastChannel and window events |
+| **DID identity** | One Ed25519 `did:key` shared across apps, with device delegation and code-based pairing |
+| **Peer proofs** | Bind a DID to a room and transport peer ID, verified against what the transport reports |
+| **mistai adapter** | Use the shared node as a `createNode` factory for `@tik-choco/mistai` |
 
 ## Install
 
@@ -99,3 +123,11 @@ Default legacy DID keys (read-only): `tc-linkai-did-identity-v1`, `tc-storage-di
 ## Development
 
 `npm install`, `npm run build`, `npx tsc --noEmit`, `npm test`, `npm pack --dry-run`. `@tik-choco/mistai` is a devDependency used only by the compatibility test. Only compiled `dist`, README, LICENSE and package metadata are packed.
+
+## Status
+
+Under active development; the API is not yet stable before 1.0. Storage keys and wire formats follow the existing protocol contracts and are not renamed.
+
+## License
+
+[Mozilla Public License 2.0](LICENSE)

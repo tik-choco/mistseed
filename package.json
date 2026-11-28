@@ -1,6 +1,6 @@
 {
   "name": "@tik-choco/mistseed",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": false,
   "description": "Headless app foundation for the tik-choco P2P ecosystem: shared node, signaling, bus, DID identity/delegation and peer proofs.",
   "type": "module",
