@@ -1,6 +1,7 @@
 name: Release
 
-# A push to main whose package.json version is not on npm yet publishes it (OIDC trusted publishing).
+# A push to main whose package.json version is not on npm yet stages it via OIDC trusted publishing;
+# it goes live once a maintainer approves it.
 on:
   push:
     branches: [main]
@@ -43,6 +44,12 @@ jobs:
         env:
           VERSION: ${{ steps.version.outputs.version }}
         run: |
+          set -o pipefail
           case "$VERSION" in *-*) tag=next ;; *) tag=latest ;; esac
-          npm publish --tag "$tag"
+          npm install -g npm@latest
+          # Staged: a maintainer approves it on npmjs.com (Staged Packages) or with `npm stage approve <id>`.
+          if ! npm stage publish . --tag "$tag" 2>&1 | tee stage.log; then
+            grep -q 'previously staged' stage.log && { echo "::notice::$VERSION is already staged; approve it on npmjs.com."; exit 0; }
+            exit 1
+          fi
           git tag "v$VERSION" && git push origin "v$VERSION"
