@@ -1,0 +1,224 @@
+import type { MistNode, MistNodeOptions } from "@tik-choco/mistlib-web";
+import { assertAppName } from "./app-name.js";
+import { mistSignalingConfig } from "./signaling.js";
+
+export interface NodeOptions {
+  app: string;
+  nodeIdKey?: string;
+  config?: MistNodeOptions;
+  onReady?: (node: MistNode) => void | Promise<void>;
+  onError?: (error: unknown) => void;
+}
+
+let options: NodeOptions | undefined;
+let locked = false;
+let pageNodeId: string | null = null;
+
+/** Configure once before resolving the page's node or node id. */
+export function configureNode(input: NodeOptions): void {
+  if (locked) throw new Error("Node configuration is already in use");
+  assertAppName(input.app);
+  if (input.nodeIdKey !== undefined && !input.nodeIdKey) throw new Error("nodeIdKey must not be empty");
+  options = { ...input };
+}
+
+function nodeOptions(): NodeOptions {
+  if (!options) throw new Error("Call configureNode() first");
+  locked = true;
+  return options;
+}
+
+export function currentNodeId(): string {
+  const { app, nodeIdKey = `${app}:node-id` } = nodeOptions();
+  if (!pageNodeId) {
+    // A localStorage id would collide with every other tab on the origin.
+    let id: string | null = null;
+    try { id = sessionStorage.getItem(nodeIdKey); } catch { /* storage unavailable */ }
+    if (!id) {
+      id = crypto.randomUUID();
+      try { sessionStorage.setItem(nodeIdKey, id); } catch { /* still stable within this page */ }
+    }
+    pageNodeId = id;
+  }
+  return pageNodeId;
+}
+
+// mistlib supports exactly one active browser node and one event callback per page.
+let node: MistNode | null = null;
+let initPromise: Promise<MistNode> | null = null;
+let generation = 0;
+let initGeneration = 0;
+let enabled = true;
+const disabled = new Set<() => void>();
+
+function initialized(value: MistNode): boolean {
+  // The runtime property is not yet exposed in mistlib-web's declarations.
+  return (value as MistNode & { initialized: boolean }).initialized;
+}
+
+export function networkEnabled(): boolean { return enabled; }
+
+function assertNetwork(): void {
+  if (!enabled) throw new Error("Networking is disabled");
+}
+
+export function onNetworkDisabled(callback: () => void): () => void {
+  disabled.add(callback);
+  return () => { disabled.delete(callback); };
+}
+
+export function setNetworkEnabled(value: boolean): void {
+  if (enabled === value) return;
+  enabled = value;
+  if (enabled) return;
+  generation++;
+  const errors: unknown[] = [];
+  // Release higher-level handles first, but always decommission the node.
+  for (const stop of [...disabled].reverse()) {
+    try { stop(); } catch (error) { errors.push(error); }
+  }
+  if (node) {
+    extraRooms.delete(node);
+    if (initialized(node)) node.leaveAllRooms();
+  }
+  if (errors.length) throw errors[0];
+}
+
+function assertGeneration(started: number): void {
+  if (started !== generation) throw new Error("Networking session changed");
+  assertNetwork();
+}
+
+export async function ensureNode(): Promise<MistNode> {
+  assertNetwork();
+  const settings = nodeOptions();
+  if (initPromise) {
+    if (initGeneration === generation) return initPromise;
+    await initPromise.catch(() => {});
+    return ensureNode();
+  }
+  if (node && initialized(node)) return node;
+  const started = initGeneration = generation;
+  const pending = (async () => {
+    const { MistNode } = await import("@tik-choco/mistlib-web");
+    assertGeneration(started);
+    const config = { ...mistSignalingConfig(), ...settings.config };
+    node ??= new MistNode(currentNodeId(), config);
+    try {
+      await node.init();
+      assertGeneration(started);
+      node.setConfig(config);
+      await settings.onReady?.(node);
+      assertGeneration(started);
+      return node;
+    } catch (error) {
+      // A stale init may have finished after the disable callback saw an uninitialized node.
+      if (initialized(node)) {
+        extraRooms.delete(node);
+        node.leaveAllRooms();
+      }
+      if (started === generation && enabled) {
+        try { settings.onError?.(error); } catch { /* preserve the initialization error */ }
+      }
+      throw error;
+    }
+  })();
+  initPromise = pending;
+  const clear = () => { if (initPromise === pending) initPromise = null; };
+  pending.then(clear, clear);
+  return pending;
+}
+
+export type RoomEventHandler = (eventType: number, fromId: string, payload: unknown) => void;
+const roomSubscribers = new Map<string, Set<RoomEventHandler>>();
+let dispatchInstalledOn: MistNode | null = null;
+
+function dispatchRoomEvent(eventType: number, fromId: string, payload: unknown, roomId: string): void {
+  if (roomId) {
+    for (const handler of roomSubscribers.get(roomId) ?? []) handler(eventType, fromId, payload);
+    return;
+  }
+  // Unattributed topology hints only request a room-local refresh; never fan out data.
+  if (![2, 3, 4, 5, 6, 8, 9].includes(eventType)) return;
+  for (const subs of roomSubscribers.values()) for (const handler of subs) handler(4, "", null);
+}
+
+export function subscribeRoom(roomId: string, handler: RoomEventHandler): () => void {
+  if (!node || !initialized(node)) throw new Error("subscribeRoom() called before ensureNode() resolved");
+  if (dispatchInstalledOn !== node) {
+    node.onEvent(dispatchRoomEvent);
+    dispatchInstalledOn = node;
+  }
+  let subs = roomSubscribers.get(roomId);
+  if (!subs) { subs = new Set(); roomSubscribers.set(roomId, subs); }
+  subs.add(handler);
+  return () => {
+    const current = roomSubscribers.get(roomId);
+    if (!current) return;
+    current.delete(handler);
+    if (!current.size) roomSubscribers.delete(roomId);
+  };
+}
+
+export function toBytes(payload: unknown): Uint8Array | null {
+  if (payload instanceof Uint8Array) return payload;
+  if (payload instanceof ArrayBuffer) return new Uint8Array(payload);
+  if (ArrayBuffer.isView(payload)) return new Uint8Array(payload.buffer, payload.byteOffset, payload.byteLength);
+  if (Array.isArray(payload) && payload.every(v => Number.isInteger(v) && v >= 0 && v <= 255)) return Uint8Array.from(payload);
+  return null;
+}
+
+export interface RoomLease { ready: Promise<void> | null; release(): void }
+export interface ExtraRoomNode {
+  joinRoom(room: string): void;
+  joinRoomAsync?: (room: string) => Promise<unknown>;
+  isRoomJoined?: (room: string) => boolean;
+  leaveRoom(room: string): void;
+}
+interface ExtraRoom { refs: number; owned: boolean; settled: boolean; ready: Promise<void> | null }
+const extraRooms = new WeakMap<ExtraRoomNode, Map<string, ExtraRoom>>();
+
+export function acquireRoom(roomId: string): RoomLease {
+  assertNetwork();
+  if (!node || !initialized(node)) throw new Error("acquireRoom() called before ensureNode() resolved");
+  return acquireExtraRoom(node, roomId);
+}
+
+/** Lower-level lease helper for an explicitly supplied node. */
+export function acquireExtraRoom(node: ExtraRoomNode, room: string): RoomLease {
+  let rooms = extraRooms.get(node);
+  if (!rooms) { rooms = new Map(); extraRooms.set(node, rooms); }
+  let shared = rooms.get(room);
+  // Map/entry identity fences late joins from a previous networking generation.
+  const cleanup = (entry: ExtraRoom) => {
+    if (entry.refs || !entry.settled || extraRooms.get(node) !== rooms || rooms.get(room) !== entry) return;
+    rooms.delete(room);
+    if (entry.owned) node.leaveRoom(room);
+  };
+  if (!shared) {
+    const owned = !node.isRoomJoined?.(room);
+    shared = { refs: 0, owned, settled: true, ready: null };
+    rooms.set(room, shared);
+    if (owned && node.joinRoomAsync) {
+      shared.settled = false;
+      const entry = shared;
+      try {
+        entry.ready = node.joinRoomAsync(room).then(() => { entry.settled = true; cleanup(entry); }, error => {
+          entry.settled = true;
+          if (extraRooms.get(node) === rooms && rooms.get(room) === entry) {
+            rooms.delete(room);
+            if (entry.owned) node.leaveRoom(room);
+          }
+          throw error;
+        });
+        void entry.ready.catch(() => {});
+      } catch (error) { rooms.delete(room); node.leaveRoom(room); throw error; }
+    } else if (owned) {
+      try { node.joinRoom(room); } catch (error) { rooms.delete(room); throw error; }
+    }
+  }
+  shared.refs++;
+  const entry = shared;
+  let active = true;
+  return { ready: entry.ready, release: () => { if (!active) return; active = false; entry.refs--; cleanup(entry); } };
+}

@@ -1,0 +1,72 @@
+{
+  "name": "@tik-choco/mistseed",
+  "version": "0.1.0",
+  "private": false,
+  "description": "Headless app foundation for the tik-choco P2P ecosystem: shared node, signaling, bus, DID identity/delegation and peer proofs.",
+  "type": "module",
+  "license": "MPL-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/tik-choco/mistseed.git"
+  },
+  "homepage": "https://github.com/tik-choco/mistseed#readme",
+  "bugs": {
+    "url": "https://github.com/tik-choco/mistseed/issues"
+  },
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./node": {
+      "types": "./dist/node.d.ts",
+      "default": "./dist/node.js"
+    },
+    "./mistai": {
+      "types": "./dist/mistai.d.ts",
+      "default": "./dist/mistai.js"
+    },
+    "./signaling": {
+      "types": "./dist/signaling.d.ts",
+      "default": "./dist/signaling.js"
+    },
+    "./bus": {
+      "types": "./dist/bus.d.ts",
+      "default": "./dist/bus.js"
+    },
+    "./manifest": {
+      "types": "./dist/manifest.d.ts",
+      "default": "./dist/manifest.js"
+    },
+    "./identity": {
+      "types": "./dist/identity.d.ts",
+      "default": "./dist/identity.js"
+    },
+    "./peer": {
+      "types": "./dist/peer.d.ts",
+      "default": "./dist/peer.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "test": "vitest run",
+    "prepare": "npm run build"
+  },
+  "peerDependencies": {
+    "@tik-choco/mistlib-web": ">=0.3.1-beta.4 <0.4.0"
+  },
+  "devDependencies": {
+    "@tik-choco/mistlib-web": "0.3.1-beta.4",
+    "@tik-choco/mistai": "github:tik-choco-lab/mistai",
+    "typescript": "~6.0.2",
+    "vitest": "^4.0.0"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}
