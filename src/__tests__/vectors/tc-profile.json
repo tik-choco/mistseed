@@ -1,0 +1,669 @@
+{
+  "spec": "tc:profile body",
+  "cases": [
+    {
+      "id": "minimal",
+      "input": {
+        "displayName": "例",
+        "updatedAt": 1785211800000
+      },
+      "expected": {
+        "accepted": true
+      }
+    },
+    {
+      "id": "complete",
+      "input": {
+        "displayName": "茶子 🧑‍🚀",
+        "bio": "一行目\n**二行目** <b>text</b>",
+        "color": "#00aaff",
+        "links": [
+          {
+            "url": "https://example.test/資料",
+            "label": "資料"
+          },
+          {
+            "url": "http://example.test/"
+          }
+        ],
+        "imageCid": "bafkreigh2akiscaildcqabsyg3dfr6chu3fgpregiymsck7e7aqa4s52zy",
+        "emoji": "👩‍💻",
+        "updatedAt": 1785211800000
+      },
+      "expected": {
+        "accepted": true
+      }
+    },
+    {
+      "id": "64-scalars-256-bytes",
+      "input": {
+        "displayName": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀",
+        "updatedAt": 1785211800000
+      },
+      "expected": {
+        "accepted": true
+      }
+    },
+    {
+      "id": "1000-scalars-4000-bytes",
+      "input": {
+        "displayName": "例",
+        "updatedAt": 1785211800000,
+        "bio": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀"
+      },
+      "expected": {
+        "accepted": true
+      }
+    },
+    {
+      "id": "eight-links",
+      "input": {
+        "displayName": "例",
+        "updatedAt": 1785211800000,
+        "links": [
+          {
+            "url": "https://example.test/0"
+          },
+          {
+            "url": "https://example.test/1"
+          },
+          {
+            "url": "https://example.test/2"
+          },
+          {
+            "url": "https://example.test/3"
+          },
+          {
+            "url": "https://example.test/4"
+          },
+          {
+            "url": "https://example.test/5"
+          },
+          {
+            "url": "https://example.test/6"
+          },
+          {
+            "url": "https://example.test/7"
+          }
+        ]
+      },
+      "expected": {
+        "accepted": true
+      }
+    },
+    {
+      "id": "url-512-bytes-label-32-scalars",
+      "input": {
+        "displayName": "例",
+        "updatedAt": 1785211800000,
+        "links": [
+          {
+            "url": "https://example.test/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "label": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀"
+          }
+        ]
+      },
+      "expected": {
+        "accepted": true
+      }
+    },
+    {
+      "id": "cid-128-characters",
+      "input": {
+        "displayName": "例",
+        "updatedAt": 1785211800000,
+        "imageCid": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "expected": {
+        "accepted": true
+      }
+    },
+    {
+      "id": "emoji-32-bytes",
+      "input": {
+        "displayName": "例",
+        "updatedAt": 1785211800000,
+        "emoji": "😀́́́́́́́́́́́́́́"
+      },
+      "expected": {
+        "accepted": true
+      }
+    },
+    {
+      "id": "flag-grapheme",
+      "input": {
+        "displayName": "例",
+        "updatedAt": 1785211800000,
+        "emoji": "🇯🇵"
+      },
+      "expected": {
+        "accepted": true
+      }
+    },
+    {
+      "id": "empty-optional-text",
+      "input": {
+        "displayName": "例",
+        "updatedAt": 1785211800000,
+        "bio": "",
+        "links": [
+          {
+            "url": "https://example.test/",
+            "label": ""
+          }
+        ]
+      },
+      "expected": {
+        "accepted": true
+      }
+    },
+    {
+      "id": "missing-displayName",
+      "input": {
+        "updatedAt": 1785211800000
+      },
+      "expected": {
+        "accepted": false,
+        "reason": "displayName"
+      }
+    },
+    {
+      "id": "blank-name",
+      "input": {
+        "displayName": "",
+        "updatedAt": 1785211800000
+      },
+      "expected": {
+        "accepted": false,
+        "reason": "displayName"
+      }
+    },
+    {
+      "id": "untrimmed-name",
+      "input": {
+        "displayName": "　例",
+        "updatedAt": 1785211800000
+      },
+      "expected": {
+        "accepted": false,
+        "reason": "displayName"
+      }
+    },
+    {
+      "id": "name-with-control",
+      "input": {
+        "displayName": "ab",
+        "updatedAt": 1785211800000
+      },
+      "expected": {
+        "accepted": false,
+        "reason": "displayName"
+      }
+    },
+    {
+      "id": "name-newline",
+      "input": {
+        "displayName": "a\nb",
+        "updatedAt": 1785211800000
+      },
+      "expected": {
+        "accepted": false,
+        "reason": "displayName"
+      }
+    },
+    {
+      "id": "65-scalars",
+      "input": {
+        "displayName": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀",
+        "updatedAt": 1785211800000
+      },
+      "expected": {
+        "accepted": false,
+        "reason": "displayName"
+      }
+    },
+    {
+      "id": "long-bio",
+      "input": {
+        "displayName": "例",
+        "updatedAt": 1785211800000,
+        "bio": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "expected": {
+        "accepted": false,
+        "reason": "bio"
+      }
+    },
+    {
+      "id": "uppercase-color",
+      "input": {
+        "displayName": "例",
+        "updatedAt": 1785211800000,
+        "color": "#FF0000"
+      },
+      "expected": {
+        "accepted": false,
+        "reason": "color"
+      }
+    },
+    {
+      "id": "short-color",
+      "input": {
+        "displayName": "例",
+        "updatedAt": 1785211800000,
+        "color": "#abc"
+      },
+      "expected": {
+        "accepted": false,
+        "reason": "color"
+      }
+    },
+    {
+      "id": "empty-links",
+      "input": {
+        "displayName": "例",
+        "updatedAt": 1785211800000,
+        "links": []
+      },
+      "expected": {
+        "accepted": false,
+        "reason": "links"
+      }
+    },
+    {
+      "id": "nine-links",
+      "input": {
+        "displayName": "例",
+        "updatedAt": 1785211800000,
+        "links": [
+          {
+            "url": "https://example.test/"
+          },
+          {
+            "url": "https://example.test/"
+          },
+          {
+            "url": "https://example.test/"
+          },
+          {
+            "url": "https://example.test/"
+          },
+          {
+            "url": "https://example.test/"
+          },
+          {
+            "url": "https://example.test/"
+          },
+          {
+            "url": "https://example.test/"
+          },
+          {
+            "url": "https://example.test/"
+          },
+          {
+            "url": "https://example.test/"
+          }
+        ]
+      },
+      "expected": {
+        "accepted": false,
+        "reason": "links"
+      }
+    },
+    {
+      "id": "url-513-bytes",
+      "input": {
+        "displayName": "例",
+        "updatedAt": 1785211800000,
+        "links": [
+          {
+            "url": "https://example.test/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          }
+        ]
+      },
+      "expected": {
+        "accepted": false,
+        "reason": "url"
+      }
+    },
+    {
+      "id": "url-relative",
+      "input": {
+        "displayName": "例",
+        "updatedAt": 1785211800000,
+        "links": [
+          {
+            "url": "/path"
+          }
+        ]
+      },
+      "expected": {
+        "accepted": false,
+        "reason": "url"
+      }
+    },
+    {
+      "id": "url-other-scheme",
+      "input": {
+        "displayName": "例",
+        "updatedAt": 1785211800000,
+        "links": [
+          {
+            "url": "ftp://example.test/"
+          }
+        ]
+      },
+      "expected": {
+        "accepted": false,
+        "reason": "url"
+      }
+    },
+    {
+      "id": "url-credentials",
+      "input": {
+        "displayName": "例",
+        "updatedAt": 1785211800000,
+        "links": [
+          {
+            "url": "https://user:pass@example.test/"
+          }
+        ]
+      },
+      "expected": {
+        "accepted": false,
+        "reason": "url"
+      }
+    },
+    {
+      "id": "url-empty-credentials",
+      "input": {
+        "displayName": "例",
+        "updatedAt": 1785211800000,
+        "links": [
+          {
+            "url": "https://@example.test/"
+          }
+        ]
+      },
+      "expected": {
+        "accepted": false,
+        "reason": "url"
+      }
+    },
+    {
+      "id": "url-whitespace",
+      "input": {
+        "displayName": "例",
+        "updatedAt": 1785211800000,
+        "links": [
+          {
+            "url": "https://example.test/a　b"
+          }
+        ]
+      },
+      "expected": {
+        "accepted": false,
+        "reason": "url"
+      }
+    },
+    {
+      "id": "url-missing-host",
+      "input": {
+        "displayName": "例",
+        "updatedAt": 1785211800000,
+        "links": [
+          {
+            "url": "https:///path"
+          }
+        ]
+      },
+      "expected": {
+        "accepted": false,
+        "reason": "url"
+      }
+    },
+    {
+      "id": "label-33-scalars",
+      "input": {
+        "displayName": "例",
+        "updatedAt": 1785211800000,
+        "links": [
+          {
+            "url": "https://example.test/",
+            "label": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀"
+          }
+        ]
+      },
+      "expected": {
+        "accepted": false,
+        "reason": "label"
+      }
+    },
+    {
+      "id": "cid-129-characters",
+      "input": {
+        "displayName": "例",
+        "updatedAt": 1785211800000,
+        "imageCid": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "expected": {
+        "accepted": false,
+        "reason": "imageCid"
+      }
+    },
+    {
+      "id": "cid-non-ascii",
+      "input": {
+        "displayName": "例",
+        "updatedAt": 1785211800000,
+        "imageCid": "日本語"
+      },
+      "expected": {
+        "accepted": false,
+        "reason": "imageCid"
+      }
+    },
+    {
+      "id": "cid-data-url",
+      "input": {
+        "displayName": "例",
+        "updatedAt": 1785211800000,
+        "imageCid": "data:image/png;base64,AA=="
+      },
+      "expected": {
+        "accepted": false,
+        "reason": "imageCid"
+      }
+    },
+    {
+      "id": "cid-key-bearing-ref",
+      "input": {
+        "displayName": "例",
+        "updatedAt": 1785211800000,
+        "imageCid": "bafkreigh2akiscaildcqabsyg3dfr6chu3fgpregiymsck7e7aqa4s52zy.__z59vPw7ern5OHe29jV0s_MycbDwL26t7SxrquopaI"
+      },
+      "expected": {
+        "accepted": false,
+        "reason": "imageCid"
+      }
+    },
+    {
+      "id": "emoji-two-graphemes",
+      "input": {
+        "displayName": "例",
+        "updatedAt": 1785211800000,
+        "emoji": "😀😀"
+      },
+      "expected": {
+        "accepted": false,
+        "reason": "emoji"
+      }
+    },
+    {
+      "id": "emoji-empty",
+      "input": {
+        "displayName": "例",
+        "updatedAt": 1785211800000,
+        "emoji": ""
+      },
+      "expected": {
+        "accepted": false,
+        "reason": "emoji"
+      }
+    },
+    {
+      "id": "emoji-over-32-bytes",
+      "input": {
+        "displayName": "例",
+        "updatedAt": 1785211800000,
+        "emoji": "😀́́́́́́́́́́́́́́́"
+      },
+      "expected": {
+        "accepted": false,
+        "reason": "emoji"
+      }
+    },
+    {
+      "id": "optional-null",
+      "input": {
+        "displayName": "例",
+        "updatedAt": 1785211800000,
+        "bio": null
+      },
+      "expected": {
+        "accepted": false,
+        "reason": "bio"
+      }
+    },
+    {
+      "id": "vrm-field",
+      "input": {
+        "displayName": "例",
+        "updatedAt": 1785211800000,
+        "vrmRef": "bafkreigh2akiscaildcqabsyg3dfr6chu3fgpregiymsck7e7aqa4s52zy.__z59vPw7ern5OHe29jV0s_MycbDwL26t7SxrquopaI"
+      },
+      "expected": {
+        "accepted": false,
+        "reason": "fields"
+      }
+    },
+    {
+      "id": "reserved-avatarCid",
+      "input": {
+        "displayName": "例",
+        "updatedAt": 1785211800000,
+        "avatarCid": "bafkreigh2akiscaildcqabsyg3dfr6chu3fgpregiymsck7e7aqa4s52zy"
+      },
+      "expected": {
+        "accepted": false,
+        "reason": "fields"
+      }
+    },
+    {
+      "id": "reserved-portrait",
+      "input": {
+        "displayName": "例",
+        "updatedAt": 1785211800000,
+        "portrait": "data:image/png;base64,AA=="
+      },
+      "expected": {
+        "accepted": false,
+        "reason": "fields"
+      }
+    },
+    {
+      "id": "reserved-avatarBase64",
+      "input": {
+        "displayName": "例",
+        "updatedAt": 1785211800000,
+        "avatarBase64": "AA=="
+      },
+      "expected": {
+        "accepted": false,
+        "reason": "fields"
+      }
+    },
+    {
+      "id": "reserved-avatarDataUrl",
+      "input": {
+        "displayName": "例",
+        "updatedAt": 1785211800000,
+        "avatarDataUrl": "data:image/png;base64,AA=="
+      },
+      "expected": {
+        "accepted": false,
+        "reason": "fields"
+      }
+    },
+    {
+      "id": "unknown-field-ignored",
+      "input": {
+        "displayName": "例",
+        "updatedAt": 1785211800000,
+        "pronouns": "they/them"
+      },
+      "expected": {
+        "accepted": true
+      }
+    },
+    {
+      "id": "unknown-link-field-ignored",
+      "input": {
+        "displayName": "例",
+        "updatedAt": 1785211800000,
+        "links": [
+          {
+            "url": "https://example.test/",
+            "rel": "me"
+          }
+        ]
+      },
+      "expected": {
+        "accepted": true
+      }
+    },
+    {
+      "id": "missing-updatedAt",
+      "input": {
+        "displayName": "例"
+      },
+      "expected": {
+        "accepted": false,
+        "reason": "updatedAt"
+      }
+    },
+    {
+      "id": "fractional-updatedAt",
+      "input": {
+        "displayName": "例",
+        "updatedAt": 1.5
+      },
+      "expected": {
+        "accepted": false,
+        "reason": "updatedAt"
+      }
+    },
+    {
+      "id": "negative-updatedAt",
+      "input": {
+        "displayName": "例",
+        "updatedAt": -1
+      },
+      "expected": {
+        "accepted": false,
+        "reason": "updatedAt"
+      }
+    },
+    {
+      "id": "unsafe-updatedAt",
+      "input": {
+        "displayName": "例",
+        "updatedAt": 9007199254740992
+      },
+      "expected": {
+        "accepted": false,
+        "reason": "updatedAt"
+      }
+    }
+  ]
+}

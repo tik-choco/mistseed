@@ -110,6 +110,53 @@ Choose the entry point according to your needs:
 
 For migration, sign using your legacy context and list the contexts you accept explicitly (for example `contexts: ["mistseed/peer-did/v1", "tc-linkai/peer-did/v1"]`). The root entry (`@tik-choco/mistseed`) re-exports every subpath.
 
+## `./avatar`
+
+- `sealAvatar(plain)` returns `{ bytes, key }`; `unsealAvatar(bytes, key?)` decrypts or reads a legacy plaintext avatar. `isSealedAvatar`, `SEALED_AVATAR_NAME`, `formatAvatarRef(cid, key?)`, `parseAvatarRef(value)` and `avatarRefCid(ref)` preserve TCAV v1 and `cid.base64url(key)` (a bare CID is legacy plaintext). Sealing protects stored transfers, not DRM. For these primitives and `withTimeout(task, ms)`, `bounded(task, ms)`, `AvatarUnavailableError` and `AVATAR_FETCH_TIMEOUT_MS`, `./avatar/core` needs no mistlib-web dependency.
+- `createAvatarSource(options?)` returns `get(cid)`, `publish(name, bytes, { pin?, fromVault? }?)`, `retain(cid)`, `release(cid)` and `clear()`. The default operations use the configured shared node and lazily import mistlib-web. Inject `fetch(cid)`, `store(name, bytes, pin, fromVault)`, `pin(cid, on)`, `networkEnabled()`, `offlineGet(cid)` and `offlinePin(cid, on)` to integrate an app's queue or local vault. Cache hits are shared read-only arrays. The instance-local LRU defaults to 48 MiB (32 MiB for coarse pointers) and 64 entries; override with `cacheBytes`, `maxEntries` and the per-waiter `timeoutMs` (30 s). Timeouts do not cancel transfers or reorder pin changes. `clear()` drops completed cache entries; late transfers may refill it. Vault publications skip caching (the default backend takes ownership of their buffers). An offline cache miss or pin change without a local backend rejects.
+
+## `./avatar/library`
+
+Same-origin IndexedDB library (`tc-vrm-library` v1) for [VRM avatar v1](https://github.com/tik-choco-lab/protocol/blob/main/docs/data-contracts/docs/vrm-avatar-v1.md). No mistlib-web dependency.
+
+- `openVrmLibrary({ indexedDB?, crypto?, budgetBytes?, dbName? })` returns a lazy library. `putLocal(bytes, { meta, name?, pin?, pending?, ... })` stores TCAV using a non-extractable AES-256-GCM key and returns `local:<SHA-256 checksum>` or `null`. Plaintext is limited to 50 MiB. `putForeign(cid, envelopeBytes, meta?)` stores the received TCAV unchanged under `cid:<cid>`, without a key or `vrmRef`. Ciphertext-only records with no catalog data omit the unknown checksum and `meta` until supplied. Header/size checks are not authentication; verify received bytes, keys and checksums before use.
+- `get(id)` returns local plaintext or foreign TCAV bytes (and refreshes LRU); `getMeta(id)`, `list({ origin? })` (entries include `storageId`), `remove(id)`, `touch(id)`, `setPinned(id, pin)` and `usage()` manage the library. Usage counts TCAV bytes; the default 200 MiB budget evicts only foreign models, atomically across tabs. `pin`/`pending` preserve upload state, not cache-eviction exemptions. All operations degrade to `null`, `false`, `[]` or zero usage on unavailable storage/crypto; plaintext is never persisted as a fallback.
+- `addAlias(kind, value, id)` / `resolveAlias(kind, value)` use `"checksum"`, `"cid"` or `"record"` (value `[appName, oldId]`); checksum aliases are created automatically. `normalizeVrmMeta(gltfJson)` extracts VRM 0.x/1.0 display metadata or returns `null` for unknown versions. Types include `VrmModelV1`, `VrmCatalogModelV1` and `LibraryMetadataV1`; keep `vrmRef` local, not in public catalogs. Legacy database readers/migration are left to each app.
+
+## `./envelope`
+
+[TC Signed Envelope v2](https://github.com/tik-choco-lab/protocol/blob/main/docs/data-contracts/docs/signed-envelope-v2.md) for signed JSON shared with mistl and other tc apps. No mistlib-web dependency.
+
+- `parseStrictJson(text | bytes)` rejects invalid UTF-8, BOMs, duplicate keys, lone surrogates and non-safe-integer numbers; `canonicalJson(value)` sorts keys by UTF-16 code units. Failures are `StrictJsonError`s with a `reason`.
+- `signEnvelope(signer, { kind: "record" | "peer", ... })` accepts a `DidIdentity` or `DidSigner`, an optional `DelegationV1` and generates the peer `nonce`. `envelopeSigningBytes(envelope)` is `tc-signed-envelope/v2\n` + canonical JSON without `signature`.
+- `verifyEnvelope(raw, context)` checks size, strict parse, schema, room/sender/recipient/freshness or the record's future limit, signature, delegation (at the record's `ts` or the peer's `now`) and replay, in that order. It returns `{ ok: true, leaf, person, delegated, envelope, digest }` or `{ ok: false, reason }`; a bad delegation never falls back to the leaf. Authorisation of the `type` is up to the app.
+- `createNonceCache({ capacity })`: call `admit(envelope, now)` only after authorisation; it refuses new entries rather than evicting live ones. `recordDigest(envelope)` and `compareRecords(a, b)` implement the `(rev, ts, digest)` merge order. Size limits are exported as `PEER_ENVELOPE_MAX_BYTES`, `RECORD_ENVELOPE_MAX_BYTES`, `ENVELOPE_ID_MAX_BYTES` and `ENVELOPE_DELEGATION_MAX_BYTES`.
+
+The protocol's cross-language test vectors are copied by `npm run sync-vectors` (`-- --check` to compare) and run by `npm test`. v1 wire and peer proofs are unchanged.
+
+## `./profile`
+
+[User profile v2](https://github.com/tik-choco-lab/protocol/blob/main/docs/data-contracts/docs/user-profile-v2.md) separates 2D `tc:profile` records from room-bound 3D `tc:avatar` peer messages. No mistlib-web dependency.
+
+- `validateProfileBody(body)` and `validateAvatarBody(body)` return `{ ok: true, body }` (a projection of the known fields) or `{ ok: false, reason }`. Keep the original signed JSON for verification and relay; the five reserved profile fields are rejected. The `ProfileBody` and `AvatarBody` types describe these projections.
+- `nextProfileRevision(previous, body, now)` creates a complete snapshot with `rev + 1` (initially 1) and a monotonic `updatedAt` only when the known content changes. Omitting an optional field clears it.
+- Source-specific `normalize…Profile(value)` functions convert legacy candidates, returning `{ body?, vrmRef?, inlineImage?, aliases }`: `normalizeTcLinkaiProfile`, `normalizeGdmWorldProfile`, `normalizeMistlIpcProfile` / `normalizeMistlPeerProfile`, `normalizeTcChatSharedProfile` / `normalizeTcChatPeerProfile`, `normalizeTcVrmViewerSharedProfile`, `normalizeTcVrsns2SharedProfile` / `normalizeTcVrsns2GameProfile`, `normalizeTcTravelProfile`, `normalizeTcStorageProfile`, `normalizeTcTownProfile`, `normalizeTcNoteProfile`, `normalizeTcNewsProfile` and `normalizeTcJukeboxProfile`. Invalid fields are omitted; inline images and VRM keys never enter the profile body. Verify signed legacy data under its original rules and let the owner sign a new v2 record before sharing.
+
+Body validation alone does not authorise an envelope, so use the signed-message helpers (all still without mistlib-web):
+
+- `buildProfileEnvelope(signer, { personId?, delegation?, previous?, body, now })` validates the body and signs the next `tc:profile` record (`recordId = personId`, `op: "put"`, `rev`/`updatedAt` from `nextProfileRevision`). It throws `ProfileError` (`reason` = a body reason or `"profile-size"` for more than 7,800 UTF-8 bytes) or `EnvelopeError`. To chain, pass `previous: { rev: envelope.rev, body: envelope.body }`.
+- `buildAvatarMessage(signer, { roomId, peerId, toPeerId?, body, delegation?, now })` signs a room-bound `tc:avatar` peer message after `validateAvatarBody`.
+- `acceptProfileRecord(raw, { now?, isKnownDigest? })` and `acceptAvatarMessage(raw, { roomId, senderPeerId, selfPeerId, now?, nonces? })` run `verifyEnvelope` and then the application rules, returning the `verifyEnvelope` success object plus the validated `body`, or `{ ok: false, reason }` with an envelope reason or one of `profile-authorisation`, `profile-size`, `avatar-authorisation`, `type`, or a body reason (`ref`, `displayName`, …). `acceptProfileEnvelope(raw, context)` does the same for either channel by `type`. Replay state stays yours: call `nonces.admit(envelope)` / register the digest only after you applied the message.
+- `publishSharedProfile(cid)`, `readSharedProfile()` and `subscribeSharedProfile(callback)` use the `user-profile` topic of the shared bus (localStorage key `tc-shared-user-profile-v1`, `meta: {}`). The CID is that of the latest signed `tc:profile` envelope JSON, which you store and verify yourself; the bus `from`/`updatedAt` prove nothing. Each takes optional `{ bus?, app? }` last.
+
+Keep VRM refs in room-bound peer messages, not the `user-profile` bus topic or relayed records.
+
+## `./profile/image`
+
+- `makeProfileImage(blob | bytes)` returns `{ bytes, mime }` after centre-cropping and encoding a square of at most 256 px and 128 KiB (WebP, JPEG fallback). Requires browser `createImageBitmap` and OffscreenCanvas or DOM canvas.
+- `sniffImage(bytes)` returns PNG/JPEG/WebP MIME or `null`; `await checkProfileImage(bytes)` returns `{ mime, width, height }` or `null` after checking the byte limit, magic bytes and decoded dimensions.
+- `createProfileImageSource({ fetch?, store?, timeoutMs? })` returns `get(cid)` and `publish(name, bytes, { pin? }?)` (pinned by default). Invalid assets reject; the entry loads without mistlib-web, and the default operations use the configured shared node lazily. Inject `fetch(cid, maxBytes)` to enforce the transfer limit in your backend and `store(name, bytes, pin)` to use your own store. The current mistlib `storage_get` API returns the whole array, so its size is checked immediately after retrieval, before decoding. Use the fallback emoji or initials when an image is unavailable.
+
 ## Compatibility
 
 These modules implement the tik-choco protocol's existing data contracts; no wire versions or keys are renamed.
@@ -124,6 +171,10 @@ These modules implement the tik-choco protocol's existing data contracts; no wir
 | `./identity` | `did-identity.md`: localStorage `tc-shared-did-identity-cid-v1` and `${app}-did-identity-v1`; mistlib record stored under name `tc-shared`. Migration reads the eight legacy keys listed below. |
 | `./identity/core` | `did-identity.md` and `did-delegation.md` v1 primitives: `tc-shared-did-delegation-v1` (localStorage) and the code-derived `tc-did-pair-…` pairing room; no mistlib-web dependency |
 | `./peer` | Room/transport-peer proof from `did-identity.md`, generalized context; delegation v1; no storage |
+| `./avatar` / `./avatar/core` | TCAV v1: five-byte header as AAD, 12-byte IV, AES-256-GCM ciphertext + tag; unpadded base64url key |
+| `./avatar/library` | `vrm-avatar-v1.md`: IndexedDB `tc-vrm-library` v1 (`models`, `metadata`, `keys`, `aliases`); no mistlib-web dependency |
+| `./envelope` | `signed-envelope-v2.md`: signing domain `tc-signed-envelope/v2`, canonical JSON, DelegationV1; no storage, no mistlib-web dependency |
+| `./profile` / `./profile/image` | `user-profile-v2.md`: `tc:profile` and `tc:avatar` bodies, signed record/peer helpers, CID-addressed profile images; storage key only via the `user-profile` bus topic |
 
 Default legacy DID keys (read-only): `tc-linkai-did-identity-v1`, `tc-storage-did-identity-v1`, `tc-chat-did-identity-v1`, `tc-vrm-viewer-did-identity-v1`, `tc-news-did-identity-v1`, `tc-vrsns2-did-identity-v1`, `tc-town-did-identity-v1`, `tc-lingo-did-identity-v1`. Own mirrors are writable. Shared-bus and manifest values rely on the same-origin trust boundary; they are not signed.
 

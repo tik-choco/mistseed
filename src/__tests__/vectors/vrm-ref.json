@@ -1,0 +1,190 @@
+{
+  "spec": "TCAV v1 vrmRef",
+  "cases": [
+    {
+      "id": "bare-cid",
+      "input": "bafkreigh2akiscaildcqabsyg3dfr6chu3fgpregiymsck7e7aqa4s52zy",
+      "expected": {
+        "accepted": true,
+        "ref": {
+          "cid": "bafkreigh2akiscaildcqabsyg3dfr6chu3fgpregiymsck7e7aqa4s52zy"
+        }
+      }
+    },
+    {
+      "id": "sealed-ref",
+      "input": "bafkreigh2akiscaildcqabsyg3dfr6chu3fgpregiymsck7e7aqa4s52zy.__z59vPw7ern5OHe29jV0s_MycbDwL26t7SxrquopaI",
+      "expected": {
+        "accepted": true,
+        "ref": {
+          "cid": "bafkreigh2akiscaildcqabsyg3dfr6chu3fgpregiymsck7e7aqa4s52zy",
+          "key": "__z59vPw7ern5OHe29jV0s_MycbDwL26t7SxrquopaI"
+        }
+      }
+    },
+    {
+      "id": "trimmed-legacy",
+      "input": " bafkreigh2akiscaildcqabsyg3dfr6chu3fgpregiymsck7e7aqa4s52zy ",
+      "expected": {
+        "accepted": true,
+        "ref": {
+          "cid": "bafkreigh2akiscaildcqabsyg3dfr6chu3fgpregiymsck7e7aqa4s52zy"
+        }
+      }
+    },
+    {
+      "id": "trimmed-sealed",
+      "input": "\tbafkreigh2akiscaildcqabsyg3dfr6chu3fgpregiymsck7e7aqa4s52zy.__z59vPw7ern5OHe29jV0s_MycbDwL26t7SxrquopaI\r\n",
+      "expected": {
+        "accepted": true,
+        "ref": {
+          "cid": "bafkreigh2akiscaildcqabsyg3dfr6chu3fgpregiymsck7e7aqa4s52zy",
+          "key": "__z59vPw7ern5OHe29jV0s_MycbDwL26t7SxrquopaI"
+        }
+      }
+    },
+    {
+      "id": "bare-128",
+      "input": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "expected": {
+        "accepted": true,
+        "ref": {
+          "cid": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        }
+      }
+    },
+    {
+      "id": "sealed-128",
+      "input": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.__z59vPw7ern5OHe29jV0s_MycbDwL26t7SxrquopaI",
+      "expected": {
+        "accepted": true,
+        "ref": {
+          "cid": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "key": "__z59vPw7ern5OHe29jV0s_MycbDwL26t7SxrquopaI"
+        }
+      }
+    },
+    {
+      "id": "allowed-alphabet",
+      "input": "cid:Ab_12-9",
+      "expected": {
+        "accepted": true,
+        "ref": {
+          "cid": "cid:Ab_12-9"
+        }
+      }
+    },
+    {
+      "id": "null",
+      "input": null,
+      "expected": {
+        "accepted": false,
+        "reason": "ref"
+      }
+    },
+    {
+      "id": "non-string",
+      "input": 3,
+      "expected": {
+        "accepted": false,
+        "reason": "ref"
+      }
+    },
+    {
+      "id": "empty",
+      "input": "",
+      "expected": {
+        "accepted": false,
+        "reason": "ref"
+      }
+    },
+    {
+      "id": "whitespace-only",
+      "input": "  ",
+      "expected": {
+        "accepted": false,
+        "reason": "ref"
+      }
+    },
+    {
+      "id": "internal-space",
+      "input": "a b",
+      "expected": {
+        "accepted": false,
+        "reason": "ref"
+      }
+    },
+    {
+      "id": "short-key",
+      "input": "bafkreigh2akiscaildcqabsyg3dfr6chu3fgpregiymsck7e7aqa4s52zy.short",
+      "expected": {
+        "accepted": false,
+        "reason": "ref"
+      }
+    },
+    {
+      "id": "noncanonical-key",
+      "input": "bafkreigh2akiscaildcqabsyg3dfr6chu3fgpregiymsck7e7aqa4s52zy.AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAB",
+      "expected": {
+        "accepted": false,
+        "reason": "ref"
+      }
+    },
+    {
+      "id": "padded-key",
+      "input": "bafkreigh2akiscaildcqabsyg3dfr6chu3fgpregiymsck7e7aqa4s52zy.__z59vPw7ern5OHe29jV0s_MycbDwL26t7SxrquopaI=",
+      "expected": {
+        "accepted": false,
+        "reason": "ref"
+      }
+    },
+    {
+      "id": "bare-129",
+      "input": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "expected": {
+        "accepted": false,
+        "reason": "ref"
+      }
+    },
+    {
+      "id": "sealed-129",
+      "input": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.__z59vPw7ern5OHe29jV0s_MycbDwL26t7SxrquopaI",
+      "expected": {
+        "accepted": false,
+        "reason": "ref"
+      }
+    },
+    {
+      "id": "two-dots",
+      "input": "bafkreigh2akiscaildcqabsyg3dfr6chu3fgpregiymsck7e7aqa4s52zy.__z59vPw7ern5OHe29jV0s_MycbDwL26t7SxrquopaI.__z59vPw7ern5OHe29jV0s_MycbDwL26t7SxrquopaI",
+      "expected": {
+        "accepted": false,
+        "reason": "ref"
+      }
+    },
+    {
+      "id": "no-cid",
+      "input": ".__z59vPw7ern5OHe29jV0s_MycbDwL26t7SxrquopaI",
+      "expected": {
+        "accepted": false,
+        "reason": "ref"
+      }
+    },
+    {
+      "id": "slash-cid",
+      "input": "a/b",
+      "expected": {
+        "accepted": false,
+        "reason": "ref"
+      }
+    },
+    {
+      "id": "non-ascii",
+      "input": "日本",
+      "expected": {
+        "accepted": false,
+        "reason": "ref"
+      }
+    }
+  ]
+}

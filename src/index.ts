@@ -5,3 +5,8 @@ export * from "./bus.js";
 export * from "./manifest.js";
 export * from "./identity.js";
 export * from "./peer.js";
+export * from "./avatar.js";
+export * from "./avatar/library.js";
+export * from "./envelope/index.js";
+export * from "./profile/index.js";
+export * from "./profile/image.js";

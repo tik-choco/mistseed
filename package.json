@@ -1,6 +1,6 @@
 {
   "name": "@tik-choco/mistseed",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "private": false,
   "description": "Headless app foundation for the tik-choco P2P ecosystem: shared node, signaling, bus, DID identity/delegation and peer proofs.",
   "type": "module",
@@ -51,6 +51,34 @@
     "./peer": {
       "types": "./dist/peer.d.ts",
       "default": "./dist/peer.js"
+    },
+    "./avatar": {
+      "types": "./dist/avatar.d.ts",
+      "default": "./dist/avatar.js"
+    },
+    "./avatar/core": {
+      "types": "./dist/avatar/index.d.ts",
+      "default": "./dist/avatar/index.js"
+    },
+    "./avatar/library": {
+      "types": "./dist/avatar/library.d.ts",
+      "default": "./dist/avatar/library.js"
+    },
+    "./avatar/library": {
+      "types": "./dist/avatar/library.d.ts",
+      "default": "./dist/avatar/library.js"
+    },
+    "./envelope": {
+      "types": "./dist/envelope/index.d.ts",
+      "default": "./dist/envelope/index.js"
+    },
+    "./profile": {
+      "types": "./dist/profile/index.d.ts",
+      "default": "./dist/profile/index.js"
+    },
+    "./profile/image": {
+      "types": "./dist/profile/image.d.ts",
+      "default": "./dist/profile/image.js"
     }
   },
   "files": [
@@ -60,6 +88,7 @@
     "build": "tsc -p tsconfig.build.json",
     "pretest": "npm run build",
     "test": "vitest run",
+    "sync-vectors": "node scripts/sync-vectors.mjs",
     "prepare": "npm run build"
   },
   "peerDependencies": {
@@ -73,6 +102,7 @@
   "devDependencies": {
     "@tik-choco/mistai": "^0.11.0-beta.3",
     "@tik-choco/mistlib-web": "0.3.1-beta.4",
+    "fake-indexeddb": "^6.2.8",
     "typescript": "~6.0.2",
     "vitest": "^4.0.0"
   },

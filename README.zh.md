@@ -103,6 +103,53 @@ createSharedBus(app).publish("activity", "", { did: proof.did });
 
 迁移时，请使用旧版上下文签名，并显式列出接受的上下文（例如 `contexts: ["mistseed/peer-did/v1", "tc-linkai/peer-did/v1"]`）。根入口（`@tik-choco/mistseed`）重新导出各子路径的全部内容。
 
+## `./avatar`
+
+- `sealAvatar(plain)` 返回 `{ bytes, key }`；`unsealAvatar(bytes, key?)` 解密或读取旧版明文形象。`isSealedAvatar`、`SEALED_AVATAR_NAME`、`formatAvatarRef(cid, key?)`、`parseAvatarRef(value)`、`avatarRefCid(ref)` 保持 TCAV v1 和 `cid.base64url(key)` 兼容（只有 CID 表示旧版明文）。密封保护已存储的传输数据，并非 DRM。这些原语以及 `withTimeout(task, ms)`、`bounded(task, ms)`、`AvatarUnavailableError`、`AVATAR_FETCH_TIMEOUT_MS` 也可从无需 mistlib-web 的 `./avatar/core` 导入。
+- `createAvatarSource(options?)` 返回 `get(cid)`、`publish(name, bytes, { pin?, fromVault? }?)`、`retain(cid)`、`release(cid)`、`clear()`。默认使用已配置的共享节点，延迟加载 mistlib-web；可注入 `fetch`、`store`、`pin`、`networkEnabled`、`offlineGet` 和 `offlinePin` 接入应用队列或本地存储。每个实例的 LRU 默认限制为 48 MiB（粗精度指针为 32 MiB）和 64 项，可通过 `cacheBytes`、`maxEntries`、`timeoutMs`（默认 30 秒）调整。返回的数组是共享只读数据。超时不会取消传输或改变 pin 操作顺序；`clear()` 仅清除已完成的缓存。从本地存储发布的数据不缓存（默认后端接管缓冲区所有权）。离线时若缓存未命中且无本地读取后端则拒绝；没有本地 pin 后端时 pin 操作也会拒绝。
+
+## `./avatar/library`
+
+[VRM 形象 v1](https://github.com/tik-choco-lab/protocol/blob/main/docs/data-contracts/docs/vrm-avatar-v1.md) 的同源 IndexedDB 模型库（`tc-vrm-library` v1），无需 mistlib-web。
+
+- `openVrmLibrary({ indexedDB?, crypto?, budgetBytes?, dbName? })` 返回延迟打开的模型库。`putLocal(bytes, { meta, name?, pin?, pending?, ... })` 使用不可导出的 AES-256-GCM 密钥加密为 TCAV，返回 `local:<SHA-256 checksum>` 或 `null`；明文不超过 50 MiB。`putForeign(cid, envelopeBytes, meta?)` 将收到的 TCAV 原样保存到 `cid:<cid>`，不保存密钥或 `vrmRef`。若尚无目录信息，省略未知的 checksum 与 `meta`。头部和大小检查不等于认证，使用前需验证收到的字节、密钥与 checksum。
+- `get(id)` 返回本地模型明文或外来 TCAV，并更新 LRU；`getMeta(id)`、`list({ origin? })`（条目包含 `storageId`）、`remove(id)`、`touch(id)`、`setPinned(id, pin)` 和 `usage()` 管理模型库。容量按 TCAV 字节计算，默认 200 MiB 预算仅针对外来模型，以跨标签页原子事务执行 LRU 淘汰。`pin` / `pending` 保留上传状态，并不阻止外来缓存淘汰。存储或加密 API 不可用时退化为 `null`、`false`、`[]` 或零用量；绝不回退到明文存储。
+- `addAlias(kind, value, id)` / `resolveAlias(kind, value)` 支持 `"checksum"`、`"cid"` 和 `"record"`（值为 `[appName, oldId]`）；自动创建 checksum 别名。`normalizeVrmMeta(gltfJson)` 规范化 VRM 0.x / 1.0 的显示元数据，无法识别版本时返回 `null`。类型包括 `VrmModelV1`、`VrmCatalogModelV1` 和 `LibraryMetadataV1`；`vrmRef` 仅限本地，不放入公开目录。旧数据库的读取和迁移由各应用负责。
+
+## `./envelope`
+
+与 mistl 等 tc 应用共享的签名 JSON 格式 [TC Signed Envelope v2](https://github.com/tik-choco-lab/protocol/blob/main/docs/data-contracts/docs/signed-envelope-v2.md)。无需 mistlib-web。
+
+- `parseStrictJson(text | bytes)` 拒绝无效 UTF-8、BOM、重复键、孤立代理项以及非安全整数的数值；`canonicalJson(value)` 按 UTF-16 码元顺序排序键。失败时抛出带 `reason` 的 `StrictJsonError`。
+- `signEnvelope(signer, { kind: "record" | "peer", ... })` 接受 `DidIdentity` 或 `DidSigner`、可选的 `DelegationV1`，并生成 peer 的 `nonce`。`envelopeSigningBytes(envelope)` 为 `tc-signed-envelope/v2\n` + 去掉 `signature` 的规范 JSON。
+- `verifyEnvelope(raw, context)` 依次检查大小、严格解析、结构、房间/发送方/接收方/时效或 record 的未来时间上限、签名、委托（record 按 `ts`，peer 按 `now`）和重放，返回 `{ ok: true, leaf, person, delegated, envelope, digest }` 或 `{ ok: false, reason }`。无效委托不会退回为 leaf 身份。各 `type` 的授权由应用负责。
+- `createNonceCache({ capacity })`：仅在授权后调用 `admit(envelope, now)`；容量不足时拒绝新条目，而不是淘汰仍有效的条目。`recordDigest(envelope)` 与 `compareRecords(a, b)` 实现 `(rev, ts, digest)` 合并顺序。大小上限导出为 `PEER_ENVELOPE_MAX_BYTES`、`RECORD_ENVELOPE_MAX_BYTES`、`ENVELOPE_ID_MAX_BYTES`、`ENVELOPE_DELEGATION_MAX_BYTES`。
+
+协议的跨语言测试向量通过 `npm run sync-vectors` 复制（仅比较用 `-- --check`），并由 `npm test` 运行。v1 wire 与 peer proof 保持不变。
+
+## `./profile`
+
+[用户资料 v2](https://github.com/tik-choco-lab/protocol/blob/main/docs/data-contracts/docs/user-profile-v2.md) 将 2D 的 `tc:profile` 记录与房间内 3D 的 `tc:avatar` peer 消息分离。无需 mistlib-web。
+
+- `validateProfileBody(body)` / `validateAvatarBody(body)` 返回 `{ ok: true, body }`（仅含已知字段）或 `{ ok: false, reason }`，对应类型为 `ProfileBody` / `AvatarBody`。忽略未知字段，但拒绝资料中的五个保留名称；签名验证和转发仍保留收到的原始 JSON。
+- `nextProfileRevision(previous, body, now)` 创建完整快照，`rev` 加 1（首次为 1），仅在已知内容变化时单调更新 `updatedAt`。省略可选字段表示清除。
+- 按来源选择的 `normalize…Profile(value)`（如 `normalizeTcLinkaiProfile`、`normalizeMistlIpcProfile`、`normalizeTcChatPeerProfile`）返回 `{ body?, vrmRef?, inlineImage?, aliases }`。省略无效字段，内联图像和 VRM ref 不进入资料正文。旧版签名数据须按原规范验证，再由本人签署新的 v2 记录后共享。
+
+仅验证正文不能授权信封，请使用签名消息辅助函数（均无需 mistlib-web）：
+
+- `buildProfileEnvelope(signer, { personId?, delegation?, previous?, body, now })` 验证正文并签署下一条 `tc:profile` 记录（`recordId = personId`、`op: "put"`，`rev`/`updatedAt` 来自 `nextProfileRevision`）。正文无效或含签名超过 7,800 UTF-8 字节时抛出 `ProfileError`（`reason` 为正文原因或 `"profile-size"`），结构问题抛出 `EnvelopeError`。连续更新时传入 `previous: { rev: envelope.rev, body: envelope.body }`。
+- `buildAvatarMessage(signer, { roomId, peerId, toPeerId?, body, delegation?, now })` 在 `validateAvatarBody` 之后签署绑定房间的 `tc:avatar` peer 消息。
+- `acceptProfileRecord(raw, { now?, isKnownDigest? })` / `acceptAvatarMessage(raw, { roomId, senderPeerId, selfPeerId, now?, nonces? })` 先执行 `verifyEnvelope`，再应用应用层规则，返回 `verifyEnvelope` 的成功对象加上已验证的 `body`；失败为 `{ ok: false, reason }`（信封原因、`profile-authorisation` / `profile-size` / `avatar-authorisation` / `type`，或正文原因）。`acceptProfileEnvelope(raw, context)` 按 `type` 同时处理两种通道。nonce、digest 的登记由调用方在应用之后进行（`nonces.admit(envelope)`）。
+- `publishSharedProfile(cid)` / `readSharedProfile()` / `subscribeSharedProfile(callback)` 使用共享总线的 `user-profile` 主题（localStorage 键 `tc-shared-user-profile-v1`，`meta: {}`）。CID 指向最新已签名的 `tc:profile` 信封 JSON，其存储与验证由调用方负责；总线的 `from` / `updatedAt` 不构成认证。末尾可选参数 `{ bus?, app? }`。
+
+VRM ref 只通过绑定到房间的 peer 消息发送，不放入 `user-profile` 总线或可中继的记录。
+
+## `./profile/image`
+
+- `makeProfileImage(blob | bytes)` 居中裁剪、缩小并重新编码，返回边长不超过 256 px、大小不超过 128 KiB 的正方形图像 `{ bytes, mime }`（优先 WebP，回退 JPEG）。需要浏览器的 `createImageBitmap` 与 OffscreenCanvas 或 DOM canvas。
+- `sniffImage(bytes)` 返回 PNG/JPEG/WebP 的 MIME 或 `null`；`await checkProfileImage(bytes)` 检查大小、magic bytes 与解码尺寸，返回 `{ mime, width, height }` 或 `null`。
+- `createProfileImageSource({ fetch?, store?, timeoutMs? })` 提供 `get(cid)` 和 `publish(name, bytes, { pin? }?)`（默认 pin），无效图像会被拒绝。无需 mistlib-web 即可加载入口，默认操作延迟使用已配置的共享节点。可注入 `fetch(cid, maxBytes)` 和 `store(name, bytes, pin)`；目前 `storage_get` 仅支持完整获取，因此默认在获取后、解码前检查字节上限。
+
 ## 兼容性
 
 这些模块实现 tik-choco 协议现有的数据契约，不会重命名 wire 版本或键。
@@ -117,6 +164,9 @@ createSharedBus(app).publish("activity", "", { did: proof.did });
 | `./identity` | `did-identity.md`：localStorage `tc-shared-did-identity-cid-v1` 和 `${app}-did-identity-v1`；mistlib 记录以 `tc-shared` 为名存储。迁移会读取下方列出的六个旧版键。 |
 | `./identity` 配对 | `did-delegation.md` v1：`tc-shared-did-delegation-v1`（localStorage）和由配对码派生的 `tc-did-pair-…` 配对房间 |
 | `./peer` | `did-identity.md` 中的房间/传输层节点证明，支持通用上下文；委托 v1；无存储 |
+| `./avatar/library` | `vrm-avatar-v1.md`：IndexedDB `tc-vrm-library` v1（`models`、`metadata`、`keys`、`aliases`）；无需 mistlib-web |
+| `./envelope` | `signed-envelope-v2.md`：签名域 `tc-signed-envelope/v2`、规范 JSON、DelegationV1；无存储，无需 mistlib-web |
+| `./profile` / `./profile/image` | `user-profile-v2.md`：`tc:profile` / `tc:avatar` 正文、CID 引用的图像；不新增存储键 |
 
 默认的旧版 DID 键（只读）：`tc-linkai-did-identity-v1`、`tc-storage-did-identity-v1`、`tc-chat-did-identity-v1`、`tc-vrm-viewer-did-identity-v1`、`tc-news-did-identity-v1`、`tc-vrsns2-did-identity-v1`。应用自身的镜像可写。共享总线和清单的值依赖同源信任边界，未进行签名。
 

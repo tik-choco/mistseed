@@ -103,6 +103,53 @@ createSharedBus(app).publish("activity", "", { did: proof.did });
 
 移行時は従来のコンテキストで署名し、受け入れるコンテキストを明示的に列挙すること（例: `contexts: ["mistseed/peer-did/v1", "tc-linkai/peer-did/v1"]`）。ルートエントリ（`@tik-choco/mistseed`）は全サブパスを再エクスポートする。
 
+## `./avatar`
+
+- `sealAvatar(plain)` は `{ bytes, key }` を返し、`unsealAvatar(bytes, key?)` は復号または従来の平文アバターを読み出す。`isSealedAvatar`、`SEALED_AVATAR_NAME`、`formatAvatarRef(cid, key?)`、`parseAvatarRef(value)`、`avatarRefCid(ref)` は TCAV v1 と `cid.base64url(key)` の互換性を維持する（CID のみなら従来の平文）。保存された転送データを保護するもので、DRM ではない。これらと `withTimeout(task, ms)`、`bounded(task, ms)`、`AvatarUnavailableError`、`AVATAR_FETCH_TIMEOUT_MS` は mistlib-web 不要の `./avatar/core` からも使える。
+- `createAvatarSource(options?)` は `get(cid)`、`publish(name, bytes, { pin?, fromVault? }?)`、`retain(cid)`、`release(cid)`、`clear()` を返す。既定では設定済みの共有ノードを使い、mistlib-web は遅延ロードする。`fetch`、`store`、`pin`、`networkEnabled`、`offlineGet`、`offlinePin` を注入してアプリのキューや保管庫と連携できる。LRU はインスタンスごとに既定 48 MiB（粗いポインターでは 32 MiB）、64 件。`cacheBytes`、`maxEntries`、`timeoutMs`（既定 30 秒）で変更できる。取得した配列は共有の読み取り専用。タイムアウトで転送や pin 操作は中断せず、`clear()` は完了済みキャッシュのみを消去する。保管庫からの公開はキャッシュしない（既定バックエンドはバッファーの所有権を取得）。オフラインでキャッシュにもローカルバックエンドにもないデータは取得できず、ローカル pin がなければ pin 操作も失敗する。
+
+## `./avatar/library`
+
+[VRM アバター v1](https://github.com/tik-choco-lab/protocol/blob/main/docs/data-contracts/docs/vrm-avatar-v1.md) の同一オリジン IndexedDB ライブラリ（`tc-vrm-library` v1）。mistlib-web は不要。
+
+- `openVrmLibrary({ indexedDB?, crypto?, budgetBytes?, dbName? })` は遅延オープンするライブラリを返す。`putLocal(bytes, { meta, name?, pin?, pending?, ... })` は非抽出可能な AES-256-GCM 鍵で TCAV 化し、`local:<SHA-256 checksum>` または `null` を返す。平文は 50 MiB 以下。`putForeign(cid, envelopeBytes, meta?)` は受信 TCAV を `cid:<cid>` にそのまま保存し、鍵や `vrmRef` は保存しない。カタログ情報が未取得の場合は不明な checksum と `meta` を省略する。ヘッダ・サイズの検査は認証ではないため、使用前に受信バイト・鍵・checksum を検証すること。
+- `get(id)` は自己モデルの平文または外来 TCAV を返し、LRU を更新する。`getMeta(id)`、`list({ origin? })`（各要素に `storageId`）、`remove(id)`、`touch(id)`、`setPinned(id, pin)`、`usage()` で管理する。容量は TCAV バイト数で計算し、既定 200 MiB の外来モデルだけをタブ間で整合して LRU 削除する。`pin` / `pending` はアップロード状態で、外来キャッシュの削除除外ではない。ストレージや暗号 API が利用できない場合は `null`、`false`、`[]`、または使用量 0 に縮退する。平文保存にフォールバックしない。
+- `addAlias(kind, value, id)` / `resolveAlias(kind, value)` は `"checksum"`、`"cid"`、`"record"`（値は `[appName, oldId]`）を扱う。checksum alias は自動生成する。`normalizeVrmMeta(gltfJson)` は VRM 0.x / 1.0 の表示用メタデータを正規化し、バージョン不明なら `null` を返す。型は `VrmModelV1`、`VrmCatalogModelV1`、`LibraryMetadataV1` など。`vrmRef` はローカル専用で、公開カタログには載せない。旧 DB の読み出し・移行は各アプリで行う。
+
+## `./envelope`
+
+mistl などの tc アプリと共有する署名付き JSON の [TC Signed Envelope v2](https://github.com/tik-choco-lab/protocol/blob/main/docs/data-contracts/docs/signed-envelope-v2.md)。mistlib-web は不要。
+
+- `parseStrictJson(text | bytes)` は不正な UTF-8、BOM、重複キー、孤立サロゲート、安全な整数以外の数値を拒否する。`canonicalJson(value)` はキーを UTF-16 コード単位順に並べる。失敗は `reason` 付きの `StrictJsonError`。
+- `signEnvelope(signer, { kind: "record" | "peer", ... })` は `DidIdentity` / `DidSigner`、任意の `DelegationV1` を受け取り、peer の `nonce` を生成する。`envelopeSigningBytes(envelope)` は `tc-signed-envelope/v2\n` + `signature` を除いた正規 JSON。
+- `verifyEnvelope(raw, context)` はサイズ、厳密パース、スキーマ、ルーム/送信元/宛先/鮮度または record の未来時刻、署名、委譲（record は `ts`、peer は `now` で評価）、再送の順に検査し、`{ ok: true, leaf, person, delegated, envelope, digest }` か `{ ok: false, reason }` を返す。無効な委譲を leaf に縮退させない。`type` ごとの認可はアプリ側で行う。
+- `createNonceCache({ capacity })`: `admit(envelope, now)` は認可後にだけ呼ぶ。容量不足時は有効なエントリを捨てずに新規を拒否する。`recordDigest(envelope)` と `compareRecords(a, b)` は `(rev, ts, digest)` のマージ順序。サイズ上限は `PEER_ENVELOPE_MAX_BYTES`、`RECORD_ENVELOPE_MAX_BYTES`、`ENVELOPE_ID_MAX_BYTES`、`ENVELOPE_DELEGATION_MAX_BYTES`。
+
+プロトコルの言語間テストベクターは `npm run sync-vectors`（比較のみは `-- --check`）でコピーし、`npm test` で実行する。v1 の wire と peer proof は変更しない。
+
+## `./profile`
+
+[ユーザープロフィール v2](https://github.com/tik-choco-lab/protocol/blob/main/docs/data-contracts/docs/user-profile-v2.md) は 2D の `tc:profile` レコードとルーム内 3D の `tc:avatar` peer メッセージを分離する。mistlib-web は不要。
+
+- `validateProfileBody(body)` / `validateAvatarBody(body)` は `{ ok: true, body }`（既知フィールドのみ）または `{ ok: false, reason }` を返す。型は `ProfileBody` / `AvatarBody`。未知フィールドは無視するがプロフィールの5予約名は拒否する。署名検証・中継には受信した元の JSON を保持する。
+- `nextProfileRevision(previous, body, now)` は完全なスナップショットを作り、`rev` を 1 増やす（初回1）。既知の内容が変更された場合のみ `updatedAt` を単調増加させる。optional フィールドの省略はクリアを意味する。
+- 出典別の `normalize…Profile(value)`（例: `normalizeTcLinkaiProfile`、`normalizeMistlIpcProfile`、`normalizeTcChatPeerProfile`）は `{ body?, vrmRef?, inlineImage?, aliases }` を返す。不正値は省略し、インライン画像と VRM ref は本文に入れない。署名付きレガシーは元の仕様で検証し、本人が新規 v2 に署名してから共有する。
+
+本文検証だけではエンベロープを認可できないため、署名付きメッセージ用ヘルパーを使う（いずれも mistlib-web 不要）。
+
+- `buildProfileEnvelope(signer, { personId?, delegation?, previous?, body, now })` は本文を検証し、次の `tc:profile` レコード（`recordId = personId`、`op: "put"`、`rev`/`updatedAt` は `nextProfileRevision`）に署名する。不正な本文や署名込み 7,800 UTF-8 バイト超は `ProfileError`（`reason` は本文の理由または `"profile-size"`）、構造上の問題は `EnvelopeError`。連続更新は `previous: { rev: envelope.rev, body: envelope.body }` を渡す。
+- `buildAvatarMessage(signer, { roomId, peerId, toPeerId?, body, delegation?, now })` は `validateAvatarBody` 後にルーム束縛の `tc:avatar` peer メッセージに署名する。
+- `acceptProfileRecord(raw, { now?, isKnownDigest? })` / `acceptAvatarMessage(raw, { roomId, senderPeerId, selfPeerId, now?, nonces? })` は `verifyEnvelope` の後にアプリ規則を適用し、`verifyEnvelope` の成功オブジェクトに検証済み `body` を加えて返す。失敗は `{ ok: false, reason }`（エンベロープの理由、`profile-authorisation` / `profile-size` / `avatar-authorisation` / `type`、または本文の理由）。`acceptProfileEnvelope(raw, context)` は `type` で両チャネルを扱う。nonce・digest の登録は適用後に呼び出し側が行う（`nonces.admit(envelope)`）。
+- `publishSharedProfile(cid)` / `readSharedProfile()` / `subscribeSharedProfile(callback)` は共有バスの `user-profile` トピック（localStorage キー `tc-shared-user-profile-v1`、`meta: {}`）を使う。CID は最新の署名済み `tc:profile` エンベロープ JSON のもので、保存と検証は呼び出し側が行う。バスの `from` / `updatedAt` は認証にならない。末尾に任意の `{ bus?, app? }` を取る。
+
+VRM ref はルームに束縛された peer メッセージでのみ送り、`user-profile` バスや中継レコードには載せない。
+
+## `./profile/image`
+
+- `makeProfileImage(blob | bytes)` は中央クロップ・縮小・再エンコードし、256 px 以下の正方形、128 KiB 以下の `{ bytes, mime }`（WebP、JPEG フォールバック）を返す。ブラウザの `createImageBitmap` と OffscreenCanvas または DOM canvas が必要。
+- `sniffImage(bytes)` は PNG/JPEG/WebP の MIME または `null`、`await checkProfileImage(bytes)` はサイズ・magic bytes・デコード寸法を検証して `{ mime, width, height }` または `null` を返す。
+- `createProfileImageSource({ fetch?, store?, timeoutMs? })` の `get(cid)` / `publish(name, bytes, { pin? }?)` は画像を検証し、不正な画像では reject する（既定で pin）。mistlib-web なしでも読み込め、既定処理は設定済み共有ノードを遅延利用する。独自の `fetch(cid, maxBytes)` / `store(name, bytes, pin)` を注入できる。現在の `storage_get` は一括取得のみなので、既定処理は取得直後・デコード前にバイト数を制限する。
+
 ## 互換性
 
 これらのモジュールは tik-choco プロトコルの既存のデータ仕様を実装する。wire バージョンやキーの名前は一切変更しない。
@@ -117,6 +164,9 @@ createSharedBus(app).publish("activity", "", { did: proof.did });
 | `./identity` | `did-identity.md`: localStorage `tc-shared-did-identity-cid-v1` と `${app}-did-identity-v1`。mistlib のレコードは `tc-shared` という名前で保存。移行時は下記 6 つの旧キーを読む |
 | `./identity` のペアリング | `did-delegation.md` v1: `tc-shared-did-delegation-v1`（localStorage）とコードから導出したペアリング用ルーム `tc-did-pair-…` |
 | `./peer` | `did-identity.md` のルームとトランスポートのピアに紐づく証明。コンテキストを一般化。委任 v1。ストレージなし |
+| `./avatar/library` | `vrm-avatar-v1.md`: IndexedDB `tc-vrm-library` v1（`models`、`metadata`、`keys`、`aliases`）。mistlib-web 不要 |
+| `./envelope` | `signed-envelope-v2.md`: 署名ドメイン `tc-signed-envelope/v2`、正規 JSON、DelegationV1。ストレージなし、mistlib-web 不要 |
+| `./profile` / `./profile/image` | `user-profile-v2.md`: `tc:profile` / `tc:avatar` 本文、CID 参照画像。新規ストレージキーなし |
 
 既定の旧 DID キー（読み取り専用）: `tc-linkai-did-identity-v1`、`tc-storage-did-identity-v1`、`tc-chat-did-identity-v1`、`tc-vrm-viewer-did-identity-v1`、`tc-news-did-identity-v1`、`tc-vrsns2-did-identity-v1`。アプリ自身のミラーは書き込み可能。共有バスとマニフェストの値は同一オリジンの信頼境界に依拠しており、署名されていない。
 
