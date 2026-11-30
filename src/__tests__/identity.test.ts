@@ -56,7 +56,7 @@ describe("shared DID identity", () => {
   });
 
   it("migrates the exact legacy keys, checking the calling app's mirror first", async () => {
-    expect(DEFAULT_LEGACY_KEYS).toEqual(["tc-linkai-did-identity-v1", "tc-storage-did-identity-v1", "tc-chat-did-identity-v1", "tc-vrm-viewer-did-identity-v1", "tc-news-did-identity-v1", "tc-vrsns2-did-identity-v1"]);
+    expect(DEFAULT_LEGACY_KEYS).toEqual(["tc-linkai-did-identity-v1", "tc-storage-did-identity-v1", "tc-chat-did-identity-v1", "tc-vrm-viewer-did-identity-v1", "tc-news-did-identity-v1", "tc-vrsns2-did-identity-v1", "tc-town-did-identity-v1", "tc-lingo-did-identity-v1"]);
     const storage = memoryStorage(), backend = memoryBackend(), identity = await createDidIdentity();
     storage.setItem("tc-chat-did-identity-v1", JSON.stringify(identity));
     expect(await ensureSharedDidIdentity({ app, backend, storage })).toEqual(identity);
@@ -66,6 +66,23 @@ describe("shared DID identity", () => {
     const own = await createDidIdentity(); storage.setItem(mirrorKey, JSON.stringify(own));
     expect(await ensureSharedDidIdentity({ app, storage })).toEqual(own);
     expect(storage.getItem("tc-chat-did-identity-v1")).toBe(JSON.stringify(identity));
+  });
+
+  it("migrates town and lingo mirrors without changing existing key precedence", async () => {
+    const existing = await createDidIdentity(), town = await createDidIdentity(), lingo = await createDidIdentity();
+    for (const [key, identity] of [["tc-town-did-identity-v1", town], ["tc-lingo-did-identity-v1", lingo]] as const) {
+      const storage = memoryStorage();
+      storage.setItem(key, JSON.stringify(identity));
+      expect(await ensureSharedDidIdentity({ app, storage })).toEqual(identity);
+    }
+    const storage = memoryStorage();
+    storage.setItem("tc-town-did-identity-v1", JSON.stringify(town));
+    storage.setItem("tc-lingo-did-identity-v1", JSON.stringify(lingo));
+    storage.setItem("tc-vrsns2-did-identity-v1", JSON.stringify(existing));
+    expect(await ensureSharedDidIdentity({ app, storage })).toEqual(existing);
+    expect(await ensureSharedDidIdentity({ app: "another-app", storage })).toEqual(existing);
+    storage.removeItem("tc-vrsns2-did-identity-v1");
+    expect(await ensureSharedDidIdentity({ app: "third-app", storage })).toEqual(town);
   });
 
   it("honors custom legacy keys and keeps a stable mirror without a backend", async () => {

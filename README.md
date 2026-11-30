@@ -32,7 +32,7 @@ English · [日本語](README.ja.md) · [简体中文](README.zh.md)
 npm install @tik-choco/mistseed @tik-choco/mistlib-web
 ```
 
-The only peer dependency is `@tik-choco/mistlib-web` 0.3.1-beta.4 or compatible 0.3.x. Use a browser with Web Crypto Ed25519, Web Storage and mistlib's browser runtime. The bus and manifest do not initialize mistlib.
+The optional peer dependency `@tik-choco/mistlib-web` 0.3.1-beta.4 or compatible 0.3.x is needed for shared-node networking. Identity-only consumers can install just `@tik-choco/mistseed` and import `@tik-choco/mistseed/identity/core`, which uses Web Crypto Ed25519 and Web Storage without the mistlib browser runtime or types. The package root (`.`) also requires `@tik-choco/mistlib-web` types.
 
 ## Quick start
 
@@ -83,19 +83,26 @@ Pass optional `{ raw, connected, disconnected }` event codes as the second argum
 
 ## `./identity`
 
+Choose the entry point according to your needs:
+
+- `@tik-choco/mistseed/identity/core` (`./identity/core`) exports the pure did:key, signing (including `DidSigner`), delegation, signed wire, pairing and delegation store primitives. It does not require `@tik-choco/mistlib-web`; low-level pairing accepts a caller-provided transport.
+- `@tik-choco/mistseed/identity` (`./identity`) re-exports the core primitives and adds shared identity storage, node-backed storage and pairing helpers. Install `@tik-choco/mistlib-web` when using this convenience entry.
+
 `ensureSharedDidIdentity({ app, backend?, storage?, legacyKeys? })` resolves the shared CID record when a backend is supplied, then the app's own mirror and legacy keys, then generates a DID. It best-effort persists the result and writes the mirror. With no backend, resolution is local-only. `legacyKeys` replaces the default migration list, not the app's own mirror. `getStoredDidIdentity({ app, storage? })` reads that mirror synchronously; optional storage is a `getItem`/`setItem` implementation.
 
 `await nodeStorageBackend({ retrieve? })` supplies `storage_add`/`storage_get` through the shared node, returning `undefined` if unavailable. A custom `retrieve(cid)` can use an application's download queue. The persisted identity contains the private key: keep it within the same-origin storage trust boundary; never put its CID or record on the notification bus or on the wire.
 
 `pairWithDevice({ code, leaf, app, timeoutMs?, createNode? })` runs the did-delegation.md pairing exchange with a device holding the root key (for example `mistl key pair`), verifies the delegation for `leaf`, saves it and returns it. `createNode` defaults to `createSharedMistaiNode`. `pairWithMistl` is an alias. `pairingError(error)` maps failures to `"code" | "timeout" | "rejected" | "network" | "failed"`.
 
-`./identity` is the canonical TypeScript implementation of `did-identity.md` and `did-delegation.md`. It is wire-compatible with `@tik-choco/mistai/identity` (a compatibility test covers both directions) and with mistl's Rust port. It exports the same names, signatures, storage keys and error codes:
+`./identity/core` contains the canonical TypeScript implementation of `did-identity.md` and `did-delegation.md`. Its DID identity, delegation and pairing primitives are wire-compatible with `@tik-choco/mistai/identity` (a compatibility test covers both directions) and with mistl's Rust port:
 
 - did:key — `createDidIdentity`, `parseStoredDidIdentity`, `publicDidIdentity`, `signStringWithDidIdentity`, `verifyStringWithDid`, `publicKeyMultibaseFromEd25519`, `didKeyFromEd25519PublicKey`, `didKeyFromPublicKeyMultibase`, `ed25519PublicKeyFromDidKey`, `isEd25519DidKey`; types `DidIdentity`, `PublicDidIdentity`.
 - Delegation — `DelegationV1`, `delegationSigningPayload`, `signDelegation`, `verifyDelegation`, `parseDelegation`, `stableStringify`.
 - Shared store (localStorage `tc-shared-did-delegation-v1`) — `SHARED_DELEGATION_KEY`, `loadDelegation`, `saveDelegation`, `clearDelegation`, `loadDelegationFor`, `subscribeDelegation`.
 - Signed wire — `signWireWithDelegation`, `verifyWire`, `resolveWireSender`, `ResolvedSender`.
 - Pairing — `normalizePairingCode`, `formatPairingCode`, `generatePairingCode`, `pairingRoomId`, `pairingMacKey`, `computePairingMac`, `requestDelegation`, `RequestDelegationOptions`, `PairRequest`, `PairResponse`, `PairError`. Failures are `IdentityError`s with `code` `INVALID_PAIRING_CODE`, `PAIRING_TIMEOUT`, `PAIRING_REJECTED` (remote code in `details.code`), `PAIRING_INVALID_DELEGATION` or `JOIN_FAILED`.
+
+`signStringWithDidIdentity`, `signDelegation`, `signWireWithDelegation` and `./peer`'s `signPeerProof` accept either a `DidIdentity` or a `DidSigner` (also exported as `PeerIdentitySigner`). A signer has a `did` and an async `sign(payload: Uint8Array): Promise<Uint8Array>` method returning a raw 64-byte Ed25519 signature. String payloads are encoded as UTF-8 and signatures remain unpadded base64url. Use `await didSignerFromIdentity(identity)` to reuse a cached, non-extractable private key imported from PKCS8, or `didSignerFromCryptoKey(did, privateKey)` to wrap an existing Ed25519 `CryptoKey` without exporting it. The caller must supply the DID corresponding to the signing key.
 
 ## `./peer`
 
@@ -110,15 +117,15 @@ These modules implement the tik-choco protocol's existing data contracts; no wir
 | Module | Contract / storage |
 | --- | --- |
 | `./node` | One page-wide MistNode; sessionStorage `${app}:node-id` (or `nodeIdKey`) |
-| `./signaling` | `reference/mistSignaling.ts`: `nostr_auto` mode (meets `nostr` peers; protocol reference still says `nostr`), public `tik-choco-v1` / `tik-choco-public-v1` invite pair; no storage |
+| `./signaling` | Canonical discovery settings: `nostr_auto` mode (meets `nostr` peers; protocol reference still says `nostr`), public `tik-choco-v1` / `tik-choco-public-v1` invite pair; no storage |
 | `./mistai` | `MistNodeLike` adapter (mistai-compatible shape); no additional storage keys |
 | `./bus` | `SHARED_BUS.md` v1: localStorage `tc-shared-<topic>-v1`, BroadcastChannel `tc-shared-bus-v1`, window event `tc-shared-bus-local-update` |
 | `./manifest` | `app-manifest.md` v1: localStorage `tc-app-manifest:<app>` |
-| `./identity` | `did-identity.md`: localStorage `tc-shared-did-identity-cid-v1` and `${app}-did-identity-v1`; mistlib record stored under name `tc-shared`. Migration reads the six legacy keys listed below. |
-| `./identity` pairing | `did-delegation.md` v1: `tc-shared-did-delegation-v1` (localStorage) and the code-derived `tc-did-pair-…` pairing room |
+| `./identity` | `did-identity.md`: localStorage `tc-shared-did-identity-cid-v1` and `${app}-did-identity-v1`; mistlib record stored under name `tc-shared`. Migration reads the eight legacy keys listed below. |
+| `./identity/core` | `did-identity.md` and `did-delegation.md` v1 primitives: `tc-shared-did-delegation-v1` (localStorage) and the code-derived `tc-did-pair-…` pairing room; no mistlib-web dependency |
 | `./peer` | Room/transport-peer proof from `did-identity.md`, generalized context; delegation v1; no storage |
 
-Default legacy DID keys (read-only): `tc-linkai-did-identity-v1`, `tc-storage-did-identity-v1`, `tc-chat-did-identity-v1`, `tc-vrm-viewer-did-identity-v1`, `tc-news-did-identity-v1`, `tc-vrsns2-did-identity-v1`. Own mirrors are writable. Shared-bus and manifest values rely on the same-origin trust boundary; they are not signed.
+Default legacy DID keys (read-only): `tc-linkai-did-identity-v1`, `tc-storage-did-identity-v1`, `tc-chat-did-identity-v1`, `tc-vrm-viewer-did-identity-v1`, `tc-news-did-identity-v1`, `tc-vrsns2-did-identity-v1`, `tc-town-did-identity-v1`, `tc-lingo-did-identity-v1`. Own mirrors are writable. Shared-bus and manifest values rely on the same-origin trust boundary; they are not signed.
 
 ## Development
 

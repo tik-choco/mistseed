@@ -2,6 +2,7 @@
 import { describe, expect, it, vi } from "vitest";
 import * as theirs from "@tik-choco/mistai/identity";
 import * as ours from "../identity/index.js";
+import { peerDidPayload, signPeerProof } from "../peer.js";
 import type { MistNodeLike as TheirNode } from "@tik-choco/mistai";
 import type { MistNodeLike as OurNode } from "../mist-node.js";
 
@@ -9,8 +10,13 @@ const CODES = ["ABCDEFGH1JK1MN0P", "0000000000000000", "ZZZZZZZZZZZZZZZZ"];
 const hex = (bytes: Uint8Array) => Array.from(bytes, b => b.toString(16).padStart(2, "0")).join("");
 
 describe("compatibility with @tik-choco/mistai/identity", () => {
-  it("exports every mistai identity name", () => {
-    expect(Object.keys(ours)).toEqual(expect.arrayContaining(Object.keys(theirs)));
+  // mistai-only layers built on the primitives (peer auth, capabilities, mistl signing) are not ported.
+  const MISTAI_ONLY = /cap|hello|peer_?auth|mistl|nodeIdForDid|revokeApplies/i;
+
+  it("exports every mistai identity primitive name", () => {
+    const shared = Object.keys(theirs).filter(name => !MISTAI_ONLY.test(name));
+    expect(shared.length).toBeGreaterThan(30);
+    expect(Object.keys(ours)).toEqual(expect.arrayContaining(shared));
     expect(ours.SHARED_DELEGATION_KEY).toBe(theirs.SHARED_DELEGATION_KEY);
   });
 
@@ -42,6 +48,29 @@ describe("compatibility with @tik-choco/mistai/identity", () => {
     expect(await theirs.resolveWireSender(fromOurs)).toEqual(expected);
     expect(await ours.verifyWire({ ...fromTheirs, text: "x" })).toBe(false);
     expect(await theirs.verifyWire({ ...fromOurs, text: "x" })).toBe(false);
+  });
+
+  it("produces byte-identical signatures with legacy, external and CryptoKey signers", async () => {
+    const root = await theirs.createDidIdentity(), leaf = await theirs.createDidIdentity();
+    const rootSigner = await ours.didSignerFromIdentity(root);
+    const privateKey = await crypto.subtle.importKey("pkcs8", Uint8Array.from(atob(leaf.privateKeyPkcs8), ch => ch.charCodeAt(0)), "Ed25519", false, ["sign"]);
+    const leafSigner = ours.didSignerFromCryptoKey(leaf.did, privateKey);
+    const external: ours.PeerIdentitySigner = { did: leaf.did, sign: payload => leafSigner.sign(payload) };
+    const opts = { now: new Date("2026-01-01T00:00:00.000Z") };
+    const delegation = await theirs.signDelegation(root, leaf.did, opts);
+    expect(await ours.signDelegation(root, leaf.did, opts)).toEqual(delegation);
+    expect(await ours.signDelegation(rootSigner, leaf.did, opts)).toEqual(delegation);
+    const fields = { fromId: leaf.did, text: "日本語 🌱", type: "example" };
+    const legacyWire = await theirs.signWireWithDelegation(fields, leaf, delegation);
+    const binding = { room: "room", peerId: "peer", delegation };
+    const didSig = await theirs.signStringWithDidIdentity(leaf, peerDidPayload(binding.room, binding.peerId));
+    for (const signer of [leaf, leafSigner, external, await ours.didSignerFromIdentity(leaf)]) {
+      for (const payload of ["", "ASCII", "日本語 🌱\n"]) {
+        expect(await ours.signStringWithDidIdentity(signer, payload)).toBe(await theirs.signStringWithDidIdentity(leaf, payload));
+      }
+      expect(await ours.signWireWithDelegation(fields, signer, delegation)).toEqual(legacyWire);
+      expect(await signPeerProof(signer, binding)).toEqual({ did: leaf.did, didSig, delegation });
+    }
   });
 
   it("derives identical pairing rooms, keys, MACs and normalization", async () => {

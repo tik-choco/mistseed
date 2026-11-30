@@ -1,5 +1,5 @@
 // DelegationV1 per did-delegation.md; must stay byte-compatible with mistl's delegation.rs.
-import { isEd25519DidKey, signStringWithDidIdentity, verifyStringWithDid, type DidIdentity } from "./didKey.js";
+import { isEd25519DidKey, signStringWithDidIdentity, verifyStringWithDid, type DidIdentity, type DidSigner } from "./didKey.js";
 import { stableStringify } from "./stableStringify.js";
 
 export type DelegationV1 = {
@@ -34,7 +34,7 @@ export function delegationSigningPayload(d: Omit<DelegationV1, "sig"> & { sig?: 
 }
 
 /** Default TTL is 60 days. */
-export async function signDelegation(rootIdentity: DidIdentity, leaf: string, opts?: { ttlMs?: number; now?: Date | number }): Promise<DelegationV1> {
+export async function signDelegation(rootIdentity: DidIdentity | DidSigner, leaf: string, opts?: { ttlMs?: number; now?: Date | number }): Promise<DelegationV1> {
   const nowMs = resolveNow(opts?.now);
   const ttlMs = opts?.ttlMs ?? DEFAULT_TTL_MS;
   const unsigned: Omit<DelegationV1, "sig"> = { v: 1, root: rootIdentity.did, leaf, iat: new Date(nowMs).toISOString(), exp: new Date(nowMs + ttlMs).toISOString() };

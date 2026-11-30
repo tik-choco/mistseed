@@ -1,4 +1,4 @@
-import { isEd25519DidKey, signStringWithDidIdentity, verifyStringWithDid, verifyDelegation, type DidIdentity, type DelegationV1 } from "./identity/index.js";
+import { isEd25519DidKey, signStringWithDidIdentity, verifyStringWithDid, verifyDelegation, type DidIdentity, type DidSigner, type DelegationV1 } from "./identity/index.js";
 
 export const PEER_DID_CONTEXT = "mistseed/peer-did/v1";
 export const DEFAULT_PROOF_MAX_BYTES = 7800;
@@ -11,7 +11,7 @@ export function peerDidPayload(room: string, peerId: string, context = PEER_DID_
   return `${context}\n${room}\n${peerId}`;
 }
 
-export async function signPeerProof(identity: DidIdentity, { room, peerId, context = PEER_DID_CONTEXT, delegation }: SignPeerProofOptions): Promise<PeerDidProof> {
+export async function signPeerProof(identity: DidIdentity | DidSigner, { room, peerId, context = PEER_DID_CONTEXT, delegation }: SignPeerProofOptions): Promise<PeerDidProof> {
   const didSig = await signStringWithDidIdentity(identity, peerDidPayload(room, peerId, context));
   return delegation?.leaf === identity.did ? { did: identity.did, didSig, delegation } : { did: identity.did, didSig };
 }

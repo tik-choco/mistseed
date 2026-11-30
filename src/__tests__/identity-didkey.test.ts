@@ -1,6 +1,11 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { createDidIdentity, didKeyFromEd25519PublicKey, didKeyFromPublicKeyMultibase, ed25519PublicKeyFromDidKey, isEd25519DidKey,
-  parseStoredDidIdentity, publicDidIdentity, publicKeyMultibaseFromEd25519, signStringWithDidIdentity, stableStringify, verifyStringWithDid } from "../identity/index.js";
+  didSignerFromCryptoKey, didSignerFromIdentity, parseStoredDidIdentity, publicDidIdentity, publicKeyMultibaseFromEd25519, signStringWithDidIdentity, stableStringify, verifyStringWithDid } from "@tik-choco/mistseed/identity/core";
+
+// Importing/using the published core entry must not load networking modules.
+vi.mock("../../dist/node.js", () => { throw new Error("Unexpected node import"); });
+vi.mock("../../dist/mistai.js", () => { throw new Error("Unexpected mistai adapter import"); });
+vi.mock("@tik-choco/mistlib-web", () => { throw new Error("Unexpected wrapper import"); });
 
 describe("did:key", () => {
   it("creates an Ed25519 identity whose did round-trips through the multibase key", async () => {
@@ -23,6 +28,64 @@ describe("did:key", () => {
     expect(await verifyStringWithDid(identity.did, "payload!", sig)).toBe(false);
     expect(await verifyStringWithDid(other.did, "payload", sig)).toBe(false);
     expect(await verifyStringWithDid("did:web:example.com", "payload", sig)).toBe(false);
+  });
+
+  it("reuses one non-extractable key across legacy calls and concurrent signer conversions", async () => {
+    const identity = await createDidIdentity();
+    const importKey = vi.spyOn(crypto.subtle, "importKey");
+    try {
+      const [a, b, legacy] = await Promise.all([
+        didSignerFromIdentity(identity), didSignerFromIdentity(identity), signStringWithDidIdentity(identity, "payload"),
+      ]);
+      expect(a.did).toBe(identity.did);
+      expect(b.did).toBe(identity.did);
+      expect(await signStringWithDidIdentity(a, "payload")).toBe(legacy);
+      expect(await signStringWithDidIdentity(b, "payload")).toBe(legacy);
+      expect(await signStringWithDidIdentity(identity, "payload")).toBe(legacy);
+      expect(importKey).toHaveBeenCalledOnce();
+      expect(importKey.mock.calls[0]).toMatchObject(["pkcs8", expect.any(ArrayBuffer), { name: "Ed25519" }, false, ["sign"]]);
+      const key = await importKey.mock.results[0].value;
+      expect(key.extractable).toBe(false);
+      await expect(crypto.subtle.exportKey("pkcs8", key)).rejects.toThrow();
+    } finally { importKey.mockRestore(); }
+  });
+
+  it("does not reuse a stale cached key after a legacy identity's key changes", async () => {
+    const identity = await createDidIdentity(), replacement = await createDidIdentity();
+    const original = await signStringWithDidIdentity(identity, "payload");
+    Object.assign(identity, replacement);
+    const updated = await signStringWithDidIdentity(identity, "payload");
+    expect(updated).not.toBe(original);
+    expect(await verifyStringWithDid(replacement.did, "payload", updated)).toBe(true);
+  });
+
+  it("allows retrying a failed key import", async () => {
+    const identity = await createDidIdentity();
+    const importKey = vi.spyOn(crypto.subtle, "importKey").mockRejectedValueOnce(new Error("import failed"));
+    try {
+      await expect(didSignerFromIdentity(identity)).rejects.toThrow("import failed");
+      const signature = await signStringWithDidIdentity(identity, "payload");
+      expect(importKey).toHaveBeenCalledTimes(2);
+      expect(await verifyStringWithDid(identity.did, "payload", signature)).toBe(true);
+    } finally { importKey.mockRestore(); }
+  });
+
+  it("signs with a generated non-extractable key and no PKCS8 material", async () => {
+    const { publicKey, privateKey } = await crypto.subtle.generateKey("Ed25519", false, ["sign", "verify"]) as CryptoKeyPair;
+    const did = didKeyFromEd25519PublicKey(new Uint8Array(await crypto.subtle.exportKey("raw", publicKey)));
+    const signer = didSignerFromCryptoKey(did, privateKey);
+    expect(privateKey.extractable).toBe(false);
+    expect(signer).not.toHaveProperty("privateKeyPkcs8");
+    const sign = vi.spyOn(signer, "sign");
+    const payload = "日本語 🌱";
+    const signature = await signStringWithDidIdentity(signer, payload);
+    expect(sign).toHaveBeenCalledExactlyOnceWith(new TextEncoder().encode(payload));
+    expect(signature).toMatch(/^[A-Za-z0-9_-]{86}$/);
+    expect(await verifyStringWithDid(did, payload, signature)).toBe(true);
+    // A structural signer may carry other metadata, including legacy storage fields.
+    const withMetadata = { ...signer, privateKeyPkcs8: undefined };
+    expect(await signStringWithDidIdentity(withMetadata, payload)).toBe(signature);
+    await expect(signStringWithDidIdentity({ did, sign: async () => new Uint8Array(63) }, payload)).rejects.toThrow(/64-byte/);
   });
 
   it("rejects non-Ed25519 and malformed keys", () => {

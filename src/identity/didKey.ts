@@ -10,6 +10,16 @@ export type PublicDidIdentity = {
 };
 export type DidIdentity = PublicDidIdentity & { privateKeyPkcs8: string };
 
+/** External Ed25519 signer (e.g. a non-extractable CryptoKey). */
+export interface DidSigner {
+  did: string;
+  /** Returns the raw 64-byte Ed25519 signature over `payload`. */
+  sign(payload: Uint8Array): Promise<Uint8Array>;
+}
+
+/** Compatible with the peer identity signer interface. */
+export type PeerIdentitySigner = DidSigner;
+
 const ed25519Algorithm = { name: "Ed25519" };
 const ed25519PublicKeyMulticodec = new Uint8Array([0xed, 0x01]);
 const base58Alphabet = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
@@ -63,10 +73,52 @@ export function publicDidIdentity(identity: DidIdentity): PublicDidIdentity {
   return { did: identity.did, method: identity.method, keyType: identity.keyType, publicKeyMultibase: identity.publicKeyMultibase, createdAt: identity.createdAt };
 }
 
-export async function signStringWithDidIdentity(identity: DidIdentity, payload: string): Promise<string> {
-  const privateKey = await globalThis.crypto.subtle.importKey("pkcs8", toArrayBuffer(base64ToBytes(identity.privateKeyPkcs8)), ed25519Algorithm, false, ["sign"]);
-  const signature = new Uint8Array(await globalThis.crypto.subtle.sign(ed25519Algorithm, privateKey, encoder.encode(payload)));
+/** Wraps an existing Ed25519 private key without exporting it. `did` must identify its public key. */
+export function didSignerFromCryptoKey(did: string, privateKey: CryptoKey): DidSigner {
+  return {
+    did,
+    async sign(payload) {
+      return new Uint8Array(await globalThis.crypto.subtle.sign(ed25519Algorithm, privateKey, toArrayBuffer(payload)));
+    },
+  };
+}
+
+// Cache in-flight imports too, without keeping discarded identities alive.
+const importedKeys = new WeakMap<DidIdentity, { pkcs8: string; key: Promise<CryptoKey> }>();
+
+/** Imports the legacy private key once per identity object, as non-extractable. */
+export async function didSignerFromIdentity(identity: DidIdentity): Promise<DidSigner> {
+  const { did, privateKeyPkcs8: pkcs8 } = identity;
+  let cached = importedKeys.get(identity);
+  if (!cached || cached.pkcs8 !== pkcs8) {
+    const key = globalThis.crypto.subtle.importKey("pkcs8", toArrayBuffer(base64ToBytes(pkcs8)), ed25519Algorithm, false, ["sign"]);
+    cached = { pkcs8, key };
+    importedKeys.set(identity, cached);
+  }
+  try {
+    return didSignerFromCryptoKey(did, await cached.key);
+  } catch (error) {
+    // Allow retry after an unsuccessful import, but don't evict a replacement key.
+    if (importedKeys.get(identity) === cached) importedKeys.delete(identity);
+    throw error;
+  }
+}
+
+/** Signs UTF-8 payload bytes, returning the original unpadded base64url format. */
+export async function signStringWithDidIdentity(identity: DidIdentity | DidSigner, payload: string): Promise<string> {
+  const signer = isDidSigner(identity) ? identity : await didSignerFromIdentity(identity);
+  const signature = await signer.sign(encoder.encode(payload));
+  if (!(signature instanceof Uint8Array) || signature.length !== 64) throw new TypeError("DidSigner must return a 64-byte Ed25519 signature as a Uint8Array");
   return toBase64Url(bytesToBase64(signature));
+}
+
+function isDidSigner(identity: DidIdentity | DidSigner): identity is DidSigner {
+  if (typeof identity === "object" && identity !== null) {
+    // Legacy identities may have unrelated methods; their PKCS8 key takes precedence.
+    if ("privateKeyPkcs8" in identity && typeof identity.privateKeyPkcs8 === "string") return false;
+    if (typeof identity.did === "string" && "sign" in identity && typeof identity.sign === "function") return true;
+  }
+  throw new TypeError("Expected a DidIdentity or DidSigner");
 }
 
 export async function verifyStringWithDid(did: string, payload: string, signature: string): Promise<boolean> {

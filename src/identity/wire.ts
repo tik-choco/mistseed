@@ -1,5 +1,5 @@
 // Signed wire messages carrying an optional delegation inside the signed payload (did-delegation.md).
-import { isEd25519DidKey, signStringWithDidIdentity, verifyStringWithDid, type DidIdentity } from "./didKey.js";
+import { isEd25519DidKey, signStringWithDidIdentity, verifyStringWithDid, type DidIdentity, type DidSigner } from "./didKey.js";
 import { verifyDelegation, type DelegationV1 } from "./delegation.js";
 import { stableStringify } from "./stableStringify.js";
 
@@ -19,7 +19,7 @@ function signingPayload(wire: Record<string, unknown>): string {
 }
 
 /** Signs every field, including `delegation` when given, so it cannot be stripped or swapped. */
-export async function signWireWithDelegation(fields: Record<string, unknown> & { fromId: string }, identity: DidIdentity, delegation?: DelegationV1): Promise<Record<string, unknown>> {
+export async function signWireWithDelegation(fields: Record<string, unknown> & { fromId: string }, identity: DidIdentity | DidSigner, delegation?: DelegationV1): Promise<Record<string, unknown>> {
   if (identity.did !== fields.fromId) throw new Error("wire fromId does not match the local DID identity");
   const wire: Record<string, unknown> = { ...fields };
   delete wire.signature;

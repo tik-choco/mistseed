@@ -44,6 +44,10 @@
       "types": "./dist/identity.d.ts",
       "default": "./dist/identity.js"
     },
+    "./identity/core": {
+      "types": "./dist/identity/index.d.ts",
+      "default": "./dist/identity/index.js"
+    },
     "./peer": {
       "types": "./dist/peer.d.ts",
       "default": "./dist/peer.js"
@@ -54,14 +58,20 @@
   ],
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
+    "pretest": "npm run build",
     "test": "vitest run",
     "prepare": "npm run build"
   },
   "peerDependencies": {
     "@tik-choco/mistlib-web": ">=0.3.1-beta.4 <0.4.0"
   },
+  "peerDependenciesMeta": {
+    "@tik-choco/mistlib-web": {
+      "optional": true
+    }
+  },
   "devDependencies": {
-    "@tik-choco/mistai": "^0.10.5",
+    "@tik-choco/mistai": "^0.11.0-beta.3",
     "@tik-choco/mistlib-web": "0.3.1-beta.4",
     "typescript": "~6.0.2",
     "vitest": "^4.0.0"
