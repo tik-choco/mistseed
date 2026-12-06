@@ -108,6 +108,14 @@ createSharedBus(app).publish("activity", "", { did: proof.did });
 - `sealAvatar(plain)` は `{ bytes, key }` を返し、`unsealAvatar(bytes, key?)` は復号または従来の平文アバターを読み出す。`isSealedAvatar`、`SEALED_AVATAR_NAME`、`formatAvatarRef(cid, key?)`、`parseAvatarRef(value)`、`avatarRefCid(ref)` は TCAV v1 と `cid.base64url(key)` の互換性を維持する（CID のみなら従来の平文）。保存された転送データを保護するもので、DRM ではない。これらと `withTimeout(task, ms)`、`bounded(task, ms)`、`AvatarUnavailableError`、`AVATAR_FETCH_TIMEOUT_MS` は mistlib-web 不要の `./avatar/core` からも使える。
 - `createAvatarSource(options?)` は `get(cid)`、`publish(name, bytes, { pin?, fromVault? }?)`、`retain(cid)`、`release(cid)`、`clear()` を返す。既定では設定済みの共有ノードを使い、mistlib-web は遅延ロードする。`fetch`、`store`、`pin`、`networkEnabled`、`offlineGet`、`offlinePin` を注入してアプリのキューや保管庫と連携できる。LRU はインスタンスごとに既定 48 MiB（粗いポインターでは 32 MiB）、64 件。`cacheBytes`、`maxEntries`、`timeoutMs`（既定 30 秒）で変更できる。取得した配列は共有の読み取り専用。タイムアウトで転送や pin 操作は中断せず、`clear()` は完了済みキャッシュのみを消去する。保管庫からの公開はキャッシュしない（既定バックエンドはバッファーの所有権を取得）。オフラインでキャッシュにもローカルバックエンドにもないデータは取得できず、ローカル pin がなければ pin 操作も失敗する。
 
+### VRM の利用条件（`./avatar`）
+
+- `normalizeVrmMeta(gltfJson)` は VRM 0.x / 1.0 の表示用メタデータを読み取る。`./avatar/library` からも使える。`projectVrmMeta(value)` はライブラリ形式のメタデータを検証する。
+- `classifyVrmUsage(meta, terms?)` は `{ selfUse, distribute, reasons }` を返す。値は `"allowed"` / `"denied"` / `"unknown"` で、不明を許可とは扱わない。`terms`（`VrmTermsV1`: `selfUse`、`redistribution`、`commercial`、`modification`、`sexualExpression`、`violentExpression`、`url`、`note`）は購入したモデルなどの個別規約。制限を足すか、メタデータが決めていない項目を確定させることはできるが、メタデータの「不可」を覆すことはできない（食い違うときは厳しいほう）。VRM 0.x には再配布の項目がないため、常に配布不可。理由は `redistribution-not-in-vrm0` などの固定コードで返す。
+- `chooseVrmDisplayMode(usage)` は `"share-model"`（本体を共有）、`"local-only-with-fallback"`（自分の画面だけに表示し、相手には許諾された `fallbackAvatar` を見せる）、`"blocked"`（自分での利用も不可）を返す。
+- `vrmUsageItems(meta, { terms?, credit?, lang? })` は VRoid Hub の利用条件の項目（`avatar`、`sexual`、`violent`、`commercial`、`redistribution`、`modification`、`credit`）を英語・日本語・中国語で返す（`lang`: `"en"`、`"ja"`、`"zh"` または `"ja-JP"` などのタグ）。ここで扱うメタデータには性的・暴力表現の項目がないため、個別規約で示されない限り「記載なし」になる。
+- `VrmModelV1` に任意項目 `source`（購入元）、`terms`、`credit`、`fallbackAvatar`（`{ ref, name?, licenseName?, licenseUrl? }`。共有が許諾されたモデルを指す ref）を追加した。これらがない既存のレコードもそのまま読め、後の書き込みで省略した場合はライブラリが以前の値を保つ。購入元や規約は非公開にしたい場合があるため、その場合は公開カタログに載せない。
+
 ## `./avatar/library`
 
 [VRM アバター v1](https://github.com/tik-choco-lab/protocol/blob/main/docs/data-contracts/docs/vrm-avatar-v1.md) の同一オリジン IndexedDB ライブラリ（`tc-vrm-library` v1）。mistlib-web は不要。

@@ -3,11 +3,11 @@
 import { formatAvatarRef, parseAvatarRef } from "./index.js";
 import { hexLower } from "../identity/bytes.js";
 import { isEd25519DidKey } from "../identity/didKey.js";
-import { projectVrmMeta } from "./vrm-meta.js";
+import { projectVrmCredit, projectVrmFallbackAvatar, projectVrmMeta, projectVrmSource, projectVrmTerms } from "./vrm-meta.js";
 import type { VrmCatalogModelV1, VrmModelV1, VrmMetaV1 } from "./vrm-meta.js";
 
 export { normalizeVrmMeta } from "./vrm-meta.js";
-export type { VrmModelV1, VrmCatalogModelV1, VrmMetaV1 } from "./vrm-meta.js";
+export type { VrmModelV1, VrmCatalogModelV1, VrmMetaV1, VrmSourceV1, VrmTermsV1, VrmCreditV1, VrmFallbackAvatarV1 } from "./vrm-meta.js";
 
 export const VRM_LIBRARY_DB_NAME = "tc-vrm-library";
 export const VRM_LIBRARY_DB_VERSION = 1;
@@ -217,6 +217,15 @@ function projectFields(input: ForeignVrmModelInput | LocalVrmModelInput, previou
   if (isCid(thumbCid)) model.thumbCid = thumbCid;
   if (typeof ownerDid === "string" && isEd25519DidKey(ownerDid)) model.ownerDid = ownerDid;
   if (meta) model.meta = meta;
+  // Optional fields: absent in older records, and kept from the previous record when the input omits them.
+  const source = projectVrmSource(input.source) ?? projectVrmSource(previous?.source);
+  const terms = projectVrmTerms(input.terms) ?? projectVrmTerms(previous?.terms);
+  const credit = projectVrmCredit(input.credit) ?? projectVrmCredit(previous?.credit);
+  const fallbackAvatar = projectVrmFallbackAvatar(input.fallbackAvatar) ?? projectVrmFallbackAvatar(previous?.fallbackAvatar);
+  if (source) model.source = source;
+  if (terms) model.terms = terms;
+  if (credit) model.credit = credit;
+  if (fallbackAvatar) model.fallbackAvatar = fallbackAvatar;
   return model;
 }
 

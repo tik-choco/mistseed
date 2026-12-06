@@ -11,6 +11,8 @@ const coreTypes = normalize(resolve("dist/identity/index.d.ts"));
 const coreDir = normalize(resolve("dist/identity")) + "/";
 const transport = normalize(resolve("dist/mist-node.js"));
 const isCoreModule = (id: string) => normalize(id).startsWith(coreDir) || normalize(id) === transport;
+const avatar = "@tik-choco/mistseed/avatar";
+const avatarEntry = normalize(resolve("dist/avatar.js"));
 const avatarCore = "@tik-choco/mistseed/avatar/core";
 const avatarCoreEntry = normalize(resolve("dist/avatar/index.js"));
 const avatarCoreTypes = normalize(resolve("dist/avatar/index.d.ts"));
@@ -19,7 +21,8 @@ const library = "@tik-choco/mistseed/avatar/library";
 const libraryEntry = normalize(resolve("dist/avatar/library.js"));
 const libraryTypes = normalize(resolve("dist/avatar/library.d.ts"));
 const metaEntry = normalize(resolve("dist/avatar/vrm-meta.js"));
-const isAvatarCoreModule = (id: string) => (normalize(id).startsWith(avatarCoreDir) && ![libraryEntry, metaEntry].includes(normalize(id))) || normalize(id) === normalize(resolve("dist/identity/bytes.js"));
+const usageEntry = normalize(resolve("dist/avatar/vrm-usage.js"));
+const isAvatarCoreModule = (id: string) => (normalize(id).startsWith(avatarCoreDir) && ![libraryEntry, metaEntry, usageEntry].includes(normalize(id))) || normalize(id) === normalize(resolve("dist/identity/bytes.js"));
 const isLibraryModule = (id: string) => isAvatarCoreModule(id) || [libraryEntry, metaEntry, normalize(resolve("dist/identity/didKey.js"))].includes(normalize(id));
 const envelope = "@tik-choco/mistseed/envelope";
 const envelopeEntry = normalize(resolve("dist/envelope/index.js"));
@@ -38,8 +41,9 @@ const imageTypes = normalize(resolve("dist/profile/image.d.ts"));
 const profileBusDeps = ["bus", "app-name"].map(name => normalize(resolve(`dist/${name}.js`)));
 const isProfileModule = (id: string) => (normalize(id).startsWith(profileDir) && normalize(id) !== imageEntry) || isAvatarCoreModule(id) ||
   isEnvelopeModule(id) || profileBusDeps.includes(normalize(id));
-const imageDefaultDeps = ["node", "app-name", "signaling"].map(name => normalize(resolve(`dist/${name}.js`)));
-const isImageModule = (id: string) => normalize(id) === imageEntry || isProfileModule(id) || imageDefaultDeps.includes(normalize(id));
+const nodeDeps = ["node", "app-name", "signaling"].map(name => normalize(resolve(`dist/${name}.js`)));
+const isImageModule = (id: string) => normalize(id) === imageEntry || isProfileModule(id) || nodeDeps.includes(normalize(id));
+const isAvatarModule = (id: string) => isAvatarCoreModule(id) || [avatarEntry, metaEntry, usageEntry, ...nodeDeps].includes(normalize(id));
 const optionalPeer = "@tik-choco/mistlib-web";
 const options: ts.CompilerOptions = {
   target: ts.ScriptTarget.ES2022,
@@ -169,6 +173,20 @@ it("bundles the published identity core with unresolved imports treated as error
 
 it("bundles the published avatar core with unresolved imports treated as errors", async () => {
   await bundleCore(avatarCore, avatarCoreEntry, isAvatarCoreModule);
+});
+
+it("loads the published avatar usage helpers without the optional peer", async () => {
+  const { output } = await bundleCore(avatar, avatarEntry, isAvatarModule, true);
+  expect(output).toHaveLength(1);
+  const chunk = output[0];
+  if (chunk.type !== "chunk") throw new Error("Expected an ESM chunk");
+  expect(chunk.imports).toEqual([]);
+  const moduleUrl = "data:text/javascript;charset=utf-8," + encodeURIComponent(chunk.code);
+  const loaded = await import(/* @vite-ignore */ moduleUrl) as typeof import("../avatar.js");
+  const meta = loaded.normalizeVrmMeta({ metaVersion: "0", allowedUserName: "Everyone" });
+  expect(loaded.chooseVrmDisplayMode(loaded.classifyVrmUsage(meta))).toBe("local-only-with-fallback");
+  expect(loaded.vrmUsageItems(meta, { lang: "ja" }).find(item => item.id === "redistribution"))
+    .toMatchObject({ label: "再配布", verdict: "denied" });
 });
 
 it("bundles and loads the published avatar library without the optional peer", async () => {

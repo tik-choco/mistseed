@@ -2,6 +2,8 @@ import { ensureNode, networkEnabled } from "./node.js";
 import { AVATAR_FETCH_TIMEOUT_MS, avatarRefCid, withTimeout } from "./avatar/index.js";
 
 export * from "./avatar/index.js";
+export * from "./avatar/vrm-meta.js";
+export * from "./avatar/vrm-usage.js";
 
 export interface AvatarPublishOptions { pin?: boolean; fromVault?: boolean }
 export interface AvatarSourceOptions {

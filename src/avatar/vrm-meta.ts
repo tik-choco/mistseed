@@ -12,6 +12,41 @@ export interface VrmMetaV1 {
   creditNotation?: string;
 }
 
+/** Where a model was obtained (for example a shop page). Display only. */
+export interface VrmSourceV1 {
+  name?: string;
+  url?: string;
+}
+
+/** Individual terms that came with a model (a purchase agreement, a creator's
+ * own page). `true` allows, `false` forbids, absent means the terms are silent.
+ * Terms can only narrow what the VRM metadata allows, or settle what it leaves
+ * open; they never override an explicit denial in the metadata. */
+export interface VrmTermsV1 {
+  selfUse?: boolean;
+  redistribution?: boolean;
+  commercial?: boolean;
+  modification?: boolean;
+  sexualExpression?: boolean;
+  violentExpression?: boolean;
+  url?: string;
+  note?: string;
+}
+
+export interface VrmCreditV1 {
+  text: string;
+  url?: string;
+}
+
+/** A redistributable stand-in shown to peers when the model itself cannot be
+ * shared. `ref` is a content ref (`cid` or `cid.key`) of a model whose licence allows it. */
+export interface VrmFallbackAvatarV1 {
+  ref: string;
+  name?: string;
+  licenseName?: string;
+  licenseUrl?: string;
+}
+
 export interface VrmModelV1 {
   v: 1;
   /** Local-only: omit from public catalogues. */
@@ -25,6 +60,11 @@ export interface VrmModelV1 {
   createdAt: number;
   updatedAt: number;
   meta: VrmMetaV1;
+  /** Optional additions; records written before they existed stay valid. */
+  source?: VrmSourceV1;
+  terms?: VrmTermsV1;
+  credit?: VrmCreditV1;
+  fallbackAvatar?: VrmFallbackAvatarV1;
 }
 
 export type VrmCatalogModelV1 = Omit<VrmModelV1, "vrmRef">;
@@ -74,6 +114,46 @@ export function projectVrmMeta(value: unknown): VrmMetaV1 | null {
     if (creditNotation) meta.creditNotation = creditNotation;
   }
   return meta;
+}
+
+const TERMS_FLAGS = ["selfUse", "redistribution", "commercial", "modification", "sexualExpression", "violentExpression"] as const;
+
+export function projectVrmSource(value: unknown): VrmSourceV1 | undefined {
+  const m = record(value);
+  if (!m) return undefined;
+  const out: VrmSourceV1 = {}, name = clean(m.name), url = httpUrl(m.url);
+  if (name) out.name = name;
+  if (url) out.url = url;
+  return name || url ? out : undefined;
+}
+
+export function projectVrmTerms(value: unknown): VrmTermsV1 | undefined {
+  const m = record(value);
+  if (!m) return undefined;
+  const out: VrmTermsV1 = {};
+  for (const key of TERMS_FLAGS) if (typeof m[key] === "boolean") out[key] = m[key];
+  const url = httpUrl(m.url), note = clean(m.note, 500);
+  if (url) out.url = url;
+  if (note) out.note = note;
+  return Object.keys(out).length ? out : undefined;
+}
+
+export function projectVrmCredit(value: unknown): VrmCreditV1 | undefined {
+  const m = record(value), text = clean(m?.text, 300);
+  if (!m || !text) return undefined;
+  const url = httpUrl(m.url);
+  return url ? { text, url } : { text };
+}
+
+export function projectVrmFallbackAvatar(value: unknown): VrmFallbackAvatarV1 | undefined {
+  const m = record(value);
+  const ref = typeof m?.ref === "string" ? m.ref.trim() : "";
+  if (!m || ref.length > 128 || !/^[A-Za-z0-9:_-]{1,84}(\.[A-Za-z0-9_-]{43})?$/.test(ref)) return undefined;
+  const out: VrmFallbackAvatarV1 = { ref }, name = clean(m.name), licenseName = clean(m.licenseName), licenseUrl = httpUrl(m.licenseUrl);
+  if (name) out.name = name;
+  if (licenseName) out.licenseName = licenseName;
+  if (licenseUrl) out.licenseUrl = licenseUrl;
+  return out;
 }
 
 /** Normalises raw glTF VRM extensions (or a loader's metaVersion-tagged meta).

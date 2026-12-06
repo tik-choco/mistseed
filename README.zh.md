@@ -108,6 +108,14 @@ createSharedBus(app).publish("activity", "", { did: proof.did });
 - `sealAvatar(plain)` 返回 `{ bytes, key }`；`unsealAvatar(bytes, key?)` 解密或读取旧版明文形象。`isSealedAvatar`、`SEALED_AVATAR_NAME`、`formatAvatarRef(cid, key?)`、`parseAvatarRef(value)`、`avatarRefCid(ref)` 保持 TCAV v1 和 `cid.base64url(key)` 兼容（只有 CID 表示旧版明文）。密封保护已存储的传输数据，并非 DRM。这些原语以及 `withTimeout(task, ms)`、`bounded(task, ms)`、`AvatarUnavailableError`、`AVATAR_FETCH_TIMEOUT_MS` 也可从无需 mistlib-web 的 `./avatar/core` 导入。
 - `createAvatarSource(options?)` 返回 `get(cid)`、`publish(name, bytes, { pin?, fromVault? }?)`、`retain(cid)`、`release(cid)`、`clear()`。默认使用已配置的共享节点，延迟加载 mistlib-web；可注入 `fetch`、`store`、`pin`、`networkEnabled`、`offlineGet` 和 `offlinePin` 接入应用队列或本地存储。每个实例的 LRU 默认限制为 48 MiB（粗精度指针为 32 MiB）和 64 项，可通过 `cacheBytes`、`maxEntries`、`timeoutMs`（默认 30 秒）调整。返回的数组是共享只读数据。超时不会取消传输或改变 pin 操作顺序；`clear()` 仅清除已完成的缓存。从本地存储发布的数据不缓存（默认后端接管缓冲区所有权）。离线时若缓存未命中且无本地读取后端则拒绝；没有本地 pin 后端时 pin 操作也会拒绝。
 
+### VRM 使用条件（`./avatar`）
+
+- `normalizeVrmMeta(gltfJson)` 读取 VRM 0.x / 1.0 的显示元数据，也可从 `./avatar/library` 使用。`projectVrmMeta(value)` 验证采用库格式的元数据。
+- `classifyVrmUsage(meta, terms?)` 返回 `{ selfUse, distribute, reasons }`，取值为 `"allowed"`、`"denied"` 或 `"unknown"`，未知绝不视为允许。`terms`（`VrmTermsV1`：`selfUse`、`redistribution`、`commercial`、`modification`、`sexualExpression`、`violentExpression`、`url`、`note`）是随购买的模型附带的个别条款：可以增加限制，或确定元数据未规定的项目，但不能推翻元数据中的“不允许”（冲突时取更严格者）。VRM 0.x 没有再分发字段，因此始终视为不可分发。理由以 `redistribution-not-in-vrm0` 等固定代码返回。
+- `chooseVrmDisplayMode(usage)` 返回 `"share-model"`（共享模型本体）、`"local-only-with-fallback"`（仅在自己的画面显示，向对方显示获得许可的 `fallbackAvatar`）或 `"blocked"`（自己也不可使用）。
+- `vrmUsageItems(meta, { terms?, credit?, lang? })` 按 VRoid Hub 使用条件返回显示项目（`avatar`、`sexual`、`violent`、`commercial`、`redistribution`、`modification`、`credit`），提供英文、日文和中文文本（`lang`：`"en"`、`"ja"`、`"zh"` 或 `"ja-JP"` 等标签）。此处的元数据没有性表现和暴力表现字段，除非个别条款说明，否则显示“未注明”。
+- `VrmModelV1` 新增可选字段 `source`（购买来源）、`terms`、`credit` 和 `fallbackAvatar`（`{ ref, name?, licenseName?, licenseUrl? }`，ref 须指向许可共享的模型）。没有这些字段的旧记录仍可读取；之后的写入省略它们时，库会保留原值。购买来源和条款可能不宜公开，此时请不要放入公开目录。
+
 ## `./avatar/library`
 
 [VRM 形象 v1](https://github.com/tik-choco-lab/protocol/blob/main/docs/data-contracts/docs/vrm-avatar-v1.md) 的同源 IndexedDB 模型库（`tc-vrm-library` v1），无需 mistlib-web。
