@@ -29,10 +29,12 @@ English · [日本語](README.ja.md) · [简体中文](README.zh.md)
 ## Install
 
 ```sh
-npm install @tik-choco/mistseed @tik-choco/mistlib-web
+npm install --save-exact @tik-choco/mistseed@0.3.0 @tik-choco/mistlib-web@0.3.1-beta.7
 ```
 
-The optional peer dependency `@tik-choco/mistlib-web` 0.3.1-beta.4 or compatible 0.3.x is needed for shared-node networking. Identity-only consumers can install just `@tik-choco/mistseed` and import `@tik-choco/mistseed/identity/core`, which uses Web Crypto Ed25519 and Web Storage without the mistlib browser runtime or types. The package root (`.`) also requires `@tik-choco/mistlib-web` types.
+The optional peer dependency `@tik-choco/mistlib-web` 0.3.1-beta.4 or compatible 0.3.x is needed for shared-node networking. The pinned 0.3.1-beta.7 loads MistLib engine 0.8.0-beta.6, the engine of the hosted MistLib demos; every peer in a room must load the same engine version. Identity-only consumers can install just `@tik-choco/mistseed@0.3.0` and import `@tik-choco/mistseed/identity/core`, which uses Web Crypto Ed25519 and Web Storage without the mistlib browser runtime or types. The package root (`.`) also requires `@tik-choco/mistlib-web` types.
+
+For AI agents: [llms.txt](llms.txt) summarizes the package, [skills/mistseed](skills/mistseed/SKILL.md) is an [Agent Skill](https://agentskills.io) for adding it to an app, and [AGENTS.md](AGENTS.md) covers changes to this repository. The first two are also in the npm package.
 
 ## Quick start
 
@@ -188,7 +190,7 @@ Default legacy DID keys (read-only): `tc-linkai-did-identity-v1`, `tc-storage-di
 
 ## Development
 
-`npm install`, `npm run build`, `npx tsc --noEmit`, `npm test`, `npm pack --dry-run`. `@tik-choco/mistai` is a devDependency used only by the compatibility test. Only compiled `dist`, README, LICENSE and package metadata are packed.
+`npm install`, `npm run build`, `npx tsc --noEmit`, `npm test`, `npm pack --dry-run`. `@tik-choco/mistai` is a devDependency used only by the compatibility test. Only compiled `dist`, `llms.txt`, `skills`, README, LICENSE and package metadata are packed. `src/__tests__/agent-docs.test.ts` checks that the pinned versions, entry points and links in the READMEs, `llms.txt` and the skill match `package.json`.
 
 ## Status
 

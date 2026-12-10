@@ -1,0 +1,63 @@
+# mistseed
+
+> `@tik-choco/mistseed` is a headless TypeScript foundation for browser apps built on MistLib in the tik-choco P2P ecosystem. It shares one MistNode per page, the family discovery settings, a same-origin notification bus, one Ed25519 `did:key` identity across apps, room-bound peer proofs, signed envelopes, user profiles and encrypted VRM avatars. It has no UI or framework dependency.
+
+Use mistseed when a browser app should join the tik-choco app family (same discovery, same DID, same storage keys and wire formats). For plain P2P messaging without the family contracts, use MistLib (`@tik-choco/mistlib-web`) directly.
+
+## Install
+
+- Networking (shared node, rooms, avatars over the network): `npm install --save-exact @tik-choco/mistseed@0.3.0 @tik-choco/mistlib-web@0.3.1-beta.7`. This mistlib-web loads MistLib engine 0.8.0-beta.6, the version of the hosted MistLib demos. All peers in a room must load the same engine version.
+- Identity, signing, envelopes and profiles only: `npm install --save-exact @tik-choco/mistseed@0.3.0` and import the entries marked "no mistlib-web" below. They run in browsers and in Node.js 22 or later (Web Crypto Ed25519).
+
+## Entry points
+
+| Import | Use | mistlib-web |
+| --- | --- | --- |
+| `@tik-choco/mistseed` | Re-exports every subpath | needed |
+| `./node` | One MistNode per page, room leases, per-room events | needed |
+| `./mistai` | Shared node as a `createNode` factory for `@tik-choco/mistai` | needed |
+| `./signaling` | Canonical family discovery settings | no |
+| `./bus` | Same-origin publish/subscribe (localStorage, BroadcastChannel) | no |
+| `./manifest` | Self-reported app capabilities | no |
+| `./identity` | Shared DID storage, node-backed storage, device pairing | needed |
+| `./identity/core` | did:key, signing, delegation, signed wire, pairing primitives | no |
+| `./peer` | Bind a DID to a room and transport peer ID | no |
+| `./avatar` | Sealed (encrypted) avatars over the shared node | needed for the default operations |
+| `./avatar/core` | Avatar sealing and references | no |
+| `./avatar/library` | IndexedDB VRM library, VRM conditions of use | no |
+| `./envelope` | TC Signed Envelope v2 | no |
+| `./profile` | User profile v2 records and avatar messages | no |
+| `./profile/image` | Profile images (browser canvas) | only for the default fetch/store |
+
+## Verify an install
+
+In an ES module project, after the identity-only install:
+
+```js
+import { createDidIdentity } from "@tik-choco/mistseed/identity/core";
+import { signPeerProof, verifyPeerProof } from "@tik-choco/mistseed/peer";
+const id = await createDidIdentity();
+const proof = await signPeerProof(id, { room: "demo", peerId: "peer-a" });
+console.log(await verifyPeerProof(proof, { room: "demo", peerId: "peer-a" })); // { did, leaf }
+```
+
+Networking (`./node`) needs a browser page; open two tabs of the same app and room and exchange a message as in the README quick start.
+
+## Rules
+
+- Pin exact versions. mistseed is before 1.0 and its API can change between minor versions.
+- Verify peer proofs and envelopes against the room and the sender ID reported by the transport, never IDs claimed in the message.
+- The persisted identity contains the private key. Never put it, or its CID, on the bus or the wire.
+- Storage keys and wire formats follow the tik-choco protocol data contracts and are never renamed.
+
+## Documentation
+
+- [README](https://github.com/tik-choco/mistseed/blob/main/README.md): install, quick start and the full API per entry point ([日本語](https://github.com/tik-choco/mistseed/blob/main/README.ja.md), [简体中文](https://github.com/tik-choco/mistseed/blob/main/README.zh.md)).
+- [Compatibility](https://github.com/tik-choco/mistseed/blob/main/README.md#compatibility): the protocol contract and storage keys behind each entry.
+- [Peer proof contract](https://github.com/tik-choco/mistseed/blob/main/docs/peer-proof.md)
+- [Agent skill](https://github.com/tik-choco/mistseed/blob/main/skills/mistseed/SKILL.md): step-by-step instructions for coding agents adding mistseed to an app.
+- [Protocol data contracts](https://github.com/tik-choco-lab/protocol/tree/main/docs/data-contracts/docs): DID identity, delegation, signed envelope v2, user profile v2, VRM avatar v1.
+- [MistLib](https://github.com/tik-choco-lab/mistlib/blob/main/llms.txt): the P2P engine underneath.
+- [npm](https://www.npmjs.com/package/@tik-choco/mistseed)
+
+This file and the skill are also shipped in the npm package (`node_modules/@tik-choco/mistseed/llms.txt`).

@@ -29,10 +29,12 @@
 ## 安装
 
 ```sh
-npm install @tik-choco/mistseed @tik-choco/mistlib-web
+npm install --save-exact @tik-choco/mistseed@0.3.0 @tik-choco/mistlib-web@0.3.1-beta.7
 ```
 
-唯一的对等依赖是 `@tik-choco/mistlib-web` 0.3.1-beta.4 或兼容的 0.3.x 版本。请使用支持 Web Crypto Ed25519、Web Storage 和 mistlib 浏览器运行时的浏览器。总线和清单不会初始化 mistlib。
+共享节点的网络功能需要可选的对等依赖 `@tik-choco/mistlib-web` 0.3.1-beta.4 或兼容的 0.3.x 版本。固定的 0.3.1-beta.7 会加载 MistLib 引擎 0.8.0-beta.6，与公开的 MistLib 演示使用的引擎相同；同一房间内的所有对等端必须加载相同的引擎版本。只需要身份功能时，可以只安装 `@tik-choco/mistseed@0.3.0` 并导入 `@tik-choco/mistseed/identity/core`，它使用 Web Crypto Ed25519 和 Web Storage，不需要 mistlib 浏览器运行时或其类型。包根入口（`.`）还需要 `@tik-choco/mistlib-web` 的类型。总线和清单不会初始化 mistlib。
+
+面向 AI 代理：[llms.txt](llms.txt) 是本包的摘要，[skills/mistseed](skills/mistseed/SKILL.md) 是用于将其集成到应用中的 [Agent Skill](https://agentskills.io)，[AGENTS.md](AGENTS.md) 说明如何修改本仓库。前两者也包含在 npm 包中（英文）。
 
 ## 快速开始
 
@@ -180,7 +182,7 @@ VRM ref 只通过绑定到房间的 peer 消息发送，不放入 `user-profile`
 
 ## 开发
 
-`npm install`、`npm run build`、`npx tsc --noEmit`、`npm test`、`npm pack --dry-run`。`@tik-choco/mistai` 是仅用于兼容性测试的 devDependency。打包时仅包含编译后的 `dist`、README、LICENSE 和包元数据。
+`npm install`、`npm run build`、`npx tsc --noEmit`、`npm test`、`npm pack --dry-run`。`@tik-choco/mistai` 是仅用于兼容性测试的 devDependency。打包时仅包含编译后的 `dist`、`llms.txt`、`skills`、README、LICENSE 和包元数据。`src/__tests__/agent-docs.test.ts` 检查 README、`llms.txt` 和技能中固定的版本、入口点和链接是否与 `package.json` 一致。
 
 ## 状态
 

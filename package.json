@@ -64,10 +64,6 @@
       "types": "./dist/avatar/library.d.ts",
       "default": "./dist/avatar/library.js"
     },
-    "./avatar/library": {
-      "types": "./dist/avatar/library.d.ts",
-      "default": "./dist/avatar/library.js"
-    },
     "./envelope": {
       "types": "./dist/envelope/index.d.ts",
       "default": "./dist/envelope/index.js"
@@ -82,7 +78,9 @@
     }
   },
   "files": [
-    "dist"
+    "dist",
+    "llms.txt",
+    "skills"
   ],
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
