@@ -61,7 +61,7 @@ createSharedBus(app).publish("activity", "", { did: proof.did });
 - `configureNode({ app, nodeIdKey?, config?, onReady?, onError? })` — ノードやノード ID を取得する前に呼ぶこと。設定は最初の利用時に固定される。`config` は `mistSignalingConfig()` の上に浅くマージされる。`onReady(node)` は非同期でもよく、初期化が成功するたびに呼ばれる。フック内で `ensureNode()` を await してはならない。`onError(error)` は現在の有効化世代での初期化失敗（キャンセルを除く）を受け取るが、元の Promise の拒否を置き換えるものではない。
 - `ensureNode()` は唯一の実ノードを遅延ロードして初期化する。同時に呼び出された場合は同じ初期化の完了を待つ。`currentNodeId()` は sessionStorage に保持されたタブごとの ID を返す（ストレージが使えない場合はメモリ内に保持）。
 - `subscribeRoom(roomId, handler)` は購読解除関数を返す。そのルームのタグが付いたイベントだけが届く。ルームに紐づかないトポロジーのヒントはデータではなく `(4, "", null)` の更新通知になる。ノードの `onEvent`/`onRawMessage` スロットを自分で置き換えてはならない。
-- `ensureNode()` の後に `acquireRoom(roomId)` を呼ぶと、リース `{ ready: Promise<void> | null, release(): void }` が返る。送信前に `ready` を await すること。解放は冪等であり、最後のリースを解放すると所有しているルームから退出するが、ノードがすでに独自に参加していたルームからは決して退出しない。`acquireExtraRoom(node, roomId)` は下位レベルの構造的なヘルパーである。
+- `ensureNode()` の後に `acquireRoom(roomId)` を呼ぶと、リース `{ ready: Promise<void> | null, release(): void }` が返る。送信前に `ready` を await すること。解放は冪等であり、最後のリースを解放すると所有しているルームから退出するが、ノードがすでに独自に参加していたルームからは決して退出しない。第 2 引数に `{ timeoutMs }` を渡すと非同期の参加に期限を設けられる。期限までに参加が完了しなければ、そのリースの `ready` は `RoomJoinTimeoutError` で reject され、リースは自動的に解放される。待っているリースがなくなると、止まった参加から退出し、次の取得では参加をやり直す。`timeoutMs` を省くと、リースは mistlib の参加処理が終わるまで待つ。`acquireExtraRoom(node, roomId, options?)` は下位レベルの構造的なヘルパーである。
 - ネットワークは初期状態で有効。`setNetworkEnabled(false)` は `onNetworkDisabled(callback)` で登録したリスナーを登録順の逆順で呼び、保留中の初期化とリースを無効にし、`leaveAllRooms()` でノードを破棄する。再び `ensureNode()` を呼ぶ前に有効化すること。通知が不要になったら `onNetworkDisabled` が返した購読解除関数を呼ぶこと。
 - `toBytes(payload)` は型付きビュー、ArrayBuffer、有効なバイト配列を正規化するか、`null` を返す。
 
@@ -69,7 +69,7 @@ createSharedBus(app).publish("activity", "", { did: proof.did });
 
 オプションのイベントコード `{ raw, connected, disconnected }` を `createSharedMistaiNode` の第 2 引数に渡すことで、利用側の定数に合わせられる。省略したコードには mistlib の値を使い、それ以外のイベント種別は無視する。
 
-`MistNodeLike` は構造的なトランスポートインターフェースであり、`@tik-choco/mistai` のものと同じ形なので、ハンドルはどちらのパッケージでも使える。`EVENT_RAW`、`EVENT_PEER_CONNECTED`、`EVENT_PEER_DISCONNECTED`、`DELIVERY_*` は mistlib-web と同じ値を持つ。`createSharedMistaiNode` を `createNode` ファクトリとして渡す（mistai の `Network` または `pairWithDevice`）。呼び出すたびに共有ノードに対する新しい `MistNodeLike` ハンドルが返り、別のエンジンが作られるわけではない。要求した ID は無視し、`currentNodeId()` を使う。ハンドルはルームのリースを共有し、イベントと送信をルームごとに振り分け、非同期の参加処理中はルームごとに最大 32 件の送信メッセージをバッファする。ハンドルから退出しても他の利用側が破棄されることはない。
+`MistNodeLike` は構造的なトランスポートインターフェースであり、`@tik-choco/mistai` のものと同じ形なので、ハンドルはどちらのパッケージでも使える。`EVENT_RAW`、`EVENT_PEER_CONNECTED`、`EVENT_PEER_DISCONNECTED`、`DELIVERY_*` は mistlib-web と同じ値を持つ。`createSharedMistaiNode` を `createNode` ファクトリとして渡す（mistai の `Network` または `pairWithDevice`）。呼び出すたびに共有ノードに対する新しい `MistNodeLike` ハンドルが返り、別のエンジンが作られるわけではない。要求した ID は無視し、`currentNodeId()` を使う。ハンドルはルームのリースを共有し、イベントと送信をルームごとに振り分け、非同期の参加処理中はルームごとに最大 32 件の送信メッセージをバッファする。第 2 引数に `joinTimeoutMs` を渡すと各ルームの参加に期限を設けられる。期限切れのルームはバッファした送信を破棄し、次の `joinRoom()` で参加し直す。ハンドルから退出しても他の利用側が破棄されることはない。
 
 ## `./signaling`
 

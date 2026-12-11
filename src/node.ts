@@ -169,43 +169,83 @@ export function toBytes(payload: unknown): Uint8Array | null {
 }
 
 export interface RoomLease { ready: Promise<void> | null; release(): void }
+export interface RoomLeaseOptions {
+  /**
+   * Join deadline for this lease, in milliseconds. When an owned asynchronous join has not settled in
+   * time, `ready` rejects with `RoomJoinTimeoutError` and the lease releases itself. Once no lease is
+   * waiting, the abandoned join is left so a later acquire starts a fresh one.
+   */
+  timeoutMs?: number;
+}
+export class RoomJoinTimeoutError extends Error {
+  readonly room: string;
+  constructor(room: string, timeoutMs: number) {
+    super(`Joining room ${room} did not complete within ${timeoutMs} ms`);
+    this.name = "RoomJoinTimeoutError";
+    this.room = room;
+  }
+}
 export interface ExtraRoomNode {
   joinRoom(room: string): void;
   joinRoomAsync?: (room: string) => Promise<unknown>;
   isRoomJoined?: (room: string) => boolean;
   leaveRoom(room: string): void;
 }
-interface ExtraRoom { refs: number; owned: boolean; settled: boolean; ready: Promise<void> | null }
+interface ExtraRoom { refs: number; owned: boolean; settled: boolean; abandoned: boolean; ready: Promise<void> | null }
 const extraRooms = new WeakMap<ExtraRoomNode, Map<string, ExtraRoom>>();
 
-export function acquireRoom(roomId: string): RoomLease {
+function assertTimeout(timeoutMs: number | undefined): void {
+  if (timeoutMs !== undefined && !(Number.isFinite(timeoutMs) && timeoutMs > 0)) {
+    throw new RangeError("timeoutMs must be a positive finite number");
+  }
+}
+
+export function acquireRoom(roomId: string, options: RoomLeaseOptions = {}): RoomLease {
   assertNetwork();
   if (!node || !initialized(node)) throw new Error("acquireRoom() called before ensureNode() resolved");
-  return acquireExtraRoom(node, roomId);
+  return acquireExtraRoom(node, roomId, options);
 }
 
 /** Lower-level lease helper for an explicitly supplied node. */
-export function acquireExtraRoom(node: ExtraRoomNode, room: string): RoomLease {
+export function acquireExtraRoom(node: ExtraRoomNode, room: string, options: RoomLeaseOptions = {}): RoomLease {
+  const { timeoutMs } = options;
+  assertTimeout(timeoutMs);
   let rooms = extraRooms.get(node);
   if (!rooms) { rooms = new Map(); extraRooms.set(node, rooms); }
   let shared = rooms.get(room);
+  const current = (entry: ExtraRoom) => extraRooms.get(node) === rooms && rooms.get(room) === entry;
   // Map/entry identity fences late joins from a previous networking generation.
   const cleanup = (entry: ExtraRoom) => {
-    if (entry.refs || !entry.settled || extraRooms.get(node) !== rooms || rooms.get(room) !== entry) return;
+    if (entry.refs || !current(entry)) return;
+    if (!entry.settled) {
+      // Released leases wait for an ordinary pending join; a timed-out one is abandoned now.
+      if (!entry.abandoned) return;
+      rooms.delete(room);
+      node.leaveRoom(room);
+      return;
+    }
     rooms.delete(room);
     if (entry.owned) node.leaveRoom(room);
   };
   if (!shared) {
     const owned = !node.isRoomJoined?.(room);
-    shared = { refs: 0, owned, settled: true, ready: null };
+    shared = { refs: 0, owned, settled: true, abandoned: false, ready: null };
     rooms.set(room, shared);
     if (owned && node.joinRoomAsync) {
       shared.settled = false;
       const entry = shared;
       try {
-        entry.ready = node.joinRoomAsync(room).then(() => { entry.settled = true; cleanup(entry); }, error => {
+        entry.ready = node.joinRoomAsync(room).then(() => {
           entry.settled = true;
-          if (extraRooms.get(node) === rooms && rooms.get(room) === entry) {
+          // A join that completes after being abandoned may have outlived the earlier leave.
+          if (entry.abandoned) {
+            if (extraRooms.get(node) === rooms && !rooms.has(room)) node.leaveRoom(room);
+            return;
+          }
+          cleanup(entry);
+        }, error => {
+          entry.settled = true;
+          if (current(entry)) {
             rooms.delete(room);
             if (entry.owned) node.leaveRoom(room);
           }
@@ -220,5 +260,18 @@ export function acquireExtraRoom(node: ExtraRoomNode, room: string): RoomLease {
   shared.refs++;
   const entry = shared;
   let active = true;
-  return { ready: entry.ready, release: () => { if (!active) return; active = false; entry.refs--; cleanup(entry); } };
+  const release = () => { if (!active) return; active = false; entry.refs--; cleanup(entry); };
+  if (!entry.ready || entry.settled || timeoutMs === undefined) return { ready: entry.ready, release };
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const deadline = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      if (entry.settled || !active) return;
+      entry.abandoned = true;
+      reject(new RoomJoinTimeoutError(room, timeoutMs));
+      release();
+    }, timeoutMs);
+  });
+  const ready = Promise.race([entry.ready, deadline]).finally(() => clearTimeout(timer));
+  void ready.catch(() => {});
+  return { ready, release: () => { clearTimeout(timer); release(); } };
 }

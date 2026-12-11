@@ -61,7 +61,7 @@ createSharedBus(app).publish("activity", "", { did: proof.did });
 - `configureNode({ app, nodeIdKey?, config?, onReady?, onError? })` —— 请在获取节点或节点 ID 之前调用。首次使用时配置即锁定。`config` 浅合并至 `mistSignalingConfig()`，并覆盖相应的项；`onReady(node)` 可以是异步函数，每次初始化成功时都会运行。不要在该钩子内等待 `ensureNode()`。`onError(error)` 用于观察当前启用周期内的初始化失败（不包括取消），不会替代原有的 Promise 拒绝结果。
 - `ensureNode()` 延迟加载并初始化唯一的实际节点；并发调用会等待同一次初始化。`currentNodeId()` 返回存储在 sessionStorage 中、各标签页独立的节点 ID（存储受阻时回退到内存）。
 - `subscribeRoom(roomId, handler)` 返回取消订阅函数。仅带有该房间标记的事件会传给它；未注明归属房间的拓扑提示转为 `(4, "", null)` 刷新事件，而非数据。不要自行替换节点的 `onEvent`/`onRawMessage` 回调槽位。
-- 调用 `ensureNode()` 后，`acquireRoom(roomId)` 返回租约 `{ ready: Promise<void> | null, release(): void }`。发送前请等待 `ready`。释放租约是幂等的；最后一份租约释放时会离开由租约管理的房间，但绝不会离开节点已自行加入的房间。`acquireExtraRoom(node, roomId)` 是更底层的结构类型辅助函数。
+- 调用 `ensureNode()` 后，`acquireRoom(roomId)` 返回租约 `{ ready: Promise<void> | null, release(): void }`。发送前请等待 `ready`。释放租约是幂等的；最后一份租约释放时会离开由租约管理的房间，但绝不会离开节点已自行加入的房间。第二个参数可传入 `{ timeoutMs }` 为异步加入设置期限：若到期仍未完成，该租约的 `ready` 会以 `RoomJoinTimeoutError` 拒绝，租约自动释放；当不再有租约等待时，会离开卡住的加入，之后的获取将重新加入。不传 `timeoutMs` 时，租约会一直等待 mistlib 的加入结果。`acquireExtraRoom(node, roomId, options?)` 是更底层的结构类型辅助函数。
 - 网络默认启用。`setNetworkEnabled(false)` 按注册顺序的逆序调用 `onNetworkDisabled(callback)` 监听器，使尚未完成的初始化和租约失效，并通过 `leaveAllRooms()` 拆除节点。再次调用 `ensureNode()` 前请重新启用网络。不再需要监听时，请调用 `onNetworkDisabled` 返回的取消订阅函数。
 - `toBytes(payload)` 将类型化视图、ArrayBuffer 和有效的字节数组转换为统一的字节表示，否则返回 `null`。
 
@@ -69,7 +69,7 @@ createSharedBus(app).publish("activity", "", { did: proof.did });
 
 可以将可选的 `{ raw, connected, disconnected }` 事件编号作为 `createSharedMistaiNode` 的第二个参数传入，以匹配使用方的常量；未指定的编号使用 mistlib 的值，其他类型的事件会被忽略。
 
-`MistNodeLike` 是基于结构类型的传输接口，与 `@tik-choco/mistai` 的接口结构相同，因此句柄可用于两个包。`EVENT_RAW`、`EVENT_PEER_CONNECTED`、`EVENT_PEER_DISCONNECTED` 和 `DELIVERY_*` 与 mistlib-web 的值一致。将 `createSharedMistaiNode` 作为 `createNode` 工厂函数传入（mistai 的 `Network` 或 `pairWithDevice`）。每次调用都会返回基于共享节点的新 `MistNodeLike` 句柄，而不是独立的引擎。传入的 ID 会被忽略，改用 `currentNodeId()`。各句柄共享房间租约，按房间路由事件和发送操作，并在异步加入房间期间为每个房间缓冲最多 32 条待发送消息。某个句柄离开时绝不会拆除其他使用方。
+`MistNodeLike` 是基于结构类型的传输接口，与 `@tik-choco/mistai` 的接口结构相同，因此句柄可用于两个包。`EVENT_RAW`、`EVENT_PEER_CONNECTED`、`EVENT_PEER_DISCONNECTED` 和 `DELIVERY_*` 与 mistlib-web 的值一致。将 `createSharedMistaiNode` 作为 `createNode` 工厂函数传入（mistai 的 `Network` 或 `pairWithDevice`）。每次调用都会返回基于共享节点的新 `MistNodeLike` 句柄，而不是独立的引擎。传入的 ID 会被忽略，改用 `currentNodeId()`。各句柄共享房间租约，按房间路由事件和发送操作，并在异步加入房间期间为每个房间缓冲最多 32 条待发送消息。可在第二个参数中传入 `joinTimeoutMs` 为每个房间的加入设置期限；超时的房间会丢弃已缓冲的消息，并在下一次 `joinRoom()` 时重新加入。某个句柄离开时绝不会拆除其他使用方。
 
 ## `./signaling`
 

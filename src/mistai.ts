@@ -3,7 +3,13 @@ import { EVENT_PEER_CONNECTED, EVENT_PEER_DISCONNECTED, EVENT_RAW, type MistNode
 import { acquireRoom, ensureNode, networkEnabled, onNetworkDisabled, subscribeRoom, type RoomLease } from "./node.js";
 
 type EventHandler = (eventType: number, fromId: string, payload: unknown, roomId?: string) => void;
-type MistaiEvents = { raw?: number; connected?: number; disconnected?: number };
+type MistaiEvents = {
+  raw?: number;
+  connected?: number;
+  disconnected?: number;
+  /** Optional join deadline per room; a timed-out room is left and can be rejoined with joinRoom(). */
+  joinTimeoutMs?: number;
+};
 type PendingSend = { toId: string | null | undefined; payload: Uint8Array; delivery?: number };
 const MAX_PENDING_SENDS = 32;
 
@@ -16,9 +22,11 @@ class MistaiNodeHandle implements MistNodeLike {
   private readonly readyRooms = new Set<string>();
   private readonly pending = new Map<string, PendingSend[]>();
   private sendRoomId: string | null = null;
-  private readonly events: Required<MistaiEvents>;
+  private readonly events: Required<Omit<MistaiEvents, "joinTimeoutMs">>;
+  private readonly joinTimeoutMs: number | undefined;
 
   constructor(events: MistaiEvents) {
+    this.joinTimeoutMs = events.joinTimeoutMs;
     this.events = { raw: events.raw ?? EVENT_RAW, connected: events.connected ?? EVENT_PEER_CONNECTED, disconnected: events.disconnected ?? EVENT_PEER_DISCONNECTED };
   }
 
@@ -34,7 +42,7 @@ class MistaiNodeHandle implements MistNodeLike {
     if (!networkEnabled()) throw new Error("Networking is disabled");
     if (!this.node) throw new Error("joinRoom() called before init() resolved");
     if (!this.leases.has(roomId)) {
-      const lease = acquireRoom(roomId);
+      const lease = acquireRoom(roomId, { timeoutMs: this.joinTimeoutMs });
       this.leases.set(roomId, lease);
       this.stop ??= onNetworkDisabled(() => this.leaveRoom());
       this.unsubscribes.set(roomId, subscribeRoom(roomId, (eventType, fromId, payload) => {

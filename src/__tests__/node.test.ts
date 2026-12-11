@@ -296,6 +296,74 @@ describe("shared room leases", () => {
     expect(node.joinRoom).toHaveBeenCalledExactlyOnceWith("owned"); expect(node.leaveRoom).toHaveBeenCalledExactlyOnceWith("owned");
   });
 
+  it("times out a hung join, leaves it once and lets a later acquire rejoin", async () => {
+    vi.useFakeTimers();
+    try {
+      const { acquireExtraRoom, RoomJoinTimeoutError } = await import("../node.js"), p = pendingNode();
+      const a = acquireExtraRoom(p.node, "room", { timeoutMs: 1000 });
+      const b = acquireExtraRoom(p.node, "room", { timeoutMs: 3000 });
+      const aReady = expect(a.ready).rejects.toBeInstanceOf(RoomJoinTimeoutError);
+      await vi.advanceTimersByTimeAsync(1000); await aReady;
+      expect(p.node.leaveRoom).not.toHaveBeenCalled();
+      const bReady = expect(b.ready).rejects.toThrow(/within 3000 ms/);
+      await vi.advanceTimersByTimeAsync(2000); await bReady;
+      expect(p.node.leaveRoom).toHaveBeenCalledExactlyOnceWith("room");
+      a.release(); b.release(); expect(p.node.leaveRoom).toHaveBeenCalledOnce();
+      p.node.joinRoomAsync.mockResolvedValueOnce(undefined);
+      const retry = acquireExtraRoom(p.node, "room", { timeoutMs: 1000 }); await retry.ready;
+      // The abandoned join settling late must not tear down the fresh one.
+      p.gate.resolve(); await vi.advanceTimersByTimeAsync(5000);
+      expect(p.node.leaveRoom).toHaveBeenCalledOnce();
+      retry.release(); expect(p.node.leaveRoom).toHaveBeenCalledTimes(2);
+      expect(p.node.joinRoomAsync).toHaveBeenCalledTimes(2);
+    } finally { vi.useRealTimers(); }
+  });
+
+  it("leaves again when an abandoned join completes after the timeout", async () => {
+    vi.useFakeTimers();
+    try {
+      const { acquireExtraRoom } = await import("../node.js"), p = pendingNode();
+      const lease = acquireExtraRoom(p.node, "room", { timeoutMs: 10 });
+      const ready = expect(lease.ready).rejects.toThrow(/did not complete/);
+      await vi.advanceTimersByTimeAsync(10); await ready;
+      expect(p.node.leaveRoom).toHaveBeenCalledOnce();
+      p.gate.resolve(); await vi.advanceTimersByTimeAsync(0);
+      expect(p.node.leaveRoom).toHaveBeenCalledTimes(2);
+    } finally { vi.useRealTimers(); }
+  });
+
+  it("keeps a timed-out join for leases still waiting without a deadline", async () => {
+    vi.useFakeTimers();
+    try {
+      const { acquireExtraRoom } = await import("../node.js"), p = pendingNode();
+      const waiting = acquireExtraRoom(p.node, "room");
+      const timed = acquireExtraRoom(p.node, "room", { timeoutMs: 10 });
+      const ready = expect(timed.ready).rejects.toThrow(/did not complete/);
+      await vi.advanceTimersByTimeAsync(10); await ready;
+      expect(p.node.leaveRoom).not.toHaveBeenCalled();
+      p.gate.resolve(); await waiting.ready;
+      expect(p.node.leaveRoom).not.toHaveBeenCalled();
+      waiting.release(); expect(p.node.leaveRoom).toHaveBeenCalledExactlyOnceWith("room");
+    } finally { vi.useRealTimers(); }
+  });
+
+  it("ignores deadlines for settled joins and rejects invalid ones", async () => {
+    vi.useFakeTimers();
+    try {
+      const { acquireExtraRoom } = await import("../node.js"), p = pendingNode();
+      expect(() => acquireExtraRoom(p.node, "room", { timeoutMs: 0 })).toThrow(RangeError);
+      expect(() => acquireExtraRoom(p.node, "room", { timeoutMs: Number.NaN })).toThrow(RangeError);
+      expect(p.node.joinRoomAsync).not.toHaveBeenCalled();
+      const lease = acquireExtraRoom(p.node, "room", { timeoutMs: 10 });
+      p.gate.resolve(); await lease.ready;
+      await vi.advanceTimersByTimeAsync(100);
+      expect(p.node.leaveRoom).not.toHaveBeenCalled();
+      const sync = { joinRoom: vi.fn(), leaveRoom: vi.fn() };
+      expect(acquireExtraRoom(sync, "r", { timeoutMs: 10 }).ready).toBeNull();
+      lease.release(); expect(p.node.leaveRoom).toHaveBeenCalledOnce();
+    } finally { vi.useRealTimers(); }
+  });
+
   it("fences old pending leases when networking restarts on the same node", async () => {
     const api = await configured(); await api.ensureNode();
     const p = pendingNode(), instance = fake.instances[0]; Object.assign(instance, p.node);
@@ -369,6 +437,25 @@ describe("mistai handle", () => {
     expect(real.sendMessage.mock.calls.map(call => call[1][0])).toEqual([2]);
     handle.leaveRoom("r"); handle.joinRoom("r"); handle.sendMessage(null, Uint8Array.of(3)); handle.leaveRoom(); cancelled.resolve(); await flush();
     expect(real.sendMessage).toHaveBeenCalledOnce();
+  });
+
+  it("applies an optional join deadline, drops held sends and permits retry", async () => {
+    await configured(); const { createSharedMistaiNode } = await import("../mistai.js");
+    const handle = createSharedMistaiNode("ignored", { joinTimeoutMs: 50 }); await handle.init();
+    const real = fake.instances[0], hung = deferred(), retry = deferred();
+    real.joinRoomAsync = vi.fn<() => Promise<void>>().mockReturnValueOnce(hung.promise).mockReturnValueOnce(retry.promise);
+    vi.useFakeTimers();
+    try {
+      vi.spyOn(console, "debug").mockImplementation(() => {});
+      handle.joinRoom("r"); handle.sendMessage(null, Uint8Array.of(1));
+      await vi.advanceTimersByTimeAsync(50);
+      expect(real.leaveRoom).toHaveBeenCalledExactlyOnceWith("r");
+      handle.joinRoom("r"); handle.sendMessage(null, Uint8Array.of(2)); retry.resolve();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(real.sendMessage.mock.calls.map(call => call[1][0])).toEqual([2]);
+      expect(real.joinRoomAsync).toHaveBeenCalledTimes(2);
+      handle.leaveRoom();
+    } finally { vi.useRealTimers(); vi.restoreAllMocks(); }
   });
 
   it("clears handles on disable, denies offline init, and permits reconnect", async () => {
