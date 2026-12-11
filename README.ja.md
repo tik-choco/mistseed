@@ -29,10 +29,10 @@
 ## 導入
 
 ```sh
-npm install --save-exact @tik-choco/mistseed@0.3.0 @tik-choco/mistlib-web@0.3.1-beta.7
+npm install --save-exact @tik-choco/mistseed@0.3.1 @tik-choco/mistlib-web@0.3.1-beta.7
 ```
 
-共有ノードの通信には、省略可能なピア依存 `@tik-choco/mistlib-web` 0.3.1-beta.4、または互換性のある 0.3.x が必要である。固定した 0.3.1-beta.7 は MistLib エンジン 0.8.0-beta.6 を読み込み、これは公開中の MistLib デモと同じエンジンである。同じルームのピアはすべて同じエンジン版を読み込む必要がある。ID だけを使う場合は `@tik-choco/mistseed@0.3.0` だけを入れ、`@tik-choco/mistseed/identity/core` を import すればよい。これは Web Crypto の Ed25519 と Web Storage を使い、mistlib のブラウザランタイムや型を必要としない。パッケージのルート（`.`）は `@tik-choco/mistlib-web` の型も必要とする。バスとマニフェストは mistlib を初期化しない。
+共有ノードの通信には、省略可能なピア依存 `@tik-choco/mistlib-web` 0.3.1-beta.4、または互換性のある 0.3.x が必要である。固定した 0.3.1-beta.7 は MistLib エンジン 0.8.0-beta.6 を読み込み、これは公開中の MistLib デモと同じエンジンである。同じルームのピアはすべて同じエンジン版を読み込む必要がある。ID だけを使う場合は `@tik-choco/mistseed@0.3.1` だけを入れ、`@tik-choco/mistseed/identity/core` を import すればよい。これは Web Crypto の Ed25519 と Web Storage を使い、mistlib のブラウザランタイムや型を必要としない。パッケージのルート（`.`）は `@tik-choco/mistlib-web` の型も必要とする。バスとマニフェストは mistlib を初期化しない。
 
 AI エージェント向け: [llms.txt](llms.txt) はパッケージの要約、[skills/mistseed](skills/mistseed/SKILL.md) はアプリに組み込むための [Agent Skill](https://agentskills.io)、[AGENTS.md](AGENTS.md) はこのリポジトリを変更するときの手引きである。前の 2 つは npm パッケージにも含まれる（英語）。
 

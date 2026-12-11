@@ -12,14 +12,14 @@ which part to use and how to check it. If they disagree, the README and `package
 
 ## 1. Pick entry points and install
 
-Version facts for mistseed 0.3.0. Re-read `package.json` (`version`, `peerDependencies`) if the
+Version facts for mistseed 0.3.1. Re-read `package.json` (`version`, `peerDependencies`) if the
 repository is newer.
 
 | Need | Import | Install |
 | --- | --- | --- |
-| Shared node, rooms, messages | `@tik-choco/mistseed/node` | `npm install --save-exact @tik-choco/mistseed@0.3.0 @tik-choco/mistlib-web@0.3.1-beta.7` |
+| Shared node, rooms, messages | `@tik-choco/mistseed/node` | `npm install --save-exact @tik-choco/mistseed@0.3.1 @tik-choco/mistlib-web@0.3.1-beta.7` |
 | Shared DID with storage and device pairing | `@tik-choco/mistseed/identity` | same as above |
-| DID, signing, delegation only | `@tik-choco/mistseed/identity/core` | `npm install --save-exact @tik-choco/mistseed@0.3.0` |
+| DID, signing, delegation only | `@tik-choco/mistseed/identity/core` | `npm install --save-exact @tik-choco/mistseed@0.3.1` |
 | Peer proofs, signed envelopes, profiles | `./peer`, `./envelope`, `./profile` | identity-only install is enough |
 | VRM library and conditions of use | `./avatar/library` | identity-only install is enough |
 | mistai on the shared node | `./mistai` | networking install, plus `@tik-choco/mistai` |

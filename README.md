@@ -29,10 +29,10 @@ English · [日本語](README.ja.md) · [简体中文](README.zh.md)
 ## Install
 
 ```sh
-npm install --save-exact @tik-choco/mistseed@0.3.0 @tik-choco/mistlib-web@0.3.1-beta.7
+npm install --save-exact @tik-choco/mistseed@0.3.1 @tik-choco/mistlib-web@0.3.1-beta.7
 ```
 
-The optional peer dependency `@tik-choco/mistlib-web` 0.3.1-beta.4 or compatible 0.3.x is needed for shared-node networking. The pinned 0.3.1-beta.7 loads MistLib engine 0.8.0-beta.6, the engine of the hosted MistLib demos; every peer in a room must load the same engine version. Identity-only consumers can install just `@tik-choco/mistseed@0.3.0` and import `@tik-choco/mistseed/identity/core`, which uses Web Crypto Ed25519 and Web Storage without the mistlib browser runtime or types. The package root (`.`) also requires `@tik-choco/mistlib-web` types.
+The optional peer dependency `@tik-choco/mistlib-web` 0.3.1-beta.4 or compatible 0.3.x is needed for shared-node networking. The pinned 0.3.1-beta.7 loads MistLib engine 0.8.0-beta.6, the engine of the hosted MistLib demos; every peer in a room must load the same engine version. Identity-only consumers can install just `@tik-choco/mistseed@0.3.1` and import `@tik-choco/mistseed/identity/core`, which uses Web Crypto Ed25519 and Web Storage without the mistlib browser runtime or types. The package root (`.`) also requires `@tik-choco/mistlib-web` types.
 
 For AI agents: [llms.txt](llms.txt) summarizes the package, [skills/mistseed](skills/mistseed/SKILL.md) is an [Agent Skill](https://agentskills.io) for adding it to an app, and [AGENTS.md](AGENTS.md) covers changes to this repository. The first two are also in the npm package.
 

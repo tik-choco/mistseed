@@ -6,8 +6,8 @@ Use mistseed when a browser app should join the tik-choco app family (same disco
 
 ## Install
 
-- Networking (shared node, rooms, avatars over the network): `npm install --save-exact @tik-choco/mistseed@0.3.0 @tik-choco/mistlib-web@0.3.1-beta.7`. This mistlib-web loads MistLib engine 0.8.0-beta.6, the version of the hosted MistLib demos. All peers in a room must load the same engine version.
-- Identity, signing, envelopes and profiles only: `npm install --save-exact @tik-choco/mistseed@0.3.0` and import the entries marked "no mistlib-web" below. They run in browsers and in Node.js 22 or later (Web Crypto Ed25519).
+- Networking (shared node, rooms, avatars over the network): `npm install --save-exact @tik-choco/mistseed@0.3.1 @tik-choco/mistlib-web@0.3.1-beta.7`. This mistlib-web loads MistLib engine 0.8.0-beta.6, the version of the hosted MistLib demos. All peers in a room must load the same engine version.
+- Identity, signing, envelopes and profiles only: `npm install --save-exact @tik-choco/mistseed@0.3.1` and import the entries marked "no mistlib-web" below. They run in browsers and in Node.js 22 or later (Web Crypto Ed25519).
 
 ## Entry points
 
