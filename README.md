@@ -83,7 +83,15 @@ mistseed is optional for mistai, and mistai for mistseed. mistai's own `createSh
 | Room separation | Per-room leases, events and sends | Per-handle rooms with reference counts |
 | Choose it when | The page also uses other mistseed entries, or several libraries must share one node | You manage the node yourself, or need separate identities (tests, distinct peers) |
 
-A scope can also use `createSharedMistaiNode` as its `createRealNode`. Request its handles with `currentNodeId()`: the scope checks `requireNodeId` against its own ID and does not pass the check on to the page node.
+A scope can also use `createSharedMistaiNode` as its `createRealNode`. mistai 0.11.0 checks `requireNodeId` only against the scope's own ID, so with `peerAuth` check the page node in the factory. Every handle of this scope must then request `currentNodeId()`:
+
+```ts
+const createNode = createSharedNodeScope(id => {
+  const node = createSharedMistaiNode(id);
+  node.requireNodeId?.(id);
+  return node;
+});
+```
 
 ## `./signaling`
 

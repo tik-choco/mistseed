@@ -83,7 +83,15 @@ mistai にとって mistseed は必須ではなく、mistseed にとっても mi
 | ルームの分離 | ルームごとのリース、イベント、送信 | ハンドルごとのルームと参照カウント |
 | 選ぶ場面 | ページで他の mistseed エントリも使う、または複数のライブラリで 1 ノードを共有する | ノードを自分で管理する、または別々の ID が必要（テスト、別個のピア） |
 
-スコープの `createRealNode` に `createSharedMistaiNode` を渡すこともできる。その場合、ハンドルは `currentNodeId()` を指定して作る。スコープは `requireNodeId` を自身の ID とだけ照合し、ページのノードには確認しない。
+スコープの `createRealNode` に `createSharedMistaiNode` を渡すこともできる。mistai 0.11.0 は `requireNodeId` をスコープ自身の ID とだけ照合するため、`peerAuth` を使う場合はファクトリの中でページのノードを確認する。このスコープのハンドルは、すべて `currentNodeId()` を指定して作る:
+
+```ts
+const createNode = createSharedNodeScope(id => {
+  const node = createSharedMistaiNode(id);
+  node.requireNodeId?.(id);
+  return node;
+});
+```
 
 ## `./signaling`
 

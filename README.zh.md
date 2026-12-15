@@ -83,7 +83,15 @@ mistai 不依赖 mistseed，mistseed 也不依赖 mistai。mistai 自带的 `cre
 | 房间隔离 | 按房间的租约、事件和发送 | 按句柄的房间及引用计数 |
 | 适用场景 | 页面还使用其他 mistseed 入口，或多个库需共享一个节点 | 自行管理节点，或需要相互独立的身份（测试、不同的对等方） |
 
-作用域也可以把 `createSharedMistaiNode` 作为其 `createRealNode`。此时请用 `currentNodeId()` 创建句柄：作用域只用自身的 ID 核对 `requireNodeId`，不会向页面节点确认。
+作用域也可以把 `createSharedMistaiNode` 作为其 `createRealNode`。mistai 0.11.0 只用作用域自身的 ID 核对 `requireNodeId`，因此使用 `peerAuth` 时，请在工厂函数中核对页面节点。该作用域的所有句柄都必须用 `currentNodeId()` 创建：
+
+```ts
+const createNode = createSharedNodeScope(id => {
+  const node = createSharedMistaiNode(id);
+  node.requireNodeId?.(id);
+  return node;
+});
+```
 
 ## `./signaling`
 

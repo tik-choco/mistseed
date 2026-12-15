@@ -199,4 +199,48 @@ describe("mistai createSharedNodeScope over createSharedMistaiNode", () => {
     expect(fake.instances).toHaveLength(1);
     expect(real.joinRoom).toHaveBeenLastCalledWith("room-c");
   });
+
+  // The documented factory for authenticated scopes; mistai 0.11.0 does not forward requireNodeId itself.
+  async function checkedScope() {
+    const { api, createSharedMistaiNode } = await seed();
+    const scope = createSharedNodeScope(id => {
+      const node = createSharedMistaiNode(id);
+      node.requireNodeId?.(id);
+      return node;
+    });
+    return { api, scope };
+  }
+
+  it("rejects peerAuth before touching the page node when the ids differ", async () => {
+    const { api, scope } = await checkedScope();
+    const network = new Network({ createNode: scope, peerAuth: { identity: await createDidIdentity() } });
+    await expect(network.join("room-a")).rejects.toThrow(/differs from the required/);
+    await flush();
+    expect(fake.instances).toHaveLength(0);
+    // The rejected handle does not occupy the scope.
+    const plain = new Network({ createNode: scope, nodeId: api.currentNodeId() });
+    await plain.join("room-b");
+    expect(fake.instances[0].joinRoom).toHaveBeenCalledExactlyOnceWith("room-b");
+    plain.destroy();
+  });
+
+  it("joins with peerAuth when the ids match", async () => {
+    const identity = await createDidIdentity(), id = await nodeIdForDid(identity.did);
+    sessionStorage.setItem("example:node-id", id);
+    const { scope } = await checkedScope();
+    const network = new Network({ createNode: scope, peerAuth: { identity } });
+    await network.join("room-a");
+    expect(fake.instances.map(node => node.id)).toEqual([id]);
+    expect(fake.instances[0].joinRoom).toHaveBeenCalledExactlyOnceWith("room-a");
+    network.destroy();
+  });
+
+  it("does not check ids without peerAuth in a plain scope", async () => {
+    const { api, createSharedMistaiNode } = await seed();
+    const network = new Network({ createNode: createSharedNodeScope(createSharedMistaiNode), nodeId: "something-else" });
+    await network.join("room-a");
+    expect(fake.instances.map(node => node.id)).toEqual([api.currentNodeId()]);
+    expect(fake.instances[0].joinRoom).toHaveBeenCalledExactlyOnceWith("room-a");
+    network.destroy();
+  });
 });
