@@ -71,6 +71,20 @@ createSharedBus(app).publish("activity", "", { did: proof.did });
 
 `MistNodeLike` は構造的なトランスポートインターフェースであり、`@tik-choco/mistai` のものと同じ形なので、ハンドルはどちらのパッケージでも使える。`EVENT_RAW`、`EVENT_PEER_CONNECTED`、`EVENT_PEER_DISCONNECTED`、`DELIVERY_*` は mistlib-web と同じ値を持つ。`createSharedMistaiNode` を `createNode` ファクトリとして渡す（mistai の `Network` または `pairWithDevice`）。呼び出すたびに共有ノードに対する新しい `MistNodeLike` ハンドルが返り、別のエンジンが作られるわけではない。要求した ID は無視し、`currentNodeId()` を使う。ハンドルはルームのリースを共有し、イベントと送信をルームごとに振り分け、非同期の参加処理中はルームごとに最大 32 件の送信メッセージをバッファする。第 2 引数に `joinTimeoutMs` を渡すと各ルームの参加に期限を設けられる。期限切れのルームはバッファした送信を破棄し、次の `joinRoom()` で参加し直す。ハンドルから退出しても他の利用側が破棄されることはない。
 
+ハンドルは mistai の任意メソッド `requireNodeId(nodeId)` を実装している。`peerAuth` を使う `Network` は DID 由来のノード ID を渡してこれを呼び、それが `currentNodeId()` でなければ例外を投げる。これにより、すべてのリモートピアが DID hello を拒否する（`node_mismatch`）事態を防ぐ。`peerAuth` を使うには、ページ ID（`sessionStorage` の `<app>:node-id`、または指定した `nodeIdKey`）を `nodeIdForDid(did)` に事前設定する。`peerAuth` なしでは、要求した ID はこれまでどおり無視される。
+
+mistai にとって mistseed は必須ではなく、mistseed にとっても mistai は必須ではない。mistai 自身の `createSharedNodeScope(createRealNode)` は別の問題を解く:
+
+| | `createSharedMistaiNode` | mistai `createSharedNodeScope` |
+| --- | --- | --- |
+| スコープ | ページごとに 1 ノード。mistseed が所有 | 呼び出しごとに 1 スコープ。1 プロセスに分離したスコープを複数置ける |
+| wire ID | `currentNodeId()`。要求した ID は無視 | 最初のハンドルの ID |
+| ノードの所有 | mistseed。破棄するのは `setNetworkEnabled(false)` だけ | `createRealNode` を渡したアプリ。スコープはノードを破棄せず `leaveRoom(room)` だけを呼ぶ |
+| ルームの分離 | ルームごとのリース、イベント、送信 | ハンドルごとのルームと参照カウント |
+| 選ぶ場面 | ページで他の mistseed エントリも使う、または複数のライブラリで 1 ノードを共有する | ノードを自分で管理する、または別々の ID が必要（テスト、別個のピア） |
+
+スコープの `createRealNode` に `createSharedMistaiNode` を渡すこともできる。その場合、ハンドルは `currentNodeId()` を指定して作る。スコープは `requireNodeId` を自身の ID とだけ照合し、ページのノードには確認しない。
+
 ## `./signaling`
 
 `mistSignalingConfig()` はアプリ群の正規の発見設定の新しいコピーを返す。公開されている salt と invite code は認証情報ではない。トランスポートのオプションは `configureNode` で上書きすること。シグナリング自体を上書きする場合、相互運用性が必要なら発見設定を一致させたままにする必要がある。

@@ -71,6 +71,20 @@ Pass optional `{ raw, connected, disconnected }` event codes as the second argum
 
 `MistNodeLike` is a structural transport interface, the same shape as `@tik-choco/mistai`'s, so handles work with either package. `EVENT_RAW`, `EVENT_PEER_CONNECTED`, `EVENT_PEER_DISCONNECTED` and `DELIVERY_*` mirror mistlib-web's values. Pass `createSharedMistaiNode` as a `createNode` factory (mistai's `Network`, or `pairWithDevice`). Each call returns a fresh `MistNodeLike` handle over the shared node, not a separate engine. The requested ID is ignored in favor of `currentNodeId()`. Handles share room leases, route events and sends by room, and buffer up to 32 outgoing messages per room during asynchronous joins. Pass `joinTimeoutMs` in the second argument to give each room join a deadline; a timed-out room drops its buffered sends and is joined again by the next `joinRoom()`. Leaving a handle never tears down other consumers.
 
+Handles implement mistai's optional `requireNodeId(nodeId)`. `Network` with `peerAuth` calls it with the DID-derived node ID, and it throws unless that is `currentNodeId()`, instead of letting every remote peer reject the DID hello (`node_mismatch`). To use `peerAuth`, preset the page ID (`<app>:node-id` or your `nodeIdKey` in `sessionStorage`) to `nodeIdForDid(did)`. Without `peerAuth` the requested ID is still ignored.
+
+mistseed is optional for mistai, and mistai for mistseed. mistai's own `createSharedNodeScope(createRealNode)` solves a different problem:
+
+| | `createSharedMistaiNode` | mistai `createSharedNodeScope` |
+| --- | --- | --- |
+| Scope | One node per page, owned by mistseed | One scope per call; several isolated scopes can coexist in a process |
+| Wire ID | `currentNodeId()`; the requested ID is ignored | The first handle's ID |
+| Node ownership | mistseed; only `setNetworkEnabled(false)` tears it down | The app that supplied `createRealNode`; the scope never tears the node down and only calls `leaveRoom(room)` |
+| Room separation | Per-room leases, events and sends | Per-handle rooms with reference counts |
+| Choose it when | The page also uses other mistseed entries, or several libraries must share one node | You manage the node yourself, or need separate identities (tests, distinct peers) |
+
+A scope can also use `createSharedMistaiNode` as its `createRealNode`. Request its handles with `currentNodeId()`: the scope checks `requireNodeId` against its own ID and does not pass the check on to the page node.
+
 ## `./signaling`
 
 `mistSignalingConfig()` returns a fresh copy of the canonical family's discovery settings. The public salt and invite code are not credentials. Override transport options via `configureNode`; overriding signaling itself must retain matching discovery settings if interoperability is wanted.
@@ -190,7 +204,7 @@ Default legacy DID keys (read-only): `tc-linkai-did-identity-v1`, `tc-storage-di
 
 ## Development
 
-`npm install`, `npm run build`, `npx tsc --noEmit`, `npm test`, `npm pack --dry-run`. `@tik-choco/mistai` is a devDependency used only by the compatibility test. Only compiled `dist`, `llms.txt`, `skills`, README, LICENSE and package metadata are packed. `src/__tests__/agent-docs.test.ts` checks that the pinned versions, entry points and links in the READMEs, `llms.txt` and the skill match `package.json`.
+`npm install`, `npm run build`, `npx tsc --noEmit`, `npm test`, `npm pack --dry-run`. `@tik-choco/mistai` is a devDependency used only by the compatibility tests. Only compiled `dist`, `llms.txt`, `skills`, README, LICENSE and package metadata are packed. `src/__tests__/agent-docs.test.ts` checks that the pinned versions, entry points and links in the READMEs, `llms.txt` and the skill match `package.json`.
 
 ## Status
 

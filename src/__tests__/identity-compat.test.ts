@@ -1,4 +1,4 @@
-// The only file allowed to import @tik-choco/mistai (devDependency): proves wire compatibility.
+// Tests may import @tik-choco/mistai (devDependency only); this file proves identity wire compatibility.
 import { describe, expect, it, vi } from "vitest";
 import * as theirs from "@tik-choco/mistai/identity";
 import * as ours from "../identity/index.js";

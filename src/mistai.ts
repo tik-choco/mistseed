@@ -1,6 +1,6 @@
 import type { DeliveryMethod, MistNode } from "@tik-choco/mistlib-web";
 import { EVENT_PEER_CONNECTED, EVENT_PEER_DISCONNECTED, EVENT_RAW, type MistNodeLike } from "./mist-node.js";
-import { acquireRoom, ensureNode, networkEnabled, onNetworkDisabled, subscribeRoom, type RoomLease } from "./node.js";
+import { acquireRoom, currentNodeId, ensureNode, networkEnabled, onNetworkDisabled, subscribeRoom, type RoomLease } from "./node.js";
 
 type EventHandler = (eventType: number, fromId: string, payload: unknown, roomId?: string) => void;
 type MistaiEvents = {
@@ -34,6 +34,11 @@ class MistaiNodeHandle implements MistNodeLike {
     if (!networkEnabled()) throw new Error("Networking is disabled");
     this.node = await ensureNode();
     if (!networkEnabled()) throw new Error("Networking is disabled");
+  }
+
+  /** The page node has one wire id, so a required id must already be it. */
+  requireNodeId(nodeId: string): void {
+    if (nodeId !== currentNodeId()) throw new Error("shared page node id differs from the required DID-derived node id");
   }
 
   onEvent(handler: EventHandler): void { this.handler = handler; }

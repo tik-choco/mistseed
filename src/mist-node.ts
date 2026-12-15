@@ -18,5 +18,7 @@ export interface MistNodeLike {
   joinRoomAsync?(roomId: string): Promise<void>;
   /** No argument leaves every room this handle joined. */
   leaveRoom(roomId?: string): void;
+  /** Called by mistai's `Network` with peerAuth; throws if this handle cannot use that wire id. */
+  requireNodeId?(nodeId: string): void;
   sendMessage(toId: string | null | undefined, payload: Uint8Array, delivery?: MistDelivery, roomId?: string): void;
 }

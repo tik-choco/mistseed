@@ -71,6 +71,20 @@ createSharedBus(app).publish("activity", "", { did: proof.did });
 
 `MistNodeLike` 是基于结构类型的传输接口，与 `@tik-choco/mistai` 的接口结构相同，因此句柄可用于两个包。`EVENT_RAW`、`EVENT_PEER_CONNECTED`、`EVENT_PEER_DISCONNECTED` 和 `DELIVERY_*` 与 mistlib-web 的值一致。将 `createSharedMistaiNode` 作为 `createNode` 工厂函数传入（mistai 的 `Network` 或 `pairWithDevice`）。每次调用都会返回基于共享节点的新 `MistNodeLike` 句柄，而不是独立的引擎。传入的 ID 会被忽略，改用 `currentNodeId()`。各句柄共享房间租约，按房间路由事件和发送操作，并在异步加入房间期间为每个房间缓冲最多 32 条待发送消息。可在第二个参数中传入 `joinTimeoutMs` 为每个房间的加入设置期限；超时的房间会丢弃已缓冲的消息，并在下一次 `joinRoom()` 时重新加入。某个句柄离开时绝不会拆除其他使用方。
 
+句柄实现了 mistai 的可选方法 `requireNodeId(nodeId)`：带 `peerAuth` 的 `Network` 会用由 DID 派生的节点 ID 调用它，若该 ID 不是 `currentNodeId()` 就抛出错误，避免所有远端对等方拒绝 DID hello（`node_mismatch`）。要使用 `peerAuth`，需将页面 ID（`sessionStorage` 中的 `<app>:node-id`，或你指定的 `nodeIdKey`）预先设为 `nodeIdForDid(did)`。不使用 `peerAuth` 时，传入的 ID 仍会被忽略。
+
+mistai 不依赖 mistseed，mistseed 也不依赖 mistai。mistai 自带的 `createSharedNodeScope(createRealNode)` 解决的是另一个问题：
+
+| | `createSharedMistaiNode` | mistai `createSharedNodeScope` |
+| --- | --- | --- |
+| 范围 | 每个页面一个节点，由 mistseed 持有 | 每次调用一个作用域；同一进程可有多个相互隔离的作用域 |
+| wire ID | `currentNodeId()`；传入的 ID 被忽略 | 第一个句柄的 ID |
+| 节点归属 | mistseed；只有 `setNetworkEnabled(false)` 会拆除它 | 提供 `createRealNode` 的应用；作用域从不拆除节点，只调用 `leaveRoom(room)` |
+| 房间隔离 | 按房间的租约、事件和发送 | 按句柄的房间及引用计数 |
+| 适用场景 | 页面还使用其他 mistseed 入口，或多个库需共享一个节点 | 自行管理节点，或需要相互独立的身份（测试、不同的对等方） |
+
+作用域也可以把 `createSharedMistaiNode` 作为其 `createRealNode`。此时请用 `currentNodeId()` 创建句柄：作用域只用自身的 ID 核对 `requireNodeId`，不会向页面节点确认。
+
 ## `./signaling`
 
 `mistSignalingConfig()` 返回应用家族规范发现配置的新副本。公开的 salt 和邀请码并非凭据。通过 `configureNode` 覆盖传输选项；若需要互操作，覆盖信令本身时必须保持发现配置一致。
