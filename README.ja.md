@@ -204,7 +204,7 @@ VRM ref はルームに束縛された peer メッセージでのみ送り、`us
 
 ## 開発
 
-`npm install`、`npm run build`、`npx tsc --noEmit`、`npm test`、`npm pack --dry-run`。`@tik-choco/mistai` は互換性テストだけで使う devDependency である。コンパイル済みの `dist`、`llms.txt`、`skills`、README、LICENSE、パッケージのメタデータだけがパッケージに含まれる。`src/__tests__/agent-docs.test.ts` は、README、`llms.txt`、スキルに書いた固定版、エントリポイント、リンクが `package.json` と一致することを確かめる。
+`npm install`、`npm run build`、`npx tsc --noEmit`、`npm test`、`npm pack --dry-run`。`npm run test:interop` は公開済みの `@tik-choco/mistai` と `@tik-choco/mistvault` との相互運用を試験する。どちらも `interop/` にだけインストールする。コンパイル済みの `dist`、`llms.txt`、`skills`、README、LICENSE、パッケージのメタデータだけがパッケージに含まれる。`src/__tests__/agent-docs.test.ts` は、README、`llms.txt`、スキルに書いた固定版、エントリポイント、リンクが `package.json` と一致することを確かめる。
 
 ## ステータス
 

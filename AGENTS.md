@@ -6,12 +6,15 @@ read [llms.txt](llms.txt) and [skills/mistseed/SKILL.md](skills/mistseed/SKILL.m
 ## Commands
 
 - `npm ci`, `npm run build`, `npm test` (builds first). CI also runs `npx tsc --noEmit`.
+- `npm run test:interop` installs the published mistai and mistvault into `interop/` and tests them
+  against `src/`. `npm test` does not need them.
 - `npm run sync-vectors` copies the protocol's test vectors; `-- --check` only compares.
 
 ## Layout
 
 - `src/<entry>.ts` and `src/<entry>/` implement the subpaths in `package.json` `exports`.
 - `src/__tests__/` holds the tests, including the protocol vectors and the docs consistency test.
+- `interop/` holds the tests that import other tik-choco libraries, with their own lockfile.
 - `docs/` holds contracts specific to mistseed (peer proofs). Shared contracts live in
   tik-choco-lab/protocol; link to them rather than copying.
 
@@ -22,6 +25,18 @@ read [llms.txt](llms.txt) and [skills/mistseed/SKILL.md](skills/mistseed/SKILL.m
   `published-entry.test.ts` checks this.
 - Keep `README.md`, `README.ja.md` and `README.zh.md` in step.
 - A new export subpath needs a README section and a row in `llms.txt`.
+
+## Updating mistlib
+
+`@tik-choco/mistlib` (engine) and `@tik-choco/mistlib-web` (wrapper) are pinned as one pair. Change both
+pins and the lockfile together, only to versions on npm where the wrapper's peer is that exact engine.
+
+- `npm run check:mistlib-pair` fails on an unpublished or mismatched pair. CI runs it on every push and PR.
+- `npm run check:mistlib-pair -- --base origin/develop` also says whether the update could be applied
+  without a human (`auto`) or not (`manual`: prerelease, 0.x, minor, major, downgrade, or other changes).
+  Nothing merges automatically today; `--require-auto` is the gate to use if that is ever enabled.
+- `.github/dependabot.yml` is a disabled pilot. It follows the
+  [shared policy](https://github.com/tik-choco/.github/blob/main/dependencies/README.md).
 
 ## Releasing
 

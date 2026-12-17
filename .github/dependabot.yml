@@ -1,0 +1,29 @@
+# Disabled pilot: no version-update PRs while open-pull-requests-limit is 0. Set it to 2 to start.
+# See the shared TikChoco policy first: https://github.com/tik-choco/.github/tree/main/dependencies
+# Security updates are a separate repository setting and are not affected by the limit.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    target-branch: develop
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 0
+    cooldown:
+      default-days: 3
+    allow:
+      - dependency-name: "@tik-choco/mistlib"
+      - dependency-name: "@tik-choco/mistlib-web"
+    ignore:
+      # Web beta.7 requires engine beta.6. Lift both caps together only after
+      # the next exact pair is on npm and installs cleanly.
+      - dependency-name: "@tik-choco/mistlib"
+        versions: [">=0.8.0-beta.7"]
+      - dependency-name: "@tik-choco/mistlib-web"
+        versions: [">=0.3.1-beta.8"]
+    groups:
+      # Grouping only puts both in one PR; scripts/check-mistlib-pair.mjs checks that they match.
+      mistlib-engine-web:
+        patterns:
+          - "@tik-choco/mistlib"
+          - "@tik-choco/mistlib-web"

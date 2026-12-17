@@ -1,10 +1,10 @@
-// Tests may import @tik-choco/mistai (devDependency only); this file proves identity wire compatibility.
+// Proves identity wire compatibility with the published @tik-choco/mistai.
 import { describe, expect, it, vi } from "vitest";
 import * as theirs from "@tik-choco/mistai/identity";
-import * as ours from "../identity/index.js";
-import { peerDidPayload, signPeerProof } from "../peer.js";
+import * as ours from "../src/identity/index.js";
+import { peerDidPayload, signPeerProof } from "../src/peer.js";
 import type { MistNodeLike as TheirNode } from "@tik-choco/mistai";
-import type { MistNodeLike as OurNode } from "../mist-node.js";
+import type { MistNodeLike as OurNode } from "../src/mist-node.js";
 
 const CODES = ["ABCDEFGH1JK1MN0P", "0000000000000000", "ZZZZZZZZZZZZZZZZ"];
 const hex = (bytes: Uint8Array) => Array.from(bytes, b => b.toString(16).padStart(2, "0")).join("");

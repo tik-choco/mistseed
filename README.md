@@ -212,7 +212,7 @@ Default legacy DID keys (read-only): `tc-linkai-did-identity-v1`, `tc-storage-di
 
 ## Development
 
-`npm install`, `npm run build`, `npx tsc --noEmit`, `npm test`, `npm pack --dry-run`. `@tik-choco/mistai` is a devDependency used only by the compatibility tests. Only compiled `dist`, `llms.txt`, `skills`, README, LICENSE and package metadata are packed. `src/__tests__/agent-docs.test.ts` checks that the pinned versions, entry points and links in the READMEs, `llms.txt` and the skill match `package.json`.
+`npm install`, `npm run build`, `npx tsc --noEmit`, `npm test`, `npm pack --dry-run`. `npm run test:interop` tests against the published `@tik-choco/mistai` and `@tik-choco/mistvault`, which are installed only in `interop/`. Only compiled `dist`, `llms.txt`, `skills`, README, LICENSE and package metadata are packed. `src/__tests__/agent-docs.test.ts` checks that the pinned versions, entry points and links in the READMEs, `llms.txt` and the skill match `package.json`.
 
 ## Status
 

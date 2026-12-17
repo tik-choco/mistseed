@@ -2,8 +2,8 @@
 import { afterEach, beforeEach, describe, expect, expectTypeOf, it, vi } from "vitest";
 import { Network, createSharedNodeScope, type MistNodeLike as TheirNode } from "@tik-choco/mistai";
 import { createDidIdentity, nodeIdForDid } from "@tik-choco/mistai/identity";
-import type { MistNodeLike as OurNode } from "../mist-node.js";
-import { flush, memoryStorage } from "./fixtures.js";
+import type { MistNodeLike as OurNode } from "../src/mist-node.js";
+import { flush, memoryStorage } from "../src/__tests__/fixtures.js";
 
 type EventHandler = Parameters<OurNode["onEvent"]>[0];
 
@@ -37,8 +37,8 @@ beforeEach(() => {
 afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
 async function seed() {
-  const api = await import("../node.js");
-  const { createSharedMistaiNode } = await import("../mistai.js");
+  const api = await import("../src/node.js");
+  const { createSharedMistaiNode } = await import("../src/mistai.js");
   api.configureNode({ app: "example" });
   return { api, createSharedMistaiNode };
 }

@@ -1,0 +1,10 @@
+{
+  "name": "mistseed-interop",
+  "private": true,
+  "type": "module",
+  "description": "Published libraries that mistseed is tested against. Everything else resolves from the repository root.",
+  "devDependencies": {
+    "@tik-choco/mistai": "0.11.0",
+    "@tik-choco/mistvault": "0.4.1"
+  }
+}

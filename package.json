@@ -87,7 +87,9 @@
     "pretest": "npm run build",
     "test": "vitest run",
     "sync-vectors": "node scripts/sync-vectors.mjs",
-    "prepare": "npm run build"
+    "prepare": "npm run build",
+    "check:mistlib-pair": "node scripts/check-mistlib-pair.mjs",
+    "test:interop": "npm ci --prefix interop && tsc -p interop && vitest run --config interop/vitest.config.ts --root ."
   },
   "peerDependencies": {
     "@tik-choco/mistlib-web": ">=0.3.1-beta.4 <0.4.0"
@@ -98,7 +100,7 @@
     }
   },
   "devDependencies": {
-    "@tik-choco/mistai": "^0.11.0",
+    "@tik-choco/mistlib": "0.7.3-beta.5",
     "@tik-choco/mistlib-web": "0.3.1-beta.4",
     "fake-indexeddb": "^6.2.8",
     "typescript": "~6.0.2",

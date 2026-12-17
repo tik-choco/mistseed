@@ -204,7 +204,7 @@ VRM ref 只通过绑定到房间的 peer 消息发送，不放入 `user-profile`
 
 ## 开发
 
-`npm install`、`npm run build`、`npx tsc --noEmit`、`npm test`、`npm pack --dry-run`。`@tik-choco/mistai` 是仅用于兼容性测试的 devDependency。打包时仅包含编译后的 `dist`、`llms.txt`、`skills`、README、LICENSE 和包元数据。`src/__tests__/agent-docs.test.ts` 检查 README、`llms.txt` 和技能中固定的版本、入口点和链接是否与 `package.json` 一致。
+`npm install`、`npm run build`、`npx tsc --noEmit`、`npm test`、`npm pack --dry-run`。`npm run test:interop` 测试与已发布的 `@tik-choco/mistai` 和 `@tik-choco/mistvault` 的互操作性，二者仅安装在 `interop/` 中。打包时仅包含编译后的 `dist`、`llms.txt`、`skills`、README、LICENSE 和包元数据。`src/__tests__/agent-docs.test.ts` 检查 README、`llms.txt` 和技能中固定的版本、入口点和链接是否与 `package.json` 一致。
 
 ## 状态
 
