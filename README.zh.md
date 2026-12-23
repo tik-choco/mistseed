@@ -240,6 +240,8 @@ VRM ref 只通过绑定到房间的 peer 消息发送，不放入 `user-profile`
 
 `npm install`、`npm run build`、`npx tsc --noEmit`、`npm test`、`npm pack --dry-run`。`npm run test:interop` 测试与已发布的 `@tik-choco/mistai` 和 `@tik-choco/mistvault` 的互操作性。打包时仅包含编译后的 `dist`、`llms.txt`、`skills`、README、LICENSE 和包元数据。`src/__tests__/agent-docs.test.ts` 检查 README、`llms.txt` 和技能中固定的版本、入口点和链接是否与 `package.json` 一致。
 
+**发布准备。** 在 `develop` 上用 `just publish status` 查看当前版本，用 `just publish stable --dry-run` 或 `just publish beta --dry-run` 预览发布流程。`just publish stable` 或 `just publish beta` 运行与 CI 相同的检查，并在版本升级后通过 `guru` 推送。若所选渠道已有未发布的版本，则沿用该版本。加上 `--push` 会合并并推送到 `main`。CI 将稳定版以 `latest`、测试版以 `next` 暂存到 npm，等待维护者批准。
+
 ## 状态
 
 仍在积极开发中，1.0 之前 API 尚未稳定。存储键和 wire 格式遵循现有协议契约，不会重命名。

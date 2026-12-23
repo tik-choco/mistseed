@@ -46,6 +46,8 @@ pins and the lockfile together, only to versions on npm where the wrapper's peer
 
 ## Releasing
 
+Use `just publish` to prepare releases and let it update the version.
+
 A push to `main` with a `package.json` version that is not on npm stages it on npm for maintainer
 approval (`.github/workflows/release.yml`). When bumping the version or a bundled
 library, update the pinned install lines in the three READMEs, `llms.txt` and the

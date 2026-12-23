@@ -240,6 +240,8 @@ VRM ref はルームに束縛された peer メッセージでのみ送り、`us
 
 `npm install`、`npm run build`、`npx tsc --noEmit`、`npm test`、`npm pack --dry-run`。`npm run test:interop` は公開済みの `@tik-choco/mistai` と `@tik-choco/mistvault` との相互運用を試験する。コンパイル済みの `dist`、`llms.txt`、`skills`、README、LICENSE、パッケージのメタデータだけがパッケージに含まれる。`src/__tests__/agent-docs.test.ts` は、README、`llms.txt`、スキルに書いた固定版、エントリポイント、リンクが `package.json` と一致することを確かめる。
 
+**公開の準備。** `develop` で `just publish status` を使って現在の版を確認し、`just publish stable --dry-run` または `just publish beta --dry-run` で手順を確認する。`just publish stable` または `just publish beta` は CI と同じ検査を実行し、版を上げた場合は `guru` で push する。指定したチャネルの未公開版があればその版を使う。`--push` を付けると `main` へマージして push する。CI が安定版は `latest`、ベータ版は `next` として npm にステージし、メンテナーが承認する。
+
 ## ステータス
 
 開発途上であり、1.0 未満の API はまだ安定していない。ストレージキーと wire 形式は既存のプロトコル仕様に従い、名前は変更していない。

@@ -248,6 +248,8 @@ Default legacy DID keys (read-only): `tc-linkai-did-identity-v1`, `tc-storage-di
 
 `npm install`, `npm run build`, `npx tsc --noEmit`, `npm test`, `npm pack --dry-run`. `npm run test:interop` tests against the published `@tik-choco/mistai` and `@tik-choco/mistvault`. Only compiled `dist`, `llms.txt`, `skills`, README, LICENSE and package metadata are packed. `src/__tests__/agent-docs.test.ts` checks that the pinned versions, entry points and links in the READMEs, `llms.txt` and the skill match `package.json`.
 
+**Preparing a release.** On `develop`, use `just publish status` to check the current version and `just publish stable --dry-run` or `just publish beta --dry-run` to preview the release. `just publish stable` or `just publish beta` runs the CI checks and pushes any version bump with `guru`. An unpublished version for the requested channel is reused. Add `--push` to merge and push to `main`. CI stages the release on npm for a maintainer to approve, with `latest` for stable and `next` for beta.
+
 ## Status
 
 Under active development; the API is not yet stable before 1.0. Storage keys and wire formats follow the existing protocol contracts and are not renamed.
