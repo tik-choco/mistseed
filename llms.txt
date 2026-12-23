@@ -6,7 +6,7 @@ Use mistseed when a browser app should join the tik-choco app family (same disco
 
 ## Install
 
-- `npm install --save-exact @tik-choco/mistseed@0.4.0`. Nothing else is needed: mistlib-web 0.3.1-beta.7, mistlib 0.8.0-beta.6 (the engine), mistai 0.11.0, mistvault 0.4.1, mistsign 0.1.2 and mistlib-mcp 0.2.0 are regular dependencies at fixed versions.
+- `npm install --save-exact @tik-choco/mistseed@0.4.1`. Nothing else is needed: mistlib-web 0.3.1-beta.7, mistlib 0.8.0-beta.6 (the engine), mistai 0.11.0, mistvault 0.4.1, mistsign 0.1.2 and mistlib-mcp 0.2.0 are regular dependencies at fixed versions.
 - Do not also install those libraries. If an app already has them, uninstall them and change the imports to the entries below; a second version would load a second engine.
 - All peers in a room must load the same engine version. 0.8.0-beta.6 is the version of the hosted MistLib demos.
 - Entries marked "no" below never load mistlib. They run in browsers and in Node.js 22 or later (Web Crypto Ed25519).
