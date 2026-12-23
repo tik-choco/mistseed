@@ -224,6 +224,28 @@ Keep VRM refs in room-bound peer messages, not the `user-profile` bus topic or r
 - `sniffImage(bytes)` returns PNG/JPEG/WebP MIME or `null`; `await checkProfileImage(bytes)` returns `{ mime, width, height }` or `null` after checking the byte limit, magic bytes and decoded dimensions.
 - `createProfileImageSource({ fetch?, store?, timeoutMs? })` returns `get(cid)` and `publish(name, bytes, { pin? }?)` (pinned by default). Invalid assets reject; the entry loads without mistlib-web, and the default operations use the configured shared node lazily. Inject `fetch(cid, maxBytes)` to enforce the transfer limit in your backend and `store(name, bytes, pin)` to use your own store. The current mistlib `storage_get` API returns the whole array, so its size is checked immediately after retrieval, before decoding. Use the fallback emoji or initials when an image is unavailable.
 
+## `./achievements`
+
+Records play time and unlocked achievements per app on the device, and signs them with the person's DID. No mistlib-web dependency. **The numbers are self-reported: mistseed does not guarantee that they are correct, and a signature only shows who stated them.** See [the data format and its limits](docs/achievements.md). UI, device sync, rankings and matchmaking are not included.
+
+```ts
+import { openAchievements, signAchievements, verifyAchievements } from "@tik-choco/mistseed/achievements";
+
+const store = openAchievements({ app: "my-game" });
+const stop = store.trackPlayTime();
+if (store.unlock("first-win") === "unlocked") showToast("first-win"); // showToast: your own UI
+const { playMs, achievements } = store.read();
+
+const signed = JSON.stringify(await signAchievements(identity, store.read()));
+const result = await verifyAchievements(signed); // { ok: true, person, record, ... } | { ok: false, reason }
+```
+
+- `openAchievements({ app, storage? })` opens the app's record in localStorage. Open it once per page and share it. App names here are at most 64 characters.
+- `trackPlayTime()` counts only while the page is visible and returns a function that stops it. It saves every 15 seconds and when the page is hidden or closed.
+- `unlock(id)` returns `"unlocked"`, `"already-unlocked"` or `"not-saved"`, and keeps the first unlock time. Only IDs are stored; titles and icons stay in your app.
+- `read()` returns `{ v, app, playMs, updatedAt, achievements: [{ id, unlockedAt }] }`. `listAchievementRecords()` returns the records of every app on the same origin.
+- `signAchievements(signer, record, { delegation?, now? })` returns a signed envelope. `verifyAchievements(raw, { now? })` checks the received JSON; compare `person` with the DID you expect.
+
 ## Compatibility
 
 These modules implement the tik-choco protocol's existing data contracts; no wire versions or keys are renamed.
@@ -243,6 +265,7 @@ These modules implement the tik-choco protocol's existing data contracts; no wir
 | `./avatar/library` | `vrm-avatar-v1.md`: IndexedDB `tc-vrm-library` v1 (`models`, `metadata`, `keys`, `aliases`); no mistlib-web dependency |
 | `./envelope` | `signed-envelope-v2.md`: signing domain `tc-signed-envelope/v2`, canonical JSON, DelegationV1; no storage, no mistlib-web dependency |
 | `./profile` / `./profile/image` | `user-profile-v2.md`: `tc:profile` and `tc:avatar` bodies, signed record/peer helpers, CID-addressed profile images; storage key only via the `user-profile` bus topic |
+| `./achievements` | [`docs/achievements.md`](docs/achievements.md) v1 (new, specific to mistseed): localStorage `tc-shared-achievements-v1:<app>`, envelope type `mistseed:achievements`; no mistlib-web dependency |
 
 Default legacy DID keys (read-only): `tc-linkai-did-identity-v1`, `tc-storage-did-identity-v1`, `tc-chat-did-identity-v1`, `tc-vrm-viewer-did-identity-v1`, `tc-news-did-identity-v1`, `tc-vrsns2-did-identity-v1`, `tc-town-did-identity-v1`, `tc-lingo-did-identity-v1`. Own mirrors are writable. Shared-bus and manifest values rely on the same-origin trust boundary; they are not signed.
 

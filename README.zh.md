@@ -217,6 +217,28 @@ VRM ref 只通过绑定到房间的 peer 消息发送，不放入 `user-profile`
 - `sniffImage(bytes)` 返回 PNG/JPEG/WebP 的 MIME 或 `null`；`await checkProfileImage(bytes)` 检查大小、magic bytes 与解码尺寸，返回 `{ mime, width, height }` 或 `null`。
 - `createProfileImageSource({ fetch?, store?, timeoutMs? })` 提供 `get(cid)` 和 `publish(name, bytes, { pin? }?)`（默认 pin），无效图像会被拒绝。无需 mistlib-web 即可加载入口，默认操作延迟使用已配置的共享节点。可注入 `fetch(cid, maxBytes)` 和 `store(name, bytes, pin)`；目前 `storage_get` 仅支持完整获取，因此默认在获取后、解码前检查字节上限。
 
+## `./achievements`
+
+在设备上按应用记录游玩时间和成就解锁，并用本人的 DID 签名。无需 mistlib-web。**这些数值由用户端自行申报，mistseed 不保证其正确性；签名只能说明是谁申报的。** 参见[数据格式与限制](docs/achievements.md)。不包含 UI、设备间同步、排行榜和匹配功能。
+
+```ts
+import { openAchievements, signAchievements, verifyAchievements } from "@tik-choco/mistseed/achievements";
+
+const store = openAchievements({ app: "my-game" });
+const stop = store.trackPlayTime();
+if (store.unlock("first-win") === "unlocked") showToast("first-win"); // showToast: 应用自己的 UI
+const { playMs, achievements } = store.read();
+
+const signed = JSON.stringify(await signAchievements(identity, store.read()));
+const result = await verifyAchievements(signed); // { ok: true, person, record, ... } | { ok: false, reason }
+```
+
+- `openAchievements({ app, storage? })` 打开 localStorage 中该应用的记录。每个页面只打开一次并共用。此处的应用名不超过 64 个字符。
+- `trackPlayTime()` 仅在页面可见时计时，并返回用于停止计时的函数。每 15 秒以及页面隐藏或关闭时保存。
+- `unlock(id)` 返回 `"unlocked"`、`"already-unlocked"` 或 `"not-saved"`，并保留首次解锁时间。只存储 ID，名称和图标由应用自行保管。
+- `read()` 返回 `{ v, app, playMs, updatedAt, achievements: [{ id, unlockedAt }] }`。`listAchievementRecords()` 返回同源下所有应用的记录。
+- `signAchievements(signer, record, { delegation?, now? })` 返回已签名的信封。`verifyAchievements(raw, { now? })` 验证收到的 JSON；请自行比较 `person` 与预期的 DID。
+
 ## 兼容性
 
 这些模块实现 tik-choco 协议现有的数据契约，不会重命名 wire 版本或键。
@@ -235,6 +257,7 @@ VRM ref 只通过绑定到房间的 peer 消息发送，不放入 `user-profile`
 | `./avatar/library` | `vrm-avatar-v1.md`：IndexedDB `tc-vrm-library` v1（`models`、`metadata`、`keys`、`aliases`）；无需 mistlib-web |
 | `./envelope` | `signed-envelope-v2.md`：签名域 `tc-signed-envelope/v2`、规范 JSON、DelegationV1；无存储，无需 mistlib-web |
 | `./profile` / `./profile/image` | `user-profile-v2.md`：`tc:profile` / `tc:avatar` 正文、CID 引用的图像；不新增存储键 |
+| `./achievements` | [`docs/achievements.md`](docs/achievements.md) v1（mistseed 自有的新契约）：localStorage `tc-shared-achievements-v1:<app>`、信封 type `mistseed:achievements`；无需 mistlib-web |
 
 默认的旧版 DID 键（只读）：`tc-linkai-did-identity-v1`、`tc-storage-did-identity-v1`、`tc-chat-did-identity-v1`、`tc-vrm-viewer-did-identity-v1`、`tc-news-did-identity-v1`、`tc-vrsns2-did-identity-v1`。应用自身的镜像可写。共享总线和清单的值依赖同源信任边界，未进行签名。
 

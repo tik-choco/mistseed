@@ -17,7 +17,7 @@ read [llms.txt](llms.txt) and [skills/mistseed/SKILL.md](skills/mistseed/SKILL.m
 - `src/mistlib*`, `src/mistai.ts`, `src/mistai/`, `src/mistvault*`, `src/mistsign*` and
   `src/mistlib-mcp*` only re-export the bundled libraries. `src/mistai-node.ts` is mistseed's own mistai adapter.
 - `interop/` holds the tests that run mistseed together with mistai and mistvault.
-- `docs/` holds contracts specific to mistseed (peer proofs). Shared contracts live in
+- `docs/` holds contracts specific to mistseed (peer proofs, achievement records). Shared contracts live in
   tik-choco-lab/protocol; link to them rather than copying.
 
 ## Rules

@@ -255,3 +255,31 @@ it("loads the published profile image entry with mistlib-web absent", async () =
   expect(loaded.createProfileImageSource({ fetch: async () => new Uint8Array(), store: async () => "cid" }))
     .toEqual({ get: expect.any(Function), publish: expect.any(Function) });
 });
+
+const achievements = "@tik-choco/mistseed/achievements";
+const achievementsEntry = normalize(resolve("dist/achievements/index.js"));
+const achievementsTypes = normalize(resolve("dist/achievements/index.d.ts"));
+const achievementsDir = normalize(resolve("dist/achievements")) + "/";
+
+it("type-checks the published achievements entry without mistlib-web", () => {
+  const source = `import { openAchievements, listAchievementRecords, signAchievements, verifyAchievements, type AchievementRecordV1, type UnlockResult } from ${JSON.stringify(achievements)};
+declare const signer: Parameters<typeof signAchievements>[0];
+const store = openAchievements({ app: "game" });
+const stop: () => void = store.trackPlayTime(); stop();
+const result: UnlockResult = store.unlock("first-win"); void result;
+const all: AchievementRecordV1[] = listAchievementRecords(); void all;
+void signAchievements(signer, store.read()).then(e => verifyAchievements(JSON.stringify(e))).then(r => { if (r.ok) { const ms: number = r.record.playMs; void ms; } });`;
+  expect(consumerDiagnostics(achievements, source, achievementsTypes)).toEqual([]);
+});
+
+it("bundles and loads the published achievements entry without mistlib-web", async () => {
+  const { output } = await bundleCore(achievements, achievementsEntry, id => normalize(id).startsWith(achievementsDir) || isEnvelopeModule(id));
+  expect(output).toHaveLength(1);
+  const chunk = output[0];
+  if (chunk.type !== "chunk") throw new Error("Expected an ESM chunk");
+  expect(chunk.imports).toEqual([]);
+  expect(chunk.dynamicImports).toEqual([]);
+  const moduleUrl = "data:text/javascript;charset=utf-8," + encodeURIComponent(chunk.code);
+  const loaded = await import(/* @vite-ignore */ moduleUrl) as typeof import("../achievements/index.js");
+  expect(loaded.openAchievements({ app: "game" }).read()).toMatchObject({ app: "game", playMs: 0 });
+});

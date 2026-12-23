@@ -217,6 +217,28 @@ VRM ref はルームに束縛された peer メッセージでのみ送り、`us
 - `sniffImage(bytes)` は PNG/JPEG/WebP の MIME または `null`、`await checkProfileImage(bytes)` はサイズ・magic bytes・デコード寸法を検証して `{ mime, width, height }` または `null` を返す。
 - `createProfileImageSource({ fetch?, store?, timeoutMs? })` の `get(cid)` / `publish(name, bytes, { pin? }?)` は画像を検証し、不正な画像では reject する（既定で pin）。mistlib-web なしでも読み込め、既定処理は設定済み共有ノードを遅延利用する。独自の `fetch(cid, maxBytes)` / `store(name, bytes, pin)` を注入できる。現在の `storage_get` は一括取得のみなので、既定処理は取得直後・デコード前にバイト数を制限する。
 
+## `./achievements`
+
+アプリごとのプレイ時間と実績解除を端末に記録し、本人の DID で署名する。mistlib-web は不要。**数値は自己申告であり、mistseed はその正しさを保証しない。署名で分かるのは、誰が申告したかだけである。** [データ形式と制限](docs/achievements.md)を参照。UI、端末間の同期、ランキング、マッチングは含まない。
+
+```ts
+import { openAchievements, signAchievements, verifyAchievements } from "@tik-choco/mistseed/achievements";
+
+const store = openAchievements({ app: "my-game" });
+const stop = store.trackPlayTime();
+if (store.unlock("first-win") === "unlocked") showToast("first-win"); // showToast: アプリ側の UI
+const { playMs, achievements } = store.read();
+
+const signed = JSON.stringify(await signAchievements(identity, store.read()));
+const result = await verifyAchievements(signed); // { ok: true, person, record, ... } | { ok: false, reason }
+```
+
+- `openAchievements({ app, storage? })` は localStorage にあるアプリの記録を開く。1 ページで 1 回だけ開いて共有する。ここでのアプリ名は 64 文字以下。
+- `trackPlayTime()` はページが表示されている間だけ計測し、計測を止める関数を返す。15 秒ごとと、ページが隠れたとき・閉じたときに保存する。
+- `unlock(id)` は `"unlocked"`、`"already-unlocked"`、`"not-saved"` のいずれかを返し、最初の解除時刻を保つ。保存するのは ID だけで、名前やアイコンはアプリが持つ。
+- `read()` は `{ v, app, playMs, updatedAt, achievements: [{ id, unlockedAt }] }` を返す。`listAchievementRecords()` は同一オリジンの全アプリの記録を返す。
+- `signAchievements(signer, record, { delegation?, now? })` は署名済みエンベロープを返す。`verifyAchievements(raw, { now? })` は受け取った JSON を検証する。`person` が想定した DID と一致するかは呼び出し側で比べる。
+
 ## 互換性
 
 これらのモジュールは tik-choco プロトコルの既存のデータ仕様を実装する。wire バージョンやキーの名前は一切変更しない。
@@ -235,6 +257,7 @@ VRM ref はルームに束縛された peer メッセージでのみ送り、`us
 | `./avatar/library` | `vrm-avatar-v1.md`: IndexedDB `tc-vrm-library` v1（`models`、`metadata`、`keys`、`aliases`）。mistlib-web 不要 |
 | `./envelope` | `signed-envelope-v2.md`: 署名ドメイン `tc-signed-envelope/v2`、正規 JSON、DelegationV1。ストレージなし、mistlib-web 不要 |
 | `./profile` / `./profile/image` | `user-profile-v2.md`: `tc:profile` / `tc:avatar` 本文、CID 参照画像。新規ストレージキーなし |
+| `./achievements` | [`docs/achievements.md`](docs/achievements.md) v1（mistseed 独自の新しい仕様）: localStorage `tc-shared-achievements-v1:<app>`、エンベロープの type `mistseed:achievements`。mistlib-web 不要 |
 
 既定の旧 DID キー（読み取り専用）: `tc-linkai-did-identity-v1`、`tc-storage-did-identity-v1`、`tc-chat-did-identity-v1`、`tc-vrm-viewer-did-identity-v1`、`tc-news-did-identity-v1`、`tc-vrsns2-did-identity-v1`。アプリ自身のミラーは書き込み可能。共有バスとマニフェストの値は同一オリジンの信頼境界に依拠しており、署名されていない。
 

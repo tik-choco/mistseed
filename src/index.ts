@@ -10,3 +10,4 @@ export * from "./avatar/library.js";
 export * from "./envelope/index.js";
 export * from "./profile/index.js";
 export * from "./profile/image.js";
+export * from "./achievements/index.js";
