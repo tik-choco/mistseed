@@ -29,6 +29,7 @@ This is the only install. mistlib, mistai, mistvault, mistsign and mistlib-mcp a
 | Peer proofs, signed envelopes, profiles | `./peer`, `./envelope`, `./profile` |
 | VRM library and conditions of use | `./avatar/library` |
 | Play time and achievements (self-reported, not proof) | `./achievements` |
+| Public room list and seats for games | `./lobby` (read [docs/lobby.md](../../docs/lobby.md) first) |
 | MistLib itself | `./mistlib` |
 | mistai, also on the shared node | `./mistai` (`Network`, `createSharedMistaiNode`) and its subpaths |
 | Encrypted vaults | `./mistvault` and its subpaths |

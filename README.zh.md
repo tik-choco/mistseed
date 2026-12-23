@@ -25,6 +25,7 @@
 | **DID 身份** | 各应用共享同一个 Ed25519 `did:key`，支持设备委托和基于配对码的配对 |
 | **节点证明** | 将 DID 绑定到房间和传输层节点 ID，并根据传输层报告的信息进行验证 |
 | **只需安装一个包** | mistlib、mistai、mistvault、mistsign 和 mistlib-mcp 以经过组合测试的版本随 mistseed 一起安装 |
+| **公开大厅** | 列出游戏的公开房间并为来宾保留座位，无需游戏服务器 |
 | **mistai 适配器** | 将共享节点用作 `createNode` 工厂函数，供 `@tik-choco/mistai` 使用 |
 
 ## 安装
@@ -239,6 +240,37 @@ const result = await verifyAchievements(signed); // { ok: true, person, record, 
 - `read()` 返回 `{ v, app, playMs, updatedAt, achievements: [{ id, unlockedAt }] }`。`listAchievementRecords()` 返回同源下所有应用的记录。
 - `signAchievements(signer, record, { delegation?, now? })` 返回已签名的信封。`verifyAchievements(raw, { now? })` 验证收到的 JSON；请自行比较 `person` 与预期的 DID。
 
+## `./lobby`
+
+列出游戏的公开房间并分配座位，无需游戏服务器。参见[消息格式与限制](docs/lobby.md)。不包含自动匹配、排行榜和 UI。只和朋友一起玩时，分享房间链接即可。
+
+```ts
+import { configureNode, acquireRoom } from "@tik-choco/mistseed/node";
+import { openLobby } from "@tik-choco/mistseed/lobby";
+import { verifyPeerProof } from "@tik-choco/mistseed/peer";
+
+configureNode({ app: "my-game" });
+const lobby = await openLobby({ app: "my-game", signer: identity, onChange: () => render(lobby.rooms()) }); // render: 应用自己的 UI
+
+// 房主
+const room = lobby.host({ capacity: 4, mode: "duel", title: "Anyone welcome" });
+acquireRoom(room.roomId);
+// 在对局房间中，每次收到来宾的节点证明时：
+const player = await verifyPeerProof(proof, { room: room.roomId, peerId: fromId });
+if (player && room.claim({ peerId: fromId, person: player.did })) startPlaying(fromId);
+
+// 来宾
+const seat = await lobby.join(lobby.rooms()[0]);
+if (seat.ok) acquireRoom(seat.roomId); // 然后将 signPeerProof(identity, { room: seat.roomId, peerId: currentNodeId() }) 发送给 seat.hostPeerId
+```
+
+- 打开大厅会与陌生人直接连接，对方可能得知用户的 IP 地址。请仅在用户主动选择查找公开房间后打开。调用 `host()` 之前不会发布任何内容。
+- `openLobby({ app, version?, signer, delegation?, isBlocked?, onChange?, transport? })` 在共享节点上加入大厅。只有 `app`、`version` 和 MistLib 引擎版本都相同的玩家才能相遇。`isBlocked(did)` 返回 true 时，会隐藏该用户的房间并拒绝其请求。
+- `rooms()` 以 `{ id, host, hostPeerId, mode, title, capacity, open, lastSeenAt }[]` 返回其他人的房间。`title` 是不可信的文本。最后一次发布后 35 秒，房间会从列表中消失。
+- `host({ capacity, mode?, title?, holdMs? })` 发布一个房间；`capacity`（2–64）包含房主。返回 `{ id, roomId, seats(), claim(player), release(peerId), close() }`。在用 `claim()` 确认来宾之前，座位默认保留 30 秒。来宾离开时调用 `release()`，对局开始时调用 `close()`；已保留的座位之后仍可确认。
+- `join(room, { timeoutMs? })` 返回 `{ ok: true, roomId, host, hostPeerId, holdMs }` 或 `{ ok: false, reason }`，`reason` 为 `"full"`、`"closed"`、`"refused"`、`"timeout"` 或 `"lobby-closed"`。
+- `close()` 离开大厅并撤下自己发布的房间，不影响对局房间。`setNetworkEnabled(false)` 也会关闭大厅。
+
 ## 兼容性
 
 这些模块实现 tik-choco 协议现有的数据契约，不会重命名 wire 版本或键。
@@ -258,6 +290,7 @@ const result = await verifyAchievements(signed); // { ok: true, person, record, 
 | `./envelope` | `signed-envelope-v2.md`：签名域 `tc-signed-envelope/v2`、规范 JSON、DelegationV1；无存储，无需 mistlib-web |
 | `./profile` / `./profile/image` | `user-profile-v2.md`：`tc:profile` / `tc:avatar` 正文、CID 引用的图像；不新增存储键 |
 | `./achievements` | [`docs/achievements.md`](docs/achievements.md) v1（mistseed 自有的新契约）：localStorage `tc-shared-achievements-v1:<app>`、信封 type `mistseed:achievements`；无需 mistlib-web |
+| `./lobby` | [`docs/lobby.md`](docs/lobby.md) v1（mistseed 自有的新契约）：房间 `mistseed/lobby/v1/…` 和 `mistseed/match/v1/…`，信封 type `mistseed:lobby-*`；无存储 |
 
 默认的旧版 DID 键（只读）：`tc-linkai-did-identity-v1`、`tc-storage-did-identity-v1`、`tc-chat-did-identity-v1`、`tc-vrm-viewer-did-identity-v1`、`tc-news-did-identity-v1`、`tc-vrsns2-did-identity-v1`。应用自身的镜像可写。共享总线和清单的值依赖同源信任边界，未进行签名。
 

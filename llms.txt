@@ -31,6 +31,7 @@ Use mistseed when a browser app should join the tik-choco app family (same disco
 | `./profile` | User profile v2 records and avatar messages | no |
 | `./profile/image` | Profile images (browser canvas) | only for the default fetch/store |
 | `./achievements` | Play time and unlocked achievements per app, stored on the device and signed with a DID (self-reported, not proof) | no |
+| `./lobby` | List a game's public rooms and hold seats, over the shared node (no automatic matching or rankings) | yes |
 | `./mistlib` | `@tik-choco/mistlib-web`: `MistNode`, storage, media | yes |
 | `./mistlib/engine` | `@tik-choco/mistlib`: raw WASM bindings | yes |
 | `./mistai/preact`, `./mistai/dom`, `./mistai/ui.css` | mistai UI for Preact (uses the app's `preact`), for any framework, and its styles | no |
@@ -71,6 +72,7 @@ Networking (`./node`) needs a browser page; open two tabs of the same app and ro
 - [Compatibility](https://github.com/tik-choco/mistseed/blob/main/README.md#compatibility): the protocol contract and storage keys behind each entry.
 - [Peer proof contract](https://github.com/tik-choco/mistseed/blob/main/docs/peer-proof.md)
 - [Achievement record](https://github.com/tik-choco/mistseed/blob/main/docs/achievements.md): data format, and why the numbers are not proof.
+- [Public lobby](https://github.com/tik-choco/mistseed/blob/main/docs/lobby.md): messages, limits, and what a lobby without a server cannot do.
 - [Agent skill](https://github.com/tik-choco/mistseed/blob/main/skills/mistseed/SKILL.md): step-by-step instructions for coding agents adding mistseed to an app.
 - [Protocol data contracts](https://github.com/tik-choco-lab/protocol/tree/main/docs/data-contracts/docs): DID identity, delegation, signed envelope v2, user profile v2, VRM avatar v1.
 - [MistLib](https://github.com/tik-choco-lab/mistlib/blob/main/llms.txt): the P2P engine underneath.

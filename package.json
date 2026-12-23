@@ -76,6 +76,10 @@
       "types": "./dist/achievements/index.d.ts",
       "default": "./dist/achievements/index.js"
     },
+    "./lobby": {
+      "types": "./dist/lobby/index.d.ts",
+      "default": "./dist/lobby/index.js"
+    },
     "./mistlib": {
       "types": "./dist/mistlib.d.ts",
       "default": "./dist/mistlib.js"

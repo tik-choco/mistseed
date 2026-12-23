@@ -25,6 +25,7 @@
 | **DID アイデンティティ** | 1 つの Ed25519 `did:key` をアプリ間で共有し、デバイスへの委任とコードによるペアリングに対応 |
 | **ピア証明** | DID をルームとトランスポートのピア ID に紐づけ、トランスポートから報告された情報と照合して検証 |
 | **導入は 1 つだけ** | 組み合わせを検証した版の mistlib、mistai、mistvault、mistsign、mistlib-mcp が mistseed と一緒に入る |
+| **公開ロビー** | ゲームの公開部屋を一覧にし、参加者の席を確保する。ゲームサーバーは不要 |
 | **mistai アダプタ** | 共有ノードを `createNode` ファクトリとして `@tik-choco/mistai` で使う |
 
 ## 導入
@@ -239,6 +240,37 @@ const result = await verifyAchievements(signed); // { ok: true, person, record, 
 - `read()` は `{ v, app, playMs, updatedAt, achievements: [{ id, unlockedAt }] }` を返す。`listAchievementRecords()` は同一オリジンの全アプリの記録を返す。
 - `signAchievements(signer, record, { delegation?, now? })` は署名済みエンベロープを返す。`verifyAchievements(raw, { now? })` は受け取った JSON を検証する。`person` が想定した DID と一致するかは呼び出し側で比べる。
 
+## `./lobby`
+
+ゲームの公開部屋を一覧にし、席を割り当てる。ゲームサーバーは不要。[通信形式と制限](docs/lobby.md)を参照。自動での組み合わせ、ランキング、UI は含まない。友人と遊ぶだけなら、部屋のリンクで足りる。
+
+```ts
+import { configureNode, acquireRoom } from "@tik-choco/mistseed/node";
+import { openLobby } from "@tik-choco/mistseed/lobby";
+import { verifyPeerProof } from "@tik-choco/mistseed/peer";
+
+configureNode({ app: "my-game" });
+const lobby = await openLobby({ app: "my-game", signer: identity, onChange: () => render(lobby.rooms()) }); // render: アプリ側の UI
+
+// 部屋を立てる側
+const room = lobby.host({ capacity: 4, mode: "duel", title: "Anyone welcome" });
+acquireRoom(room.roomId);
+// 試合部屋で、参加者のピア証明を受け取るたびに:
+const player = await verifyPeerProof(proof, { room: room.roomId, peerId: fromId });
+if (player && room.claim({ peerId: fromId, person: player.did })) startPlaying(fromId);
+
+// 参加する側
+const seat = await lobby.join(lobby.rooms()[0]);
+if (seat.ok) acquireRoom(seat.roomId); // 続けて signPeerProof(identity, { room: seat.roomId, peerId: currentNodeId() }) を seat.hostPeerId へ送る
+```
+
+- ロビーを開くと見知らぬ相手と直接つながり、IP アドレスを知られうる。公開部屋を探すことを本人が選んだあとにだけ開くこと。`host()` を呼ぶまでは何も告知しない。
+- `openLobby({ app, version?, signer, delegation?, isBlocked?, onChange?, transport? })` は共有ノードでロビーに入る。`app`、`version`、MistLib エンジンの版が同じプレイヤーだけが出会う。`isBlocked(did)` が true を返した相手は、部屋を隠し、参加の申し込みを断る。
+- `rooms()` は他の人の部屋を `{ id, host, hostPeerId, mode, title, capacity, open, lastSeenAt }[]` で返す。`title` は信頼できない文字列である。最後の告知から 35 秒で一覧から消える。
+- `host({ capacity, mode?, title?, holdMs? })` は部屋を 1 つ告知する。`capacity`（2〜64）は立てた本人を含む。`{ id, roomId, seats(), claim(player), release(peerId), close() }` を返す。席は `claim()` で参加者を確定するまで、既定で 30 秒だけ確保される。参加者が抜けたら `release()`、試合を始めたら `close()` を呼ぶ。確保済みの席は `close()` のあとも確定できる。
+- `join(room, { timeoutMs? })` は `{ ok: true, roomId, host, hostPeerId, holdMs }` か `{ ok: false, reason }` を返す。`reason` は `"full"`、`"closed"`、`"refused"`、`"timeout"`、`"lobby-closed"` のいずれか。
+- `close()` はロビーから退出し、立てた部屋の告知を取り下げる。試合部屋には影響しない。`setNetworkEnabled(false)` でもロビーは閉じる。
+
 ## 互換性
 
 これらのモジュールは tik-choco プロトコルの既存のデータ仕様を実装する。wire バージョンやキーの名前は一切変更しない。
@@ -258,6 +290,7 @@ const result = await verifyAchievements(signed); // { ok: true, person, record, 
 | `./envelope` | `signed-envelope-v2.md`: 署名ドメイン `tc-signed-envelope/v2`、正規 JSON、DelegationV1。ストレージなし、mistlib-web 不要 |
 | `./profile` / `./profile/image` | `user-profile-v2.md`: `tc:profile` / `tc:avatar` 本文、CID 参照画像。新規ストレージキーなし |
 | `./achievements` | [`docs/achievements.md`](docs/achievements.md) v1（mistseed 独自の新しい仕様）: localStorage `tc-shared-achievements-v1:<app>`、エンベロープの type `mistseed:achievements`。mistlib-web 不要 |
+| `./lobby` | [`docs/lobby.md`](docs/lobby.md) v1（mistseed 独自の新しい仕様）: ルーム `mistseed/lobby/v1/…` と `mistseed/match/v1/…`、エンベロープの type `mistseed:lobby-*`。ストレージなし |
 
 既定の旧 DID キー（読み取り専用）: `tc-linkai-did-identity-v1`、`tc-storage-did-identity-v1`、`tc-chat-did-identity-v1`、`tc-vrm-viewer-did-identity-v1`、`tc-news-did-identity-v1`、`tc-vrsns2-did-identity-v1`。アプリ自身のミラーは書き込み可能。共有バスとマニフェストの値は同一オリジンの信頼境界に依拠しており、署名されていない。
 

@@ -25,6 +25,7 @@ English · [日本語](README.ja.md) · [简体中文](README.zh.md)
 | **DID identity** | One Ed25519 `did:key` shared across apps, with device delegation and code-based pairing |
 | **Peer proofs** | Bind a DID to a room and transport peer ID, verified against what the transport reports |
 | **One install** | mistlib, mistai, mistvault, mistsign and mistlib-mcp come with mistseed at versions tested together |
+| **Public lobby** | List a game's public rooms and hold seats for guests, without a game server |
 | **mistai adapter** | Use the shared node as a `createNode` factory for `@tik-choco/mistai` |
 
 ## Install
@@ -246,6 +247,37 @@ const result = await verifyAchievements(signed); // { ok: true, person, record, 
 - `read()` returns `{ v, app, playMs, updatedAt, achievements: [{ id, unlockedAt }] }`. `listAchievementRecords()` returns the records of every app on the same origin.
 - `signAchievements(signer, record, { delegation?, now? })` returns a signed envelope. `verifyAchievements(raw, { now? })` checks the received JSON; compare `person` with the DID you expect.
 
+## `./lobby`
+
+Lists the public rooms of a game and hands out seats, without a game server. See [the message format and its limits](docs/lobby.md). Automatic matching, rankings and UI are not included. To play with friends, a room link is enough.
+
+```ts
+import { configureNode, acquireRoom } from "@tik-choco/mistseed/node";
+import { openLobby } from "@tik-choco/mistseed/lobby";
+import { verifyPeerProof } from "@tik-choco/mistseed/peer";
+
+configureNode({ app: "my-game" });
+const lobby = await openLobby({ app: "my-game", signer: identity, onChange: () => render(lobby.rooms()) }); // render: your own UI
+
+// Host
+const room = lobby.host({ capacity: 4, mode: "duel", title: "Anyone welcome" });
+acquireRoom(room.roomId);
+// In the match room, for each guest's peer proof:
+const player = await verifyPeerProof(proof, { room: room.roomId, peerId: fromId });
+if (player && room.claim({ peerId: fromId, person: player.did })) startPlaying(fromId);
+
+// Guest
+const seat = await lobby.join(lobby.rooms()[0]);
+if (seat.ok) acquireRoom(seat.roomId); // then send signPeerProof(identity, { room: seat.roomId, peerId: currentNodeId() }) to seat.hostPeerId
+```
+
+- Opening a lobby connects to strangers, who can learn the person's IP address. Open it only after the person chose to look for public rooms. Nothing is announced until `host()` is called.
+- `openLobby({ app, version?, signer, delegation?, isBlocked?, onChange?, transport? })` joins the lobby on the shared node. Only players with the same `app`, `version` and MistLib engine meet. `isBlocked(did)` hides that person's rooms and refuses their requests.
+- `rooms()` returns `{ id, host, hostPeerId, mode, title, capacity, open, lastSeenAt }[]` for other people's rooms. `title` is untrusted text. Rooms leave the list 35 seconds after the last announcement.
+- `host({ capacity, mode?, title?, holdMs? })` announces one room; `capacity` (2–64) includes the host. It returns `{ id, roomId, seats(), claim(player), release(peerId), close() }`. A seat is held for 30 seconds by default until `claim()` confirms the guest. Call `release()` when a guest leaves, and `close()` when the match starts; held seats can still be claimed after that.
+- `join(room, { timeoutMs? })` returns `{ ok: true, roomId, host, hostPeerId, holdMs }` or `{ ok: false, reason }`, where `reason` is `"full"`, `"closed"`, `"refused"`, `"timeout"` or `"lobby-closed"`.
+- `close()` leaves the lobby and withdraws the hosted room. It does not touch match rooms. `setNetworkEnabled(false)` closes the lobby too.
+
 ## Compatibility
 
 These modules implement the tik-choco protocol's existing data contracts; no wire versions or keys are renamed.
@@ -266,6 +298,7 @@ These modules implement the tik-choco protocol's existing data contracts; no wir
 | `./envelope` | `signed-envelope-v2.md`: signing domain `tc-signed-envelope/v2`, canonical JSON, DelegationV1; no storage, no mistlib-web dependency |
 | `./profile` / `./profile/image` | `user-profile-v2.md`: `tc:profile` and `tc:avatar` bodies, signed record/peer helpers, CID-addressed profile images; storage key only via the `user-profile` bus topic |
 | `./achievements` | [`docs/achievements.md`](docs/achievements.md) v1 (new, specific to mistseed): localStorage `tc-shared-achievements-v1:<app>`, envelope type `mistseed:achievements`; no mistlib-web dependency |
+| `./lobby` | [`docs/lobby.md`](docs/lobby.md) v1 (new, specific to mistseed): rooms `mistseed/lobby/v1/…` and `mistseed/match/v1/…`, envelope types `mistseed:lobby-*`; no storage |
 
 Default legacy DID keys (read-only): `tc-linkai-did-identity-v1`, `tc-storage-did-identity-v1`, `tc-chat-did-identity-v1`, `tc-vrm-viewer-did-identity-v1`, `tc-news-did-identity-v1`, `tc-vrsns2-did-identity-v1`, `tc-town-did-identity-v1`, `tc-lingo-did-identity-v1`. Own mirrors are writable. Shared-bus and manifest values rely on the same-origin trust boundary; they are not signed.
 
