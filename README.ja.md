@@ -24,15 +24,20 @@
 | **通知バス** | localStorage、BroadcastChannel、window イベントを使った同一オリジン内の publish/subscribe |
 | **DID アイデンティティ** | 1 つの Ed25519 `did:key` をアプリ間で共有し、デバイスへの委任とコードによるペアリングに対応 |
 | **ピア証明** | DID をルームとトランスポートのピア ID に紐づけ、トランスポートから報告された情報と照合して検証 |
+| **導入は 1 つだけ** | 組み合わせを検証した版の mistlib、mistai、mistvault、mistlib-mcp が mistseed と一緒に入る |
 | **mistai アダプタ** | 共有ノードを `createNode` ファクトリとして `@tik-choco/mistai` で使う |
 
 ## 導入
 
 ```sh
-npm install --save-exact @tik-choco/mistseed@0.3.1 @tik-choco/mistlib-web@0.3.1-beta.7
+npm install --save-exact @tik-choco/mistseed@0.4.0
 ```
 
-共有ノードの通信には、省略可能なピア依存 `@tik-choco/mistlib-web` 0.3.1-beta.4、または互換性のある 0.3.x が必要である。固定した 0.3.1-beta.7 は MistLib エンジン 0.8.0-beta.6 を読み込み、これは公開中の MistLib デモと同じエンジンである。同じルームのピアはすべて同じエンジン版を読み込む必要がある。ID だけを使う場合は `@tik-choco/mistseed@0.3.1` だけを入れ、`@tik-choco/mistseed/identity/core` を import すればよい。これは Web Crypto の Ed25519 と Web Storage を使い、mistlib のブラウザランタイムや型を必要としない。パッケージのルート（`.`）は `@tik-choco/mistlib-web` の型も必要とする。バスとマニフェストは mistlib を初期化しない。
+アプリに入れるパッケージはこれ 1 つでよい。mistlib、mistai、mistvault、mistlib-mcp も固定した版で一緒に入り、`@tik-choco/mistseed/...` から import できる（[同梱ライブラリ](#同梱ライブラリ)）。同梱する MistLib エンジンは 0.8.0-beta.6 で、公開中の MistLib デモと同じである。同じルームのピアはすべて同じエンジン版を読み込む必要がある。
+
+これらのライブラリをすでに直接入れているアプリでは、それらをアンインストールし、mistseed からの import に置き換える。別の版が残るとエンジンが二重に読み込まれるが、mistlib が 1 ページで動かせるノードは 1 つだけである。
+
+使う入口だけを import すればよい。たとえば `@tik-choco/mistseed/identity/core` は Web Crypto の Ed25519 と Web Storage だけを使い、mistlib を読み込まない。バスとマニフェストも mistlib を初期化しない。
 
 AI エージェント向け: [llms.txt](llms.txt) はパッケージの要約、[skills/mistseed](skills/mistseed/SKILL.md) はアプリに組み込むための [Agent Skill](https://agentskills.io)、[AGENTS.md](AGENTS.md) はこのリポジトリを変更するときの手引きである。前の 2 つは npm パッケージにも含まれる（英語）。
 
@@ -56,6 +61,32 @@ createSharedBus(app).publish("activity", "", { did: proof.did });
 // On room exit: off(); lease.release();
 ```
 
+## 同梱ライブラリ
+
+| ライブラリ | 版 | `@tik-choco/mistseed` からの import |
+| --- | --- | --- |
+| mistlib | `@tik-choco/mistlib-web` 0.3.1-beta.7, `@tik-choco/mistlib` 0.8.0-beta.6 | `./mistlib`, `./mistlib/engine` |
+| mistai | `@tik-choco/mistai` 0.11.0 | `./mistai`, `./mistai/preact`, `./mistai/dom`, `./mistai/llm-config`, `./mistai/identity`, `./mistai/service-api`, `./mistai/ui.css` |
+| mistvault | `@tik-choco/mistvault` 0.4.1 | `./mistvault`, `./mistvault/preact`, `./mistvault/elements`, `./mistvault/testing`, `./mistvault/ui.css`, `./mistvault/elements.css` |
+| mistlib-mcp | `@tik-choco/mistlib-mcp` 0.2.0 | `./mistlib-mcp`, `./mistlib-mcp/mcp`, `./mistlib-mcp/wire`, `./mistlib-mcp/mistseed` |
+
+```ts
+import * as node from "@tik-choco/mistseed/node";
+import { MistNode } from "@tik-choco/mistseed/mistlib";
+import { Network, createSharedMistaiNode } from "@tik-choco/mistseed/mistai";
+import { createMistVaultTransport } from "@tik-choco/mistseed/mistvault";
+import { createProvider } from "@tik-choco/mistseed/mistlib-mcp";
+import { fromMistseed } from "@tik-choco/mistseed/mistlib-mcp/mistseed";
+import "@tik-choco/mistseed/mistai/ui.css";
+
+const transport = fromMistseed(node); // mistlib-mcp を共有ノードで使う
+```
+
+- 各入口は、元のライブラリの入口が公開するものをすべて、同じ実体のまま公開する。`./mistlib` はブラウザ用ラッパー（`MistNode`、ストレージ、メディア）、`./mistlib/engine` は WASM の低レベル API である。API の詳細は各ライブラリの README を参照。
+- 名前が重なるものがあるため、パッケージのルートからはライブラリを再公開しない。サブパスを使う。
+- `./mistai/preact` と `./mistvault/preact` は Preact アプリ向けで、アプリ側の `preact` 10 を使う。`./mistvault/testing` はテスト用で、`vitest` が必要である。ほかの入口に追加のパッケージは要らない。
+- Vite では追加設定なしで動く。`optimizeDeps.exclude` を使っている場合、`./mistlib-mcp` を使うなら `@tik-choco/mistseed` を加えないこと。依存する CommonJS の `ajv` に事前バンドルが必要なためである。`@tik-choco/mistlib` と `@tik-choco/mistlib-web` は除外してもよい。
+
 ## `./node`
 
 - `configureNode({ app, nodeIdKey?, config?, onReady?, onError? })` — ノードやノード ID を取得する前に呼ぶこと。設定は最初の利用時に固定される。`config` は `mistSignalingConfig()` の上に浅くマージされる。`onReady(node)` は非同期でもよく、初期化が成功するたびに呼ばれる。フック内で `ensureNode()` を await してはならない。`onError(error)` は現在の有効化世代での初期化失敗（キャンセルを除く）を受け取るが、元の Promise の拒否を置き換えるものではない。
@@ -67,13 +98,15 @@ createSharedBus(app).publish("activity", "", { did: proof.did });
 
 ## `./mistai`
 
+`@tik-choco/mistai` のすべてと、mistai を共有ノードにつなぐ `createSharedMistaiNode` を公開する。パッケージのルートが公開するのはアダプタだけである。
+
 オプションのイベントコード `{ raw, connected, disconnected }` を `createSharedMistaiNode` の第 2 引数に渡すことで、利用側の定数に合わせられる。省略したコードには mistlib の値を使い、それ以外のイベント種別は無視する。
 
 `MistNodeLike` は構造的なトランスポートインターフェースであり、`@tik-choco/mistai` のものと同じ形なので、ハンドルはどちらのパッケージでも使える。`EVENT_RAW`、`EVENT_PEER_CONNECTED`、`EVENT_PEER_DISCONNECTED`、`DELIVERY_*` は mistlib-web と同じ値を持つ。`createSharedMistaiNode` を `createNode` ファクトリとして渡す（mistai の `Network` または `pairWithDevice`）。呼び出すたびに共有ノードに対する新しい `MistNodeLike` ハンドルが返り、別のエンジンが作られるわけではない。要求した ID は無視し、`currentNodeId()` を使う。ハンドルはルームのリースを共有し、イベントと送信をルームごとに振り分け、非同期の参加処理中はルームごとに最大 32 件の送信メッセージをバッファする。第 2 引数に `joinTimeoutMs` を渡すと各ルームの参加に期限を設けられる。期限切れのルームはバッファした送信を破棄し、次の `joinRoom()` で参加し直す。ハンドルから退出しても他の利用側が破棄されることはない。
 
 ハンドルは mistai の任意メソッド `requireNodeId(nodeId)` を実装している。`peerAuth` を使う `Network` は DID 由来のノード ID を渡してこれを呼び、それが `currentNodeId()` でなければ例外を投げる。これにより、すべてのリモートピアが DID hello を拒否する（`node_mismatch`）事態を防ぐ。`peerAuth` を使うには、ページ ID（`sessionStorage` の `<app>:node-id`、または指定した `nodeIdKey`）を `nodeIdForDid(did)` に事前設定する。`peerAuth` なしでは、要求した ID はこれまでどおり無視される。
 
-mistai にとって mistseed は必須ではなく、mistseed にとっても mistai は必須ではない。mistai 自身の `createSharedNodeScope(createRealNode)` は別の問題を解く:
+mistai は mistseed なしでも使える。mistai 自身の `createSharedNodeScope(createRealNode)` は別の問題を解く:
 
 | | `createSharedMistaiNode` | mistai `createSharedNodeScope` |
 | --- | --- | --- |
@@ -190,7 +223,8 @@ VRM ref はルームに束縛された peer メッセージでのみ送り、`us
 | --- | --- |
 | `./node` | ページ全体で 1 つの MistNode。sessionStorage `${app}:node-id`（または `nodeIdKey`） |
 | `./signaling` | `reference/mistSignaling.ts`: `nostr_auto` モード（`nostr` のピアとも発見し合える。プロトコルのリファレンスはまだ `nostr` と記載）、公開の invite ペア `tik-choco-v1` / `tik-choco-public-v1`。ストレージなし |
-| `./mistai` | `MistNodeLike` アダプタ（mistai と互換性のある形）。追加のストレージキーなし |
+| `./mistai` | `MistNodeLike` アダプタ（mistai と互換性のある形）と `@tik-choco/mistai`。アダプタによる追加のストレージキーなし |
+| `./mistlib`、`./mistvault`、`./mistlib-mcp` | そのままの再公開。仕様とストレージは各ライブラリに従う |
 | `./bus` | `SHARED_BUS.md` v1: localStorage `tc-shared-<topic>-v1`、BroadcastChannel `tc-shared-bus-v1`、window イベント `tc-shared-bus-local-update` |
 | `./manifest` | `app-manifest.md` v1: localStorage `tc-app-manifest:<app>` |
 | `./identity` | `did-identity.md`: localStorage `tc-shared-did-identity-cid-v1` と `${app}-did-identity-v1`。mistlib のレコードは `tc-shared` という名前で保存。移行時は下記 6 つの旧キーを読む |
@@ -204,7 +238,7 @@ VRM ref はルームに束縛された peer メッセージでのみ送り、`us
 
 ## 開発
 
-`npm install`、`npm run build`、`npx tsc --noEmit`、`npm test`、`npm pack --dry-run`。`npm run test:interop` は公開済みの `@tik-choco/mistai` と `@tik-choco/mistvault` との相互運用を試験する。どちらも `interop/` にだけインストールする。コンパイル済みの `dist`、`llms.txt`、`skills`、README、LICENSE、パッケージのメタデータだけがパッケージに含まれる。`src/__tests__/agent-docs.test.ts` は、README、`llms.txt`、スキルに書いた固定版、エントリポイント、リンクが `package.json` と一致することを確かめる。
+`npm install`、`npm run build`、`npx tsc --noEmit`、`npm test`、`npm pack --dry-run`。`npm run test:interop` は公開済みの `@tik-choco/mistai` と `@tik-choco/mistvault` との相互運用を試験する。コンパイル済みの `dist`、`llms.txt`、`skills`、README、LICENSE、パッケージのメタデータだけがパッケージに含まれる。`src/__tests__/agent-docs.test.ts` は、README、`llms.txt`、スキルに書いた固定版、エントリポイント、リンクが `package.json` と一致することを確かめる。
 
 ## ステータス
 

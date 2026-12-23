@@ -1,12 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createDidIdentity, DEFAULT_LEGACY_KEYS, ensureSharedDidIdentity, getStoredDidIdentity, nodeStorageBackend, pairWithDevice, pairWithMistl, pairingError, requestDelegation, SHARED_DELEGATION_KEY, SHARED_IDENTITY_CID_KEY, signDelegation, signStringWithDidIdentity, verifyStringWithDid } from "../identity.js";
 import { ensureNode, networkEnabled } from "../node.js";
-import { createSharedMistaiNode } from "../mistai.js";
+import { createSharedMistaiNode } from "../mistai-node.js";
 import { storage_add, storage_get } from "@tik-choco/mistlib-web";
 import { memoryStorage } from "./fixtures.js";
 
 vi.mock("../node.js", () => ({ ensureNode: vi.fn(), networkEnabled: vi.fn(() => true) }));
-vi.mock("../mistai.js", () => ({ createSharedMistaiNode: vi.fn() }));
+vi.mock("../mistai-node.js", () => ({ createSharedMistaiNode: vi.fn() }));
 vi.mock("@tik-choco/mistlib-web", () => ({ storage_add: vi.fn(), storage_get: vi.fn() }));
 vi.mock("../identity/pairing.js", async importOriginal => ({
   ...await importOriginal<typeof import("../identity/pairing.js")>(), requestDelegation: vi.fn(),

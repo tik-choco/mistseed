@@ -1,9 +1,9 @@
 import { expect, it, vi } from "vitest";
 import { createDidIdentity, IdentityError, pairWithDevice, pairingError } from "../identity.js";
-import { createSharedMistaiNode } from "../mistai.js";
+import { createSharedMistaiNode } from "../mistai-node.js";
 
 // Invalid codes must be rejected before attempting to create the default node.
-vi.mock("../mistai.js", () => ({
+vi.mock("../mistai-node.js", () => ({
   createSharedMistaiNode: vi.fn(() => { throw new Error("Adapter unavailable"); }),
 }));
 

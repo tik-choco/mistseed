@@ -1,5 +1,5 @@
 export * from "./node.js";
-export * from "./mistai.js";
+export * from "./mistai-node.js";
 export * from "./signaling.js";
 export * from "./bus.js";
 export * from "./manifest.js";

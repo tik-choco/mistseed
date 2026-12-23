@@ -24,15 +24,20 @@
 | **通知总线** | 通过 localStorage、BroadcastChannel 和 window 事件实现同源发布/订阅 |
 | **DID 身份** | 各应用共享同一个 Ed25519 `did:key`，支持设备委托和基于配对码的配对 |
 | **节点证明** | 将 DID 绑定到房间和传输层节点 ID，并根据传输层报告的信息进行验证 |
+| **只需安装一个包** | mistlib、mistai、mistvault 和 mistlib-mcp 以经过组合测试的版本随 mistseed 一起安装 |
 | **mistai 适配器** | 将共享节点用作 `createNode` 工厂函数，供 `@tik-choco/mistai` 使用 |
 
 ## 安装
 
 ```sh
-npm install --save-exact @tik-choco/mistseed@0.3.1 @tik-choco/mistlib-web@0.3.1-beta.7
+npm install --save-exact @tik-choco/mistseed@0.4.0
 ```
 
-共享节点的网络功能需要可选的对等依赖 `@tik-choco/mistlib-web` 0.3.1-beta.4 或兼容的 0.3.x 版本。固定的 0.3.1-beta.7 会加载 MistLib 引擎 0.8.0-beta.6，与公开的 MistLib 演示使用的引擎相同；同一房间内的所有对等端必须加载相同的引擎版本。只需要身份功能时，可以只安装 `@tik-choco/mistseed@0.3.1` 并导入 `@tik-choco/mistseed/identity/core`，它使用 Web Crypto Ed25519 和 Web Storage，不需要 mistlib 浏览器运行时或其类型。包根入口（`.`）还需要 `@tik-choco/mistlib-web` 的类型。总线和清单不会初始化 mistlib。
+应用只需安装这一个包。mistlib、mistai、mistvault 和 mistlib-mcp 会以固定版本一起安装，并可从 `@tik-choco/mistseed/...` 导入（见[内置库](#内置库)）。内置的 MistLib 引擎为 0.8.0-beta.6，与公开的 MistLib 演示相同；同一房间内的所有对等端必须加载相同的引擎版本。
+
+如果应用已经直接安装了这些库，请将其卸载，改为从 mistseed 导入。若残留其他版本，会加载第二个引擎，而 mistlib 在每个页面只支持一个活动节点。
+
+只需导入用到的入口。例如 `@tik-choco/mistseed/identity/core` 只使用 Web Crypto Ed25519 和 Web Storage，不会加载 mistlib。总线和清单也不会初始化 mistlib。
 
 面向 AI 代理：[llms.txt](llms.txt) 是本包的摘要，[skills/mistseed](skills/mistseed/SKILL.md) 是用于将其集成到应用中的 [Agent Skill](https://agentskills.io)，[AGENTS.md](AGENTS.md) 说明如何修改本仓库。前两者也包含在 npm 包中（英文）。
 
@@ -56,6 +61,32 @@ createSharedBus(app).publish("activity", "", { did: proof.did });
 // On room exit: off(); lease.release();
 ```
 
+## 内置库
+
+| 库 | 版本 | 从 `@tik-choco/mistseed` 导入 |
+| --- | --- | --- |
+| mistlib | `@tik-choco/mistlib-web` 0.3.1-beta.7, `@tik-choco/mistlib` 0.8.0-beta.6 | `./mistlib`, `./mistlib/engine` |
+| mistai | `@tik-choco/mistai` 0.11.0 | `./mistai`, `./mistai/preact`, `./mistai/dom`, `./mistai/llm-config`, `./mistai/identity`, `./mistai/service-api`, `./mistai/ui.css` |
+| mistvault | `@tik-choco/mistvault` 0.4.1 | `./mistvault`, `./mistvault/preact`, `./mistvault/elements`, `./mistvault/testing`, `./mistvault/ui.css`, `./mistvault/elements.css` |
+| mistlib-mcp | `@tik-choco/mistlib-mcp` 0.2.0 | `./mistlib-mcp`, `./mistlib-mcp/mcp`, `./mistlib-mcp/wire`, `./mistlib-mcp/mistseed` |
+
+```ts
+import * as node from "@tik-choco/mistseed/node";
+import { MistNode } from "@tik-choco/mistseed/mistlib";
+import { Network, createSharedMistaiNode } from "@tik-choco/mistseed/mistai";
+import { createMistVaultTransport } from "@tik-choco/mistseed/mistvault";
+import { createProvider } from "@tik-choco/mistseed/mistlib-mcp";
+import { fromMistseed } from "@tik-choco/mistseed/mistlib-mcp/mistseed";
+import "@tik-choco/mistseed/mistai/ui.css";
+
+const transport = fromMistseed(node); // 在共享节点上使用 mistlib-mcp
+```
+
+- 每个入口都会原样导出对应库入口的全部内容，且是同一对象。`./mistlib` 是浏览器封装（`MistNode`、存储、媒体），`./mistlib/engine` 是底层 WASM 绑定。API 详情请参阅各库的 README。
+- 由于部分名称重复，包根入口不会重新导出这些库，请使用子路径。
+- `./mistai/preact` 和 `./mistvault/preact` 面向 Preact 应用，使用应用自身的 `preact` 10。`./mistvault/testing` 用于测试，需要 `vitest`。其他入口无需额外安装任何包。
+- Vite 无需额外配置。如果配置中使用了 `optimizeDeps.exclude`，在使用 `./mistlib-mcp` 时不要加入 `@tik-choco/mistseed`，因为它依赖的 CommonJS 包 `ajv` 需要预打包。排除 `@tik-choco/mistlib` 和 `@tik-choco/mistlib-web` 没有问题。
+
 ## `./node`
 
 - `configureNode({ app, nodeIdKey?, config?, onReady?, onError? })` —— 请在获取节点或节点 ID 之前调用。首次使用时配置即锁定。`config` 浅合并至 `mistSignalingConfig()`，并覆盖相应的项；`onReady(node)` 可以是异步函数，每次初始化成功时都会运行。不要在该钩子内等待 `ensureNode()`。`onError(error)` 用于观察当前启用周期内的初始化失败（不包括取消），不会替代原有的 Promise 拒绝结果。
@@ -67,13 +98,15 @@ createSharedBus(app).publish("activity", "", { did: proof.did });
 
 ## `./mistai`
 
+导出 `@tik-choco/mistai` 的全部内容，以及将 mistai 接入共享节点的 `createSharedMistaiNode`。包根入口只导出该适配器。
+
 可以将可选的 `{ raw, connected, disconnected }` 事件编号作为 `createSharedMistaiNode` 的第二个参数传入，以匹配使用方的常量；未指定的编号使用 mistlib 的值，其他类型的事件会被忽略。
 
 `MistNodeLike` 是基于结构类型的传输接口，与 `@tik-choco/mistai` 的接口结构相同，因此句柄可用于两个包。`EVENT_RAW`、`EVENT_PEER_CONNECTED`、`EVENT_PEER_DISCONNECTED` 和 `DELIVERY_*` 与 mistlib-web 的值一致。将 `createSharedMistaiNode` 作为 `createNode` 工厂函数传入（mistai 的 `Network` 或 `pairWithDevice`）。每次调用都会返回基于共享节点的新 `MistNodeLike` 句柄，而不是独立的引擎。传入的 ID 会被忽略，改用 `currentNodeId()`。各句柄共享房间租约，按房间路由事件和发送操作，并在异步加入房间期间为每个房间缓冲最多 32 条待发送消息。可在第二个参数中传入 `joinTimeoutMs` 为每个房间的加入设置期限；超时的房间会丢弃已缓冲的消息，并在下一次 `joinRoom()` 时重新加入。某个句柄离开时绝不会拆除其他使用方。
 
 句柄实现了 mistai 的可选方法 `requireNodeId(nodeId)`：带 `peerAuth` 的 `Network` 会用由 DID 派生的节点 ID 调用它，若该 ID 不是 `currentNodeId()` 就抛出错误，避免所有远端对等方拒绝 DID hello（`node_mismatch`）。要使用 `peerAuth`，需将页面 ID（`sessionStorage` 中的 `<app>:node-id`，或你指定的 `nodeIdKey`）预先设为 `nodeIdForDid(did)`。不使用 `peerAuth` 时，传入的 ID 仍会被忽略。
 
-mistai 不依赖 mistseed，mistseed 也不依赖 mistai。mistai 自带的 `createSharedNodeScope(createRealNode)` 解决的是另一个问题：
+mistai 也可以脱离 mistseed 单独使用。mistai 自带的 `createSharedNodeScope(createRealNode)` 解决的是另一个问题：
 
 | | `createSharedMistaiNode` | mistai `createSharedNodeScope` |
 | --- | --- | --- |
@@ -190,7 +223,8 @@ VRM ref 只通过绑定到房间的 peer 消息发送，不放入 `user-profile`
 | --- | --- |
 | `./node` | 整个页面仅有一个 MistNode；sessionStorage `${app}:node-id`（或 `nodeIdKey`） |
 | `./signaling` | `reference/mistSignaling.ts`：`nostr_auto` 模式（可发现 `nostr` 节点；协议参考仍写作 `nostr`），公开的邀请码组合 `tik-choco-v1` / `tik-choco-public-v1`；无存储 |
-| `./mistai` | `MistNodeLike` 适配器（结构与 mistai 兼容）；无额外的存储键 |
+| `./mistai` | `MistNodeLike` 适配器（结构与 mistai 兼容）和 `@tik-choco/mistai`；适配器无额外的存储键 |
+| `./mistlib`、`./mistvault`、`./mistlib-mcp` | 原样重新导出；契约和存储以各库为准 |
 | `./bus` | `SHARED_BUS.md` v1：localStorage `tc-shared-<topic>-v1`、BroadcastChannel `tc-shared-bus-v1`、window 事件 `tc-shared-bus-local-update` |
 | `./manifest` | `app-manifest.md` v1：localStorage `tc-app-manifest:<app>` |
 | `./identity` | `did-identity.md`：localStorage `tc-shared-did-identity-cid-v1` 和 `${app}-did-identity-v1`；mistlib 记录以 `tc-shared` 为名存储。迁移会读取下方列出的六个旧版键。 |
@@ -204,7 +238,7 @@ VRM ref 只通过绑定到房间的 peer 消息发送，不放入 `user-profile`
 
 ## 开发
 
-`npm install`、`npm run build`、`npx tsc --noEmit`、`npm test`、`npm pack --dry-run`。`npm run test:interop` 测试与已发布的 `@tik-choco/mistai` 和 `@tik-choco/mistvault` 的互操作性，二者仅安装在 `interop/` 中。打包时仅包含编译后的 `dist`、`llms.txt`、`skills`、README、LICENSE 和包元数据。`src/__tests__/agent-docs.test.ts` 检查 README、`llms.txt` 和技能中固定的版本、入口点和链接是否与 `package.json` 一致。
+`npm install`、`npm run build`、`npx tsc --noEmit`、`npm test`、`npm pack --dry-run`。`npm run test:interop` 测试与已发布的 `@tik-choco/mistai` 和 `@tik-choco/mistvault` 的互操作性。打包时仅包含编译后的 `dist`、`llms.txt`、`skills`、README、LICENSE 和包元数据。`src/__tests__/agent-docs.test.ts` 检查 README、`llms.txt` 和技能中固定的版本、入口点和链接是否与 `package.json` 一致。
 
 ## 状态
 

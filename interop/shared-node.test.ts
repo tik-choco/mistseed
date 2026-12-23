@@ -45,7 +45,7 @@ const settle = () => new Promise(resolve => setTimeout(resolve, 0));
 
 async function page() {
   const api = await import("../src/node.js");
-  const { createSharedMistaiNode } = await import("../src/mistai.js");
+  const { createSharedMistaiNode } = await import("../src/mistai-node.js");
   api.configureNode({ app: "example" });
 
   const open = {

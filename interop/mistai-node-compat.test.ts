@@ -38,7 +38,7 @@ afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
 async function seed() {
   const api = await import("../src/node.js");
-  const { createSharedMistaiNode } = await import("../src/mistai.js");
+  const { createSharedMistaiNode } = await import("../src/mistai-node.js");
   api.configureNode({ app: "example" });
   return { api, createSharedMistaiNode };
 }

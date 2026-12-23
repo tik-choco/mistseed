@@ -379,7 +379,7 @@ describe("shared room leases", () => {
 
 describe("mistai handle", () => {
   it("maps only raw and peer events to each consumer's codes", async () => {
-    await configured(); const { createSharedMistaiNode } = await import("../mistai.js");
+    await configured(); const { createSharedMistaiNode } = await import("../mistai-node.js");
     const a = createSharedMistaiNode("default"), b = createSharedMistaiNode("legacy", { connected: 5, disconnected: 6 });
     const c = createSharedMistaiNode("custom", { raw: 7, connected: 0 });
     const one = vi.fn(), two = vi.fn(), three = vi.fn();
@@ -395,7 +395,7 @@ describe("mistai handle", () => {
   });
 
   it("multiplexes handles, scopes event and send traffic, and shares leases with direct callers", async () => {
-    const api = await configured(), { createSharedMistaiNode } = await import("../mistai.js");
+    const api = await configured(), { createSharedMistaiNode } = await import("../mistai-node.js");
     const a = createSharedMistaiNode("ignored-a"), b = createSharedMistaiNode("ignored-b"), handlerA = vi.fn(), handlerB = vi.fn();
     await Promise.all([a.init(), b.init()]);
     const real = fake.instances[0];
@@ -415,7 +415,7 @@ describe("mistai handle", () => {
   });
 
   it("holds and bounds sends until readiness, replays oldest first", async () => {
-    await configured(); const { createSharedMistaiNode } = await import("../mistai.js");
+    await configured(); const { createSharedMistaiNode } = await import("../mistai-node.js");
     const handle = createSharedMistaiNode("ignored"); await handle.init();
     const real = fake.instances[0], gate = deferred(); real.joinRoomAsync = vi.fn(() => gate.promise);
     handle.joinRoom("r"); handle.joinRoom("r");
@@ -428,7 +428,7 @@ describe("mistai handle", () => {
   });
 
   it("drops sends on failed joins, permits retry, and drops stale sends on leave", async () => {
-    await configured(); const { createSharedMistaiNode } = await import("../mistai.js");
+    await configured(); const { createSharedMistaiNode } = await import("../mistai-node.js");
     const handle = createSharedMistaiNode("ignored"); await handle.init();
     const real = fake.instances[0], failed = deferred(), retry = deferred(), cancelled = deferred();
     real.joinRoomAsync = vi.fn<() => Promise<void>>().mockReturnValueOnce(failed.promise).mockReturnValueOnce(retry.promise).mockReturnValueOnce(cancelled.promise);
@@ -440,7 +440,7 @@ describe("mistai handle", () => {
   });
 
   it("applies an optional join deadline, drops held sends and permits retry", async () => {
-    await configured(); const { createSharedMistaiNode } = await import("../mistai.js");
+    await configured(); const { createSharedMistaiNode } = await import("../mistai-node.js");
     const handle = createSharedMistaiNode("ignored", { joinTimeoutMs: 50 }); await handle.init();
     const real = fake.instances[0], hung = deferred(), retry = deferred();
     real.joinRoomAsync = vi.fn<() => Promise<void>>().mockReturnValueOnce(hung.promise).mockReturnValueOnce(retry.promise);
@@ -459,7 +459,7 @@ describe("mistai handle", () => {
   });
 
   it("clears handles on disable, denies offline init, and permits reconnect", async () => {
-    const api = await configured(), { createSharedMistaiNode } = await import("../mistai.js");
+    const api = await configured(), { createSharedMistaiNode } = await import("../mistai-node.js");
     const handle = createSharedMistaiNode("ignored"), event = vi.fn(); await handle.init();
     handle.onEvent(event); handle.joinRoom("r");
     const real = fake.instances[0]; api.setNetworkEnabled(false);
@@ -473,7 +473,7 @@ describe("mistai handle", () => {
   });
 
   it("swallows only the transient room-not-joined error", async () => {
-    await configured(); const { createSharedMistaiNode } = await import("../mistai.js");
+    await configured(); const { createSharedMistaiNode } = await import("../mistai-node.js");
     const handle = createSharedMistaiNode("ignored"); expect(() => handle.joinRoom("r")).toThrow(/init/);
     await handle.init(); handle.joinRoom("r"); const real = fake.instances[0];
     real.sendMessage.mockImplementationOnce(() => { throw new Error("Room not joined"); });

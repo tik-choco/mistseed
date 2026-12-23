@@ -44,7 +44,7 @@ const isProfileModule = (id: string) => (normalize(id).startsWith(profileDir) &&
 const nodeDeps = ["node", "app-name", "signaling"].map(name => normalize(resolve(`dist/${name}.js`)));
 const isImageModule = (id: string) => normalize(id) === imageEntry || isProfileModule(id) || nodeDeps.includes(normalize(id));
 const isAvatarModule = (id: string) => isAvatarCoreModule(id) || [avatarEntry, metaEntry, usageEntry, ...nodeDeps].includes(normalize(id));
-const optionalPeer = "@tik-choco/mistlib-web";
+const mistlibWeb = "@tik-choco/mistlib-web";
 const options: ts.CompilerOptions = {
   target: ts.ScriptTarget.ES2022,
   module: ts.ModuleKind.ESNext,
@@ -56,8 +56,8 @@ const options: ts.CompilerOptions = {
 };
 
 function consumerDiagnostics(specifier: string, source: string, expectedTypes: string) {
-  // Present exactly the installed package to TS, but hide its optional peer.
-  // The dependency is physically installed for this repository's development tests.
+  // Present exactly the installed package to TS, but hide mistlib-web.
+  // It is always installed; hiding it proves that these entries never load it.
   const host = ts.createCompilerHost(options);
   const isPeerPath = (path: string) => /(?:^|\/)@tik-choco\/mistlib-web(?:\/|$)/.test(normalize(path));
   const originalFileExists = host.fileExists.bind(host);
@@ -75,17 +75,17 @@ function consumerDiagnostics(specifier: string, source: string, expectedTypes: s
   return ts.getPreEmitDiagnostics(program).map(d => ({ code: d.code, file: d.file?.fileName, message: ts.flattenDiagnosticMessageText(d.messageText, "\n") }));
 }
 
-it("type-checks the published identity core without the optional peer", () => {
+it("type-checks the published identity core without mistlib-web", () => {
   const source = `import { createDidIdentity, didSignerFromIdentity, type DidSigner } from ${JSON.stringify(core)};\nconst signer: Promise<DidSigner> = createDidIdentity().then(didSignerFromIdentity);\nvoid signer;`;
   expect(consumerDiagnostics(core, source, coreTypes)).toEqual([]);
 });
 
-it("type-checks the published avatar core without the optional peer", () => {
+it("type-checks the published avatar core without mistlib-web", () => {
   const source = `import { sealAvatar, unsealAvatar, withTimeout, type SealedAvatar } from ${JSON.stringify(avatarCore)};\nconst sealed: Promise<SealedAvatar> = sealAvatar(new Uint8Array(1));\nvoid withTimeout(sealed.then(({bytes, key}) => unsealAvatar(bytes, key)), 10);`;
   expect(consumerDiagnostics(avatarCore, source, avatarCoreTypes)).toEqual([]);
 });
 
-it("type-checks the published avatar library without the optional peer", () => {
+it("type-checks the published avatar library without mistlib-web", () => {
   const source = `import { openVrmLibrary, normalizeVrmMeta, type VrmModelV1, type VrmLibraryOptions, type VrmLibrary } from ${JSON.stringify(library)};
 const options: VrmLibraryOptions = { budgetBytes: 1024 };
 const lib: VrmLibrary = openVrmLibrary(options);
@@ -97,7 +97,7 @@ void lib.list({ origin: "local" }); void lib.resolveAlias("record", ["app", "old
   expect(consumerDiagnostics(library, source, libraryTypes)).toEqual([]);
 });
 
-it("type-checks the published envelope entry without the optional peer", () => {
+it("type-checks the published envelope entry without mistlib-web", () => {
   const source = `import { signEnvelope, verifyEnvelope, createNonceCache, type DidSigner, type VerifiedEnvelope, type PeerEnvelopeV2 } from ${JSON.stringify(envelope)};
 declare const signer: DidSigner;
 const nonces = createNonceCache({ capacity: 16 });
@@ -108,7 +108,7 @@ void verified;`;
   expect(consumerDiagnostics(envelope, source, envelopeTypes)).toEqual([]);
 });
 
-it("type-checks the published profile entry without the optional peer", () => {
+it("type-checks the published profile entry without mistlib-web", () => {
   const source = `import { validateProfileBody, validateAvatarBody, nextProfileRevision, normalizeTcLinkaiProfile, type ProfileBody, type AvatarBody } from ${JSON.stringify(profile)};
 const body: ProfileBody = { displayName: "Tea", updatedAt: 0 };
 const avatar: AvatarBody = { vrmRef: "cid" };
@@ -117,7 +117,7 @@ void validateProfileBody(body); void validateAvatarBody(avatar); void normalizeT
   expect(consumerDiagnostics(profile, source, profileTypes)).toEqual([]);
 });
 
-it("type-checks the published profile image entry without the optional peer", () => {
+it("type-checks the published profile image entry without mistlib-web", () => {
   const source = `import { createProfileImageSource, makeProfileImage, sniffImage, checkProfileImage, type ProfileImage, type ProfileImageSourceOptions } from ${JSON.stringify(image)};
 const options: ProfileImageSourceOptions = { fetch: async (_cid, _maxBytes) => new Uint8Array(), store: async (_name, _bytes, _pin) => "cid" };
 const source = createProfileImageSource(options);
@@ -135,7 +135,7 @@ async function bundleCore(specifier: string, expectedEntry: string, isAllowedMod
     resolve: { modules: ["identity-core-no-peer-modules"] },
     // The image entry has optional lazy default transport operations. No
     // other bare dependency (or any static peer import) is allowed.
-    external: lazyPeer ? [optionalPeer] : [],
+    external: lazyPeer ? [mistlibWeb] : [],
     plugins: [{
       name: "identity-consumer",
       async resolveId(id) {
@@ -157,7 +157,7 @@ async function bundleCore(specifier: string, expectedEntry: string, isAllowedMod
           expect(isAllowedModule(id), `Unexpected dependency of ${info.id}: ${id}`).toBe(true);
         }
         for (const id of info.dynamicallyImportedIds) {
-          expect(isAllowedModule(id) || (lazyPeer && id === optionalPeer), `Unexpected dynamic dependency of ${info.id}: ${id}`).toBe(true);
+          expect(isAllowedModule(id) || (lazyPeer && id === mistlibWeb), `Unexpected dynamic dependency of ${info.id}: ${id}`).toBe(true);
         }
       },
     }],
@@ -175,7 +175,7 @@ it("bundles the published avatar core with unresolved imports treated as errors"
   await bundleCore(avatarCore, avatarCoreEntry, isAvatarCoreModule);
 });
 
-it("loads the published avatar usage helpers without the optional peer", async () => {
+it("loads the published avatar usage helpers without mistlib-web", async () => {
   const { output } = await bundleCore(avatar, avatarEntry, isAvatarModule, true);
   expect(output).toHaveLength(1);
   const chunk = output[0];
@@ -189,7 +189,7 @@ it("loads the published avatar usage helpers without the optional peer", async (
     .toMatchObject({ label: "再配布", verdict: "denied" });
 });
 
-it("bundles and loads the published avatar library without the optional peer", async () => {
+it("bundles and loads the published avatar library without mistlib-web", async () => {
   const { output } = await bundleCore(library, libraryEntry, isLibraryModule);
   expect(output).toHaveLength(1);
   const chunk = output[0];
@@ -206,7 +206,7 @@ it("bundles the published envelope entry with unresolved imports treated as erro
   await bundleCore(envelope, envelopeEntry, isEnvelopeModule);
 });
 
-it("bundles and loads the published profile entry without the optional peer", async () => {
+it("bundles and loads the published profile entry without mistlib-web", async () => {
   const { output } = await bundleCore(profile, profileEntry, isProfileModule);
   expect(output).toHaveLength(1);
   const chunk = output[0];
@@ -240,15 +240,15 @@ void built; void avatar; void pointer; void off;`;
   expect(consumerDiagnostics(profile, source, profileTypes)).toEqual([]);
 });
 
-it("loads the published profile image entry with the optional peer absent", async () => {
+it("loads the published profile image entry with mistlib-web absent", async () => {
   const { output } = await bundleCore(image, imageEntry, isImageModule, true);
   expect(output).toHaveLength(1);
   const chunk = output[0];
   if (chunk.type !== "chunk") throw new Error("Expected an ESM chunk");
-  // A data URL has no package resolution context, so the optional bare peer
+  // A data URL has no package resolution context, so mistlib-web
   // cannot be resolved. The entry still loads and its pure helpers are usable.
   expect(chunk.imports).toEqual([]);
-  expect(chunk.dynamicImports).toContain(optionalPeer);
+  expect(chunk.dynamicImports).toContain(mistlibWeb);
   const moduleUrl = "data:text/javascript;charset=utf-8," + encodeURIComponent(chunk.code);
   const loaded = await import(/* @vite-ignore */ moduleUrl) as typeof import("../profile/image.js");
   expect(loaded.sniffImage(Uint8Array.of(0xff, 0xd8, 0xff))).toBe("image/jpeg");

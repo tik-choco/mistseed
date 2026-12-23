@@ -4,7 +4,7 @@ import { createDidIdentity, didKeyFromEd25519PublicKey, didKeyFromPublicKeyMulti
 
 // Importing/using the published core entry must not load networking modules.
 vi.mock("../../dist/node.js", () => { throw new Error("Unexpected node import"); });
-vi.mock("../../dist/mistai.js", () => { throw new Error("Unexpected mistai adapter import"); });
+vi.mock("../../dist/mistai-node.js", () => { throw new Error("Unexpected mistai adapter import"); });
 vi.mock("@tik-choco/mistlib-web", () => { throw new Error("Unexpected wrapper import"); });
 
 describe("did:key", () => {

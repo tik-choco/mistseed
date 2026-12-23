@@ -13,44 +13,13 @@ const exists = (path: string) => ts.sys.fileExists(ts.sys.resolvePath(path)) || 
 
 const rawPackage = read("package.json");
 const pkg = JSON.parse(rawPackage) as {
-  name: string; version: string; files: string[]; exports: Record<string, unknown>; peerDependencies: Record<string, string>;
+  name: string; version: string; files: string[]; exports: Record<string, unknown>; dependencies: Record<string, string>;
 };
 const SKILL = "skills/mistseed/SKILL.md";
 const READMES = ["README.md", "README.ja.md", "README.zh.md"];
 const PINNED = ["llms.txt", SKILL, ...READMES];
 const LINKED = ["llms.txt", SKILL, "AGENTS.md", ...READMES];
 const REPO_BLOB = "https://github.com/tik-choco/mistseed/blob/main/";
-
-type Version = { core: number[]; pre: (number | string)[] };
-function parseVersion(text: string): Version {
-  const [core, pre] = text.split("-", 2) as [string, string | undefined];
-  return {
-    core: core.split(".").map(Number),
-    pre: pre === undefined ? [] : pre.split(".").map(part => (/^\d+$/.test(part) ? Number(part) : part)),
-  };
-}
-function compareVersions(a: string, b: string): number {
-  const x = parseVersion(a), y = parseVersion(b);
-  for (let i = 0; i < 3; i++) if (x.core[i] !== y.core[i]) return x.core[i]! - y.core[i]!;
-  if (!x.pre.length || !y.pre.length) return y.pre.length - x.pre.length;
-  for (let i = 0; i < Math.max(x.pre.length, y.pre.length); i++) {
-    const p = x.pre[i], q = y.pre[i];
-    if (p === undefined) return -1;
-    if (q === undefined) return 1;
-    if (p === q) continue;
-    if (typeof p === "number" && typeof q === "number") return p - q;
-    if (typeof p === "number") return -1;
-    if (typeof q === "number") return 1;
-    return p < q ? -1 : 1;
-  }
-  return 0;
-}
-// Only the ">=A <B" form used in package.json.
-function satisfies(version: string, range: string): boolean {
-  const match = /^>=(\S+) <(\S+)$/.exec(range.trim());
-  if (!match) throw new Error(`Unsupported range ${range}`);
-  return compareVersions(version, match[1]!) >= 0 && compareVersions(version, match[2]!) < 0;
-}
 
 // GitHub's heading anchors: lower-case, drop punctuation other than "-" and "_", spaces become "-".
 const slug = (heading: string) => heading.trim().toLowerCase().replace(/[^\p{L}\p{N}\s_-]/gu, "").replace(/\s/g, "-");
@@ -67,7 +36,7 @@ function normalizePath(path: string): string {
 
 describe("agent docs", () => {
   it("declares each export once and lists it for agents and in the README", () => {
-    const keys = [...rawPackage.matchAll(/^ {4}"(\.[^"]*)": \{/gm)].map(m => m[1]);
+    const keys = [...rawPackage.matchAll(/^ {4}"(\.[^"]*)": ["{]/gm)].map(m => m[1]);
     expect(keys).toEqual(Object.keys(pkg.exports));
     const llms = read("llms.txt"), readme = read("README.md");
     for (const key of Object.keys(pkg.exports)) {
@@ -81,21 +50,20 @@ describe("agent docs", () => {
     expect(pkg.files).toEqual(expect.arrayContaining(["dist", "llms.txt", "skills"]));
   });
 
-  it("pins the current mistseed version and a mistlib-web the peer range accepts", () => {
-    const range = pkg.peerDependencies["@tik-choco/mistlib-web"]!;
-    const webVersions = new Set<string>();
+  it("installs only the current mistseed and states the bundled versions", () => {
     for (const path of PINNED) {
       const text = read(path);
-      const seeds = [...text.matchAll(/@tik-choco\/mistseed@([0-9][\w.-]*[0-9a-z])/g)].map(m => m[1]);
-      expect(seeds.length, `${path} has a pinned mistseed install`).toBeGreaterThan(0);
-      for (const version of seeds) expect(version, `${path} pins mistseed`).toBe(pkg.version);
-      for (const m of text.matchAll(/@tik-choco\/mistlib-web@([0-9][\w.-]*[0-9a-z])/g)) webVersions.add(m[1]!);
-      expect(text, `${path} pins exactly`).not.toMatch(/npm install (?!--save-exact)[^\n]*@tik-choco\/mistseed/);
+      const installs = [...text.matchAll(/npm install [^\n`]*@tik-choco\/[^\n`]*/g)].map(m => m[0].trim());
+      expect(installs.length, `${path} has an install line`).toBeGreaterThan(0);
+      for (const line of installs) expect(line, path).toBe(`npm install --save-exact ${pkg.name}@${pkg.version}`);
+      if (path === SKILL) continue;
+      for (const [name, version] of Object.entries(pkg.dependencies)) {
+        expect(text, `${path} states ${name} ${version}`).toContain(`${name.replace("@tik-choco/", "")}${path === "llms.txt" ? "" : "`"} ${version}`);
+      }
     }
-    expect(webVersions.size, "one recommended mistlib-web version").toBe(1);
-    const [web] = [...webVersions];
-    expect(satisfies(web!, range), `${web} satisfies ${range}`).toBe(true);
-    expect(read(SKILL)).toContain(`mistseed ${pkg.version}`);
+    const skill = read(SKILL);
+    expect(skill).toContain(`mistseed ${pkg.version}`);
+    expect(skill).toContain(`engine is ${pkg.dependencies["@tik-choco/mistlib"]}`);
   });
 
   it("has valid skill front matter", () => {

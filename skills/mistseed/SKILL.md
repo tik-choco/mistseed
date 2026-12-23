@@ -1,6 +1,6 @@
 ---
 name: mistseed
-description: Add @tik-choco/mistseed to a browser or Node.js app in the tik-choco P2P ecosystem, pick the right entry point (shared MistNode, DID identity, peer proofs, signed envelopes, user profiles, VRM avatars), pin compatible versions and verify the result. Use when asked to share one MistLib node per page, give an app the shared tik-choco DID, sign or verify tik-choco envelopes, profiles or peer proofs, or store VRM avatars. For raw MistLib networking without these contracts, use the MistLib skills instead.
+description: Add @tik-choco/mistseed to a browser or Node.js app in the tik-choco P2P ecosystem, pick the right entry point (shared MistNode, DID identity, peer proofs, signed envelopes, user profiles, VRM avatars), pin compatible versions and verify the result. Also the single install for mistlib, mistai, mistvault and mistlib-mcp. Use when asked to share one MistLib node per page, give an app the shared tik-choco DID, sign or verify tik-choco envelopes, profiles or peer proofs, or store VRM avatars. For MistLib API details, use the MistLib skills.
 ---
 
 # mistseed
@@ -12,24 +12,37 @@ which part to use and how to check it. If they disagree, the README and `package
 
 ## 1. Pick entry points and install
 
-Version facts for mistseed 0.3.1. Re-read `package.json` (`version`, `peerDependencies`) if the
+Version facts for mistseed 0.4.0. Re-read `package.json` (`version`, `dependencies`) if the
 repository is newer.
 
-| Need | Import | Install |
-| --- | --- | --- |
-| Shared node, rooms, messages | `@tik-choco/mistseed/node` | `npm install --save-exact @tik-choco/mistseed@0.3.1 @tik-choco/mistlib-web@0.3.1-beta.7` |
-| Shared DID with storage and device pairing | `@tik-choco/mistseed/identity` | same as above |
-| DID, signing, delegation only | `@tik-choco/mistseed/identity/core` | `npm install --save-exact @tik-choco/mistseed@0.3.1` |
-| Peer proofs, signed envelopes, profiles | `./peer`, `./envelope`, `./profile` | identity-only install is enough |
-| VRM library and conditions of use | `./avatar/library` | identity-only install is enough |
-| mistai on the shared node | `./mistai` | networking install, plus `@tik-choco/mistai` |
+```sh
+npm install --save-exact @tik-choco/mistseed@0.4.0
+```
+
+This is the only install. mistlib, mistai, mistvault and mistlib-mcp are regular dependencies.
+
+| Need | Import |
+| --- | --- |
+| Shared node, rooms, messages | `@tik-choco/mistseed/node` |
+| Shared DID with storage and device pairing | `@tik-choco/mistseed/identity` |
+| DID, signing, delegation only | `@tik-choco/mistseed/identity/core` |
+| Peer proofs, signed envelopes, profiles | `./peer`, `./envelope`, `./profile` |
+| VRM library and conditions of use | `./avatar/library` |
+| MistLib itself | `./mistlib` |
+| mistai, also on the shared node | `./mistai` (`Network`, `createSharedMistaiNode`) and its subpaths |
+| Encrypted vaults | `./mistvault` and its subpaths |
+| MCP provider in the browser | `./mistlib-mcp`, with `fromMistseed` from `./mistlib-mcp/mistseed` |
 
 Rules:
 
 - Pin exact versions. mistseed is before 1.0.
-- `@tik-choco/mistlib-web@0.3.1-beta.7` loads MistLib engine 0.8.0-beta.6, the engine of the
-  hosted MistLib demos. Every peer in a room must load the same engine version.
-- Import the narrowest entry. The package root re-exports everything and needs mistlib-web types.
+- Do not install `@tik-choco/mistlib`, `mistlib-web`, `mistai`, `mistvault` or `mistlib-mcp` next to
+  mistseed. If the app already has them, uninstall them and import from the entries above; a second
+  version would load a second engine.
+- The bundled MistLib engine is 0.8.0-beta.6, the engine of the hosted MistLib demos. Every peer in
+  a room must load the same engine version.
+- Import the narrowest entry. The package root exports mistseed's own API, not the bundled libraries.
+- Preact entries use the app's own `preact`; `./mistvault/testing` needs `vitest`.
 
 ## 2. Start from the README
 

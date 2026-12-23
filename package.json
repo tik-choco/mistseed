@@ -1,8 +1,8 @@
 {
   "name": "@tik-choco/mistseed",
-  "version": "0.3.1",
+  "version": "0.4.0",
   "private": false,
-  "description": "Headless app foundation for the tik-choco P2P ecosystem: shared node, signaling, bus, DID identity/delegation and peer proofs.",
+  "description": "The single install for the tik-choco P2P ecosystem: shared node, signaling, bus, DID identity and peer proofs, plus mistlib, mistai, mistvault and mistlib-mcp.",
   "type": "module",
   "license": "MPL-2.0",
   "repository": {
@@ -23,10 +23,6 @@
     "./node": {
       "types": "./dist/node.d.ts",
       "default": "./dist/node.js"
-    },
-    "./mistai": {
-      "types": "./dist/mistai.d.ts",
-      "default": "./dist/mistai.js"
     },
     "./signaling": {
       "types": "./dist/signaling.d.ts",
@@ -75,6 +71,73 @@
     "./profile/image": {
       "types": "./dist/profile/image.d.ts",
       "default": "./dist/profile/image.js"
+    },
+    "./mistlib": {
+      "types": "./dist/mistlib.d.ts",
+      "default": "./dist/mistlib.js"
+    },
+    "./mistlib/engine": {
+      "types": "./dist/mistlib/engine.d.ts",
+      "default": "./dist/mistlib/engine.js"
+    },
+    "./mistai": {
+      "types": "./dist/mistai.d.ts",
+      "default": "./dist/mistai.js"
+    },
+    "./mistai/preact": {
+      "types": "./dist/mistai/preact.d.ts",
+      "default": "./dist/mistai/preact.js"
+    },
+    "./mistai/dom": {
+      "types": "./dist/mistai/dom.d.ts",
+      "default": "./dist/mistai/dom.js"
+    },
+    "./mistai/llm-config": {
+      "types": "./dist/mistai/llm-config.d.ts",
+      "default": "./dist/mistai/llm-config.js"
+    },
+    "./mistai/identity": {
+      "types": "./dist/mistai/identity.d.ts",
+      "default": "./dist/mistai/identity.js"
+    },
+    "./mistai/service-api": {
+      "types": "./dist/mistai/service-api.d.ts",
+      "default": "./dist/mistai/service-api.js"
+    },
+    "./mistai/ui.css": "./dist/mistai/ui.css",
+    "./mistvault": {
+      "types": "./dist/mistvault.d.ts",
+      "default": "./dist/mistvault.js"
+    },
+    "./mistvault/preact": {
+      "types": "./dist/mistvault/preact.d.ts",
+      "default": "./dist/mistvault/preact.js"
+    },
+    "./mistvault/elements": {
+      "types": "./dist/mistvault/elements.d.ts",
+      "default": "./dist/mistvault/elements.js"
+    },
+    "./mistvault/testing": {
+      "types": "./dist/mistvault/testing.d.ts",
+      "default": "./dist/mistvault/testing.js"
+    },
+    "./mistvault/ui.css": "./dist/mistvault/ui.css",
+    "./mistvault/elements.css": "./dist/mistvault/elements.css",
+    "./mistlib-mcp": {
+      "types": "./dist/mistlib-mcp.d.ts",
+      "default": "./dist/mistlib-mcp.js"
+    },
+    "./mistlib-mcp/mcp": {
+      "types": "./dist/mistlib-mcp/mcp.d.ts",
+      "default": "./dist/mistlib-mcp/mcp.js"
+    },
+    "./mistlib-mcp/wire": {
+      "types": "./dist/mistlib-mcp/wire.d.ts",
+      "default": "./dist/mistlib-mcp/wire.js"
+    },
+    "./mistlib-mcp/mistseed": {
+      "types": "./dist/mistlib-mcp/mistseed.d.ts",
+      "default": "./dist/mistlib-mcp/mistseed.js"
     }
   },
   "files": [
@@ -83,26 +146,32 @@
     "skills"
   ],
   "scripts": {
-    "build": "tsc -p tsconfig.build.json",
+    "build": "tsc -p tsconfig.build.json && node scripts/copy-css.mjs",
     "pretest": "npm run build",
     "test": "vitest run",
     "sync-vectors": "node scripts/sync-vectors.mjs",
     "prepare": "npm run build",
     "check:mistlib-pair": "node scripts/check-mistlib-pair.mjs",
-    "test:interop": "npm ci --prefix interop && tsc -p interop && vitest run --config interop/vitest.config.ts --root ."
+    "test:interop": "tsc -p interop && vitest run --config interop/vitest.config.ts --root ."
+  },
+  "dependencies": {
+    "@tik-choco/mistai": "0.11.0",
+    "@tik-choco/mistlib": "0.8.0-beta.6",
+    "@tik-choco/mistlib-mcp": "0.2.0",
+    "@tik-choco/mistlib-web": "0.3.1-beta.7",
+    "@tik-choco/mistvault": "0.4.1"
   },
   "peerDependencies": {
-    "@tik-choco/mistlib-web": ">=0.3.1-beta.4 <0.4.0"
+    "preact": "^10.0.0"
   },
   "peerDependenciesMeta": {
-    "@tik-choco/mistlib-web": {
+    "preact": {
       "optional": true
     }
   },
   "devDependencies": {
-    "@tik-choco/mistlib": "0.7.3-beta.5",
-    "@tik-choco/mistlib-web": "0.3.1-beta.4",
     "fake-indexeddb": "^6.2.8",
+    "preact": "^10.29.1",
     "typescript": "~6.0.2",
     "vitest": "^4.0.0"
   },

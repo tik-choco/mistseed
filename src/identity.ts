@@ -1,6 +1,6 @@
 import { createDidIdentity, parseStoredDidIdentity, requestDelegation, saveDelegation, type DidIdentity, type DelegationV1, type RequestDelegationOptions } from "./identity/index.js";
 import { assertAppName } from "./app-name.js";
-import { createSharedMistaiNode } from "./mistai.js";
+import { createSharedMistaiNode } from "./mistai-node.js";
 import { ensureNode, networkEnabled } from "./node.js";
 
 export * from "./identity/index.js";

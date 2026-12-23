@@ -6,15 +6,17 @@ read [llms.txt](llms.txt) and [skills/mistseed/SKILL.md](skills/mistseed/SKILL.m
 ## Commands
 
 - `npm ci`, `npm run build`, `npm test` (builds first). CI also runs `npx tsc --noEmit`.
-- `npm run test:interop` installs the published mistai and mistvault into `interop/` and tests them
-  against `src/`. `npm test` does not need them.
+- `npm run test:interop` tests the bundled mistai and mistvault against `src/`. `npm test` does not
+  include it.
 - `npm run sync-vectors` copies the protocol's test vectors; `-- --check` only compares.
 
 ## Layout
 
 - `src/<entry>.ts` and `src/<entry>/` implement the subpaths in `package.json` `exports`.
 - `src/__tests__/` holds the tests, including the protocol vectors and the docs consistency test.
-- `interop/` holds the tests that import other tik-choco libraries, with their own lockfile.
+- `src/mistlib*`, `src/mistai.ts`, `src/mistai/`, `src/mistvault*` and `src/mistlib-mcp*` only re-export
+  the bundled libraries. `src/mistai-node.ts` is mistseed's own mistai adapter.
+- `interop/` holds the tests that run mistseed together with mistai and mistvault.
 - `docs/` holds contracts specific to mistseed (peer proofs). Shared contracts live in
   tik-choco-lab/protocol; link to them rather than copying.
 
@@ -25,6 +27,10 @@ read [llms.txt](llms.txt) and [skills/mistseed/SKILL.md](skills/mistseed/SKILL.m
   `published-entry.test.ts` checks this.
 - Keep `README.md`, `README.ja.md` and `README.zh.md` in step.
 - A new export subpath needs a README section and a row in `llms.txt`.
+- mistlib, mistlib-web, mistai, mistvault and mistlib-mcp are regular dependencies pinned to exact
+  versions, and every entry they export has a mistseed subpath (`bundled-libraries.test.ts` checks
+  this). When changing a pin, update the versions in the READMEs and `llms.txt`. A library whose peer
+  range excludes the current mistseed cannot be bundled.
 
 ## Updating mistlib
 
@@ -41,6 +47,6 @@ pins and the lockfile together, only to versions on npm where the wrapper's peer
 ## Releasing
 
 A push to `main` with a `package.json` version that is not on npm stages it on npm for maintainer
-approval (`.github/workflows/release.yml`). When bumping the version or the recommended
-`@tik-choco/mistlib-web`, update the pinned install lines in the three READMEs, `llms.txt` and the
+approval (`.github/workflows/release.yml`). When bumping the version or a bundled
+library, update the pinned install lines in the three READMEs, `llms.txt` and the
 skill in the same change. `agent-docs.test.ts` fails until they match `package.json`.

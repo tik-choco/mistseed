@@ -24,15 +24,20 @@ English · [日本語](README.ja.md) · [简体中文](README.zh.md)
 | **Notification bus** | Same-origin publish/subscribe over localStorage, BroadcastChannel and window events |
 | **DID identity** | One Ed25519 `did:key` shared across apps, with device delegation and code-based pairing |
 | **Peer proofs** | Bind a DID to a room and transport peer ID, verified against what the transport reports |
+| **One install** | mistlib, mistai, mistvault and mistlib-mcp come with mistseed at versions tested together |
 | **mistai adapter** | Use the shared node as a `createNode` factory for `@tik-choco/mistai` |
 
 ## Install
 
 ```sh
-npm install --save-exact @tik-choco/mistseed@0.3.1 @tik-choco/mistlib-web@0.3.1-beta.7
+npm install --save-exact @tik-choco/mistseed@0.4.0
 ```
 
-The optional peer dependency `@tik-choco/mistlib-web` 0.3.1-beta.4 or compatible 0.3.x is needed for shared-node networking. The pinned 0.3.1-beta.7 loads MistLib engine 0.8.0-beta.6, the engine of the hosted MistLib demos; every peer in a room must load the same engine version. Identity-only consumers can install just `@tik-choco/mistseed@0.3.1` and import `@tik-choco/mistseed/identity/core`, which uses Web Crypto Ed25519 and Web Storage without the mistlib browser runtime or types. The package root (`.`) also requires `@tik-choco/mistlib-web` types.
+This one package is all an app installs. It brings mistlib, mistai, mistvault and mistlib-mcp at fixed versions and exports them under `@tik-choco/mistseed/...`; see [Bundled libraries](#bundled-libraries). The bundled MistLib engine is 0.8.0-beta.6, the engine of the hosted MistLib demos; every peer in a room must load the same engine version.
+
+If your app already installs any of these libraries, uninstall them and import them from mistseed instead. A second copy at another version would load a second engine, and mistlib supports only one active node per page.
+
+Import only the entries you use. `@tik-choco/mistseed/identity/core`, for example, uses Web Crypto Ed25519 and Web Storage and never loads mistlib. The bus and the manifest do not initialize it either.
 
 For AI agents: [llms.txt](llms.txt) summarizes the package, [skills/mistseed](skills/mistseed/SKILL.md) is an [Agent Skill](https://agentskills.io) for adding it to an app, and [AGENTS.md](AGENTS.md) covers changes to this repository. The first two are also in the npm package.
 
@@ -56,6 +61,32 @@ createSharedBus(app).publish("activity", "", { did: proof.did });
 // On room exit: off(); lease.release();
 ```
 
+## Bundled libraries
+
+| Library | Version | Import from `@tik-choco/mistseed` |
+| --- | --- | --- |
+| mistlib | `@tik-choco/mistlib-web` 0.3.1-beta.7, `@tik-choco/mistlib` 0.8.0-beta.6 | `./mistlib`, `./mistlib/engine` |
+| mistai | `@tik-choco/mistai` 0.11.0 | `./mistai`, `./mistai/preact`, `./mistai/dom`, `./mistai/llm-config`, `./mistai/identity`, `./mistai/service-api`, `./mistai/ui.css` |
+| mistvault | `@tik-choco/mistvault` 0.4.1 | `./mistvault`, `./mistvault/preact`, `./mistvault/elements`, `./mistvault/testing`, `./mistvault/ui.css`, `./mistvault/elements.css` |
+| mistlib-mcp | `@tik-choco/mistlib-mcp` 0.2.0 | `./mistlib-mcp`, `./mistlib-mcp/mcp`, `./mistlib-mcp/wire`, `./mistlib-mcp/mistseed` |
+
+```ts
+import * as node from "@tik-choco/mistseed/node";
+import { MistNode } from "@tik-choco/mistseed/mistlib";
+import { Network, createSharedMistaiNode } from "@tik-choco/mistseed/mistai";
+import { createMistVaultTransport } from "@tik-choco/mistseed/mistvault";
+import { createProvider } from "@tik-choco/mistseed/mistlib-mcp";
+import { fromMistseed } from "@tik-choco/mistseed/mistlib-mcp/mistseed";
+import "@tik-choco/mistseed/mistai/ui.css";
+
+const transport = fromMistseed(node); // mistlib-mcp on the shared node
+```
+
+- Each entry exports everything the library's own entry does, as the same objects. `./mistlib` is the browser wrapper (`MistNode`, storage, media); `./mistlib/engine` is the raw WASM binding. For API details see each library's README.
+- The package root does not re-export the libraries, because some names overlap. Use the subpaths.
+- `./mistai/preact` and `./mistvault/preact` are for Preact apps and use the app's own `preact` 10. `./mistvault/testing` is for tests and needs `vitest`. The other entries need nothing else.
+- Vite works without extra settings. If your configuration lists packages in `optimizeDeps.exclude`, do not add `@tik-choco/mistseed` when you use `./mistlib-mcp`: its CommonJS dependency `ajv` needs pre-bundling. Excluding `@tik-choco/mistlib` and `@tik-choco/mistlib-web` is fine.
+
 ## `./node`
 
 - `configureNode({ app, nodeIdKey?, config?, onReady?, onError? })` — call before obtaining a node or node ID. Configuration locks on first use. `config` is shallow-merged over `mistSignalingConfig()`; `onReady(node)` can be async and runs on every successful initialization. Do not await `ensureNode()` from within the hook. `onError(error)` observes initialization failures in the current enabled generation (not cancellations); it does not replace the original rejection.
@@ -67,13 +98,15 @@ createSharedBus(app).publish("activity", "", { did: proof.did });
 
 ## `./mistai`
 
+All of `@tik-choco/mistai`, plus `createSharedMistaiNode`, which connects mistai to the shared node. The package root exports only the adapter.
+
 Pass optional `{ raw, connected, disconnected }` event codes as the second argument to `createSharedMistaiNode` to match the consumer's constants; omitted codes use mistlib's values, and other event types are ignored.
 
 `MistNodeLike` is a structural transport interface, the same shape as `@tik-choco/mistai`'s, so handles work with either package. `EVENT_RAW`, `EVENT_PEER_CONNECTED`, `EVENT_PEER_DISCONNECTED` and `DELIVERY_*` mirror mistlib-web's values. Pass `createSharedMistaiNode` as a `createNode` factory (mistai's `Network`, or `pairWithDevice`). Each call returns a fresh `MistNodeLike` handle over the shared node, not a separate engine. The requested ID is ignored in favor of `currentNodeId()`. Handles share room leases, route events and sends by room, and buffer up to 32 outgoing messages per room during asynchronous joins. Pass `joinTimeoutMs` in the second argument to give each room join a deadline; a timed-out room drops its buffered sends and is joined again by the next `joinRoom()`. Leaving a handle never tears down other consumers.
 
 Handles implement mistai's optional `requireNodeId(nodeId)`. `Network` with `peerAuth` calls it with the DID-derived node ID, and it throws unless that is `currentNodeId()`, instead of letting every remote peer reject the DID hello (`node_mismatch`). To use `peerAuth`, preset the page ID (`<app>:node-id` or your `nodeIdKey` in `sessionStorage`) to `nodeIdForDid(did)`. Without `peerAuth` the requested ID is still ignored.
 
-mistseed is optional for mistai, and mistai for mistseed. mistai's own `createSharedNodeScope(createRealNode)` solves a different problem:
+mistai also works without mistseed. mistai's own `createSharedNodeScope(createRealNode)` solves a different problem:
 
 | | `createSharedMistaiNode` | mistai `createSharedNodeScope` |
 | --- | --- | --- |
@@ -110,7 +143,7 @@ const createNode = createSharedNodeScope(id => {
 Choose the entry point according to your needs:
 
 - `@tik-choco/mistseed/identity/core` (`./identity/core`) exports the pure did:key, signing (including `DidSigner`), delegation, signed wire, pairing and delegation store primitives. It does not require `@tik-choco/mistlib-web`; low-level pairing accepts a caller-provided transport.
-- `@tik-choco/mistseed/identity` (`./identity`) re-exports the core primitives and adds shared identity storage, node-backed storage and pairing helpers. Install `@tik-choco/mistlib-web` when using this convenience entry.
+- `@tik-choco/mistseed/identity` (`./identity`) re-exports the core primitives and adds shared identity storage, node-backed storage and pairing helpers.
 
 `ensureSharedDidIdentity({ app, backend?, storage?, legacyKeys? })` resolves the shared CID record when a backend is supplied, then the app's own mirror and legacy keys, then generates a DID. It best-effort persists the result and writes the mirror. With no backend, resolution is local-only. `legacyKeys` replaces the default migration list, not the app's own mirror. `getStoredDidIdentity({ app, storage? })` reads that mirror synchronously; optional storage is a `getItem`/`setItem` implementation.
 
@@ -197,7 +230,8 @@ These modules implement the tik-choco protocol's existing data contracts; no wir
 | --- | --- |
 | `./node` | One page-wide MistNode; sessionStorage `${app}:node-id` (or `nodeIdKey`) |
 | `./signaling` | Canonical discovery settings: `nostr_auto` mode (meets `nostr` peers; protocol reference still says `nostr`), public `tik-choco-v1` / `tik-choco-public-v1` invite pair; no storage |
-| `./mistai` | `MistNodeLike` adapter (mistai-compatible shape); no additional storage keys |
+| `./mistai` | `MistNodeLike` adapter (mistai-compatible shape) and `@tik-choco/mistai`; the adapter adds no storage keys |
+| `./mistlib`, `./mistvault`, `./mistlib-mcp` | Unchanged re-exports; contracts and storage are those of each library |
 | `./bus` | `SHARED_BUS.md` v1: localStorage `tc-shared-<topic>-v1`, BroadcastChannel `tc-shared-bus-v1`, window event `tc-shared-bus-local-update` |
 | `./manifest` | `app-manifest.md` v1: localStorage `tc-app-manifest:<app>` |
 | `./identity` | `did-identity.md`: localStorage `tc-shared-did-identity-cid-v1` and `${app}-did-identity-v1`; mistlib record stored under name `tc-shared`. Migration reads the eight legacy keys listed below. |
@@ -212,7 +246,7 @@ Default legacy DID keys (read-only): `tc-linkai-did-identity-v1`, `tc-storage-di
 
 ## Development
 
-`npm install`, `npm run build`, `npx tsc --noEmit`, `npm test`, `npm pack --dry-run`. `npm run test:interop` tests against the published `@tik-choco/mistai` and `@tik-choco/mistvault`, which are installed only in `interop/`. Only compiled `dist`, `llms.txt`, `skills`, README, LICENSE and package metadata are packed. `src/__tests__/agent-docs.test.ts` checks that the pinned versions, entry points and links in the READMEs, `llms.txt` and the skill match `package.json`.
+`npm install`, `npm run build`, `npx tsc --noEmit`, `npm test`, `npm pack --dry-run`. `npm run test:interop` tests against the published `@tik-choco/mistai` and `@tik-choco/mistvault`. Only compiled `dist`, `llms.txt`, `skills`, README, LICENSE and package metadata are packed. `src/__tests__/agent-docs.test.ts` checks that the pinned versions, entry points and links in the READMEs, `llms.txt` and the skill match `package.json`.
 
 ## Status
 
