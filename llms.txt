@@ -1,12 +1,12 @@
 # mistseed
 
-> `@tik-choco/mistseed` is a headless TypeScript foundation for browser apps built on MistLib in the tik-choco P2P ecosystem. It shares one MistNode per page, the family discovery settings, a same-origin notification bus, one Ed25519 `did:key` identity across apps, room-bound peer proofs, signed envelopes, user profiles and encrypted VRM avatars. It also brings mistlib, mistai, mistvault and mistlib-mcp, so an app installs only this package.
+> `@tik-choco/mistseed` is a headless TypeScript foundation for browser apps built on MistLib in the tik-choco P2P ecosystem. It shares one MistNode per page, the family discovery settings, a same-origin notification bus, one Ed25519 `did:key` identity across apps, room-bound peer proofs, signed envelopes, user profiles and encrypted VRM avatars. It also brings mistlib, mistai, mistvault, mistsign and mistlib-mcp, so an app installs only this package.
 
 Use mistseed when a browser app should join the tik-choco app family (same discovery, same DID, same storage keys and wire formats). For plain P2P messaging without the family contracts, `@tik-choco/mistseed/mistlib` is MistLib itself.
 
 ## Install
 
-- `npm install --save-exact @tik-choco/mistseed@0.4.0`. Nothing else is needed: mistlib-web 0.3.1-beta.7, mistlib 0.8.0-beta.6 (the engine), mistai 0.11.0, mistvault 0.4.1 and mistlib-mcp 0.2.0 are regular dependencies at fixed versions.
+- `npm install --save-exact @tik-choco/mistseed@0.4.0`. Nothing else is needed: mistlib-web 0.3.1-beta.7, mistlib 0.8.0-beta.6 (the engine), mistai 0.11.0, mistvault 0.4.1, mistsign 0.1.2 and mistlib-mcp 0.2.0 are regular dependencies at fixed versions.
 - Do not also install those libraries. If an app already has them, uninstall them and change the imports to the entries below; a second version would load a second engine.
 - All peers in a room must load the same engine version. 0.8.0-beta.6 is the version of the hosted MistLib demos.
 - Entries marked "no" below never load mistlib. They run in browsers and in Node.js 22 or later (Web Crypto Ed25519).
@@ -37,6 +37,9 @@ Use mistseed when a browser app should join the tik-choco app family (same disco
 | `./mistvault` | `@tik-choco/mistvault`: encrypted distributed vaults | no |
 | `./mistvault/preact`, `./mistvault/elements`, `./mistvault/ui.css`, `./mistvault/elements.css` | Vault UI for Preact, as Web Components, and its styles | no |
 | `./mistvault/testing` | In-memory test helpers (needs `vitest`) | no |
+| `./mistsign` | `@tik-choco/mistsign`: create and verify detached signatures | no |
+| `./mistsign/trust`, `./mistsign/agreement`, `./mistsign/timestamp` | Trust decisions, multi-party agreements, RFC 3161 timestamps | no |
+| `./mistsign/testing` | Deterministic test signer | no |
 | `./mistlib-mcp`, `./mistlib-mcp/mcp`, `./mistlib-mcp/wire` | `@tik-choco/mistlib-mcp`: browser MCP provider | no |
 | `./mistlib-mcp/mistseed` | `fromMistseed(node)`: MCP transport over `./node` | no |
 

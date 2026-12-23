@@ -1,6 +1,6 @@
 ---
 name: mistseed
-description: Add @tik-choco/mistseed to a browser or Node.js app in the tik-choco P2P ecosystem, pick the right entry point (shared MistNode, DID identity, peer proofs, signed envelopes, user profiles, VRM avatars), pin compatible versions and verify the result. Also the single install for mistlib, mistai, mistvault and mistlib-mcp. Use when asked to share one MistLib node per page, give an app the shared tik-choco DID, sign or verify tik-choco envelopes, profiles or peer proofs, or store VRM avatars. For MistLib API details, use the MistLib skills.
+description: Add @tik-choco/mistseed to a browser or Node.js app in the tik-choco P2P ecosystem, pick the right entry point (shared MistNode, DID identity, peer proofs, signed envelopes, user profiles, VRM avatars), pin compatible versions and verify the result. Also the single install for mistlib, mistai, mistvault, mistsign and mistlib-mcp. Use when asked to share one MistLib node per page, give an app the shared tik-choco DID, sign or verify tik-choco envelopes, profiles or peer proofs, or store VRM avatars. For MistLib API details, use the MistLib skills.
 ---
 
 # mistseed
@@ -19,7 +19,7 @@ repository is newer.
 npm install --save-exact @tik-choco/mistseed@0.4.0
 ```
 
-This is the only install. mistlib, mistai, mistvault and mistlib-mcp are regular dependencies.
+This is the only install. mistlib, mistai, mistvault, mistsign and mistlib-mcp are regular dependencies.
 
 | Need | Import |
 | --- | --- |
@@ -31,13 +31,14 @@ This is the only install. mistlib, mistai, mistvault and mistlib-mcp are regular
 | MistLib itself | `./mistlib` |
 | mistai, also on the shared node | `./mistai` (`Network`, `createSharedMistaiNode`) and its subpaths |
 | Encrypted vaults | `./mistvault` and its subpaths |
+| Signatures, trust, agreements | `./mistsign` and its subpaths |
 | MCP provider in the browser | `./mistlib-mcp`, with `fromMistseed` from `./mistlib-mcp/mistseed` |
 
 Rules:
 
 - Pin exact versions. mistseed is before 1.0.
-- Do not install `@tik-choco/mistlib`, `mistlib-web`, `mistai`, `mistvault` or `mistlib-mcp` next to
-  mistseed. If the app already has them, uninstall them and import from the entries above; a second
+- Do not install `@tik-choco/mistlib`, `mistlib-web`, `mistai`, `mistvault`, `mistsign` or
+  `mistlib-mcp` next to mistseed. If the app already has them, uninstall them and import from the entries above; a second
   version would load a second engine.
 - The bundled MistLib engine is 0.8.0-beta.6, the engine of the hosted MistLib demos. Every peer in
   a room must load the same engine version.

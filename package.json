@@ -2,7 +2,7 @@
   "name": "@tik-choco/mistseed",
   "version": "0.4.0",
   "private": false,
-  "description": "The single install for the tik-choco P2P ecosystem: shared node, signaling, bus, DID identity and peer proofs, plus mistlib, mistai, mistvault and mistlib-mcp.",
+  "description": "The single install for the tik-choco P2P ecosystem: shared node, signaling, bus, DID identity and peer proofs, plus mistlib, mistai, mistvault, mistsign and mistlib-mcp.",
   "type": "module",
   "license": "MPL-2.0",
   "repository": {
@@ -123,6 +123,26 @@
     },
     "./mistvault/ui.css": "./dist/mistvault/ui.css",
     "./mistvault/elements.css": "./dist/mistvault/elements.css",
+    "./mistsign": {
+      "types": "./dist/mistsign.d.ts",
+      "default": "./dist/mistsign.js"
+    },
+    "./mistsign/trust": {
+      "types": "./dist/mistsign/trust.d.ts",
+      "default": "./dist/mistsign/trust.js"
+    },
+    "./mistsign/agreement": {
+      "types": "./dist/mistsign/agreement.d.ts",
+      "default": "./dist/mistsign/agreement.js"
+    },
+    "./mistsign/timestamp": {
+      "types": "./dist/mistsign/timestamp.d.ts",
+      "default": "./dist/mistsign/timestamp.js"
+    },
+    "./mistsign/testing": {
+      "types": "./dist/mistsign/testing.d.ts",
+      "default": "./dist/mistsign/testing.js"
+    },
     "./mistlib-mcp": {
       "types": "./dist/mistlib-mcp.d.ts",
       "default": "./dist/mistlib-mcp.js"
@@ -159,6 +179,7 @@
     "@tik-choco/mistlib": "0.8.0-beta.6",
     "@tik-choco/mistlib-mcp": "0.2.0",
     "@tik-choco/mistlib-web": "0.3.1-beta.7",
+    "@tik-choco/mistsign": "0.1.2",
     "@tik-choco/mistvault": "0.4.1"
   },
   "peerDependencies": {

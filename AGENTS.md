@@ -14,8 +14,8 @@ read [llms.txt](llms.txt) and [skills/mistseed/SKILL.md](skills/mistseed/SKILL.m
 
 - `src/<entry>.ts` and `src/<entry>/` implement the subpaths in `package.json` `exports`.
 - `src/__tests__/` holds the tests, including the protocol vectors and the docs consistency test.
-- `src/mistlib*`, `src/mistai.ts`, `src/mistai/`, `src/mistvault*` and `src/mistlib-mcp*` only re-export
-  the bundled libraries. `src/mistai-node.ts` is mistseed's own mistai adapter.
+- `src/mistlib*`, `src/mistai.ts`, `src/mistai/`, `src/mistvault*`, `src/mistsign*` and
+  `src/mistlib-mcp*` only re-export the bundled libraries. `src/mistai-node.ts` is mistseed's own mistai adapter.
 - `interop/` holds the tests that run mistseed together with mistai and mistvault.
 - `docs/` holds contracts specific to mistseed (peer proofs). Shared contracts live in
   tik-choco-lab/protocol; link to them rather than copying.
@@ -27,8 +27,8 @@ read [llms.txt](llms.txt) and [skills/mistseed/SKILL.md](skills/mistseed/SKILL.m
   `published-entry.test.ts` checks this.
 - Keep `README.md`, `README.ja.md` and `README.zh.md` in step.
 - A new export subpath needs a README section and a row in `llms.txt`.
-- mistlib, mistlib-web, mistai, mistvault and mistlib-mcp are regular dependencies pinned to exact
-  versions, and every entry they export has a mistseed subpath (`bundled-libraries.test.ts` checks
+- mistlib, mistlib-web, mistai, mistvault, mistsign and mistlib-mcp are regular dependencies pinned to
+  exact versions, and every non-empty entry they export has a mistseed subpath (`bundled-libraries.test.ts` checks
   this). When changing a pin, update the versions in the READMEs and `llms.txt`. A library whose peer
   range excludes the current mistseed cannot be bundled.
 

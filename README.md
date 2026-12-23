@@ -24,7 +24,7 @@ English · [日本語](README.ja.md) · [简体中文](README.zh.md)
 | **Notification bus** | Same-origin publish/subscribe over localStorage, BroadcastChannel and window events |
 | **DID identity** | One Ed25519 `did:key` shared across apps, with device delegation and code-based pairing |
 | **Peer proofs** | Bind a DID to a room and transport peer ID, verified against what the transport reports |
-| **One install** | mistlib, mistai, mistvault and mistlib-mcp come with mistseed at versions tested together |
+| **One install** | mistlib, mistai, mistvault, mistsign and mistlib-mcp come with mistseed at versions tested together |
 | **mistai adapter** | Use the shared node as a `createNode` factory for `@tik-choco/mistai` |
 
 ## Install
@@ -33,7 +33,7 @@ English · [日本語](README.ja.md) · [简体中文](README.zh.md)
 npm install --save-exact @tik-choco/mistseed@0.4.0
 ```
 
-This one package is all an app installs. It brings mistlib, mistai, mistvault and mistlib-mcp at fixed versions and exports them under `@tik-choco/mistseed/...`; see [Bundled libraries](#bundled-libraries). The bundled MistLib engine is 0.8.0-beta.6, the engine of the hosted MistLib demos; every peer in a room must load the same engine version.
+This one package is all an app installs. It brings mistlib, mistai, mistvault, mistsign and mistlib-mcp at fixed versions and exports them under `@tik-choco/mistseed/...`; see [Bundled libraries](#bundled-libraries). The bundled MistLib engine is 0.8.0-beta.6, the engine of the hosted MistLib demos; every peer in a room must load the same engine version.
 
 If your app already installs any of these libraries, uninstall them and import them from mistseed instead. A second copy at another version would load a second engine, and mistlib supports only one active node per page.
 
@@ -68,6 +68,7 @@ createSharedBus(app).publish("activity", "", { did: proof.did });
 | mistlib | `@tik-choco/mistlib-web` 0.3.1-beta.7, `@tik-choco/mistlib` 0.8.0-beta.6 | `./mistlib`, `./mistlib/engine` |
 | mistai | `@tik-choco/mistai` 0.11.0 | `./mistai`, `./mistai/preact`, `./mistai/dom`, `./mistai/llm-config`, `./mistai/identity`, `./mistai/service-api`, `./mistai/ui.css` |
 | mistvault | `@tik-choco/mistvault` 0.4.1 | `./mistvault`, `./mistvault/preact`, `./mistvault/elements`, `./mistvault/testing`, `./mistvault/ui.css`, `./mistvault/elements.css` |
+| mistsign | `@tik-choco/mistsign` 0.1.2 | `./mistsign`, `./mistsign/trust`, `./mistsign/agreement`, `./mistsign/timestamp`, `./mistsign/testing` |
 | mistlib-mcp | `@tik-choco/mistlib-mcp` 0.2.0 | `./mistlib-mcp`, `./mistlib-mcp/mcp`, `./mistlib-mcp/wire`, `./mistlib-mcp/mistseed` |
 
 ```ts
@@ -85,6 +86,7 @@ const transport = fromMistseed(node); // mistlib-mcp on the shared node
 - Each entry exports everything the library's own entry does, as the same objects. `./mistlib` is the browser wrapper (`MistNode`, storage, media); `./mistlib/engine` is the raw WASM binding. For API details see each library's README.
 - The package root does not re-export the libraries, because some names overlap. Use the subpaths.
 - `./mistai/preact` and `./mistvault/preact` are for Preact apps and use the app's own `preact` 10. `./mistvault/testing` is for tests and needs `vitest`. The other entries need nothing else.
+- `./mistsign` creates and verifies detached signatures, trust decisions, multi-party agreements and RFC 3161 timestamps. It accepts the `DidSigner` of `./identity`. The `preact`, `elements` and `transport` entries of mistsign are still empty, so mistseed does not export them.
 - Vite works without extra settings. If your configuration lists packages in `optimizeDeps.exclude`, do not add `@tik-choco/mistseed` when you use `./mistlib-mcp`: its CommonJS dependency `ajv` needs pre-bundling. Excluding `@tik-choco/mistlib` and `@tik-choco/mistlib-web` is fine.
 
 ## `./node`
@@ -231,7 +233,7 @@ These modules implement the tik-choco protocol's existing data contracts; no wir
 | `./node` | One page-wide MistNode; sessionStorage `${app}:node-id` (or `nodeIdKey`) |
 | `./signaling` | Canonical discovery settings: `nostr_auto` mode (meets `nostr` peers; protocol reference still says `nostr`), public `tik-choco-v1` / `tik-choco-public-v1` invite pair; no storage |
 | `./mistai` | `MistNodeLike` adapter (mistai-compatible shape) and `@tik-choco/mistai`; the adapter adds no storage keys |
-| `./mistlib`, `./mistvault`, `./mistlib-mcp` | Unchanged re-exports; contracts and storage are those of each library |
+| `./mistlib`, `./mistvault`, `./mistsign`, `./mistlib-mcp` | Unchanged re-exports; contracts and storage are those of each library |
 | `./bus` | `SHARED_BUS.md` v1: localStorage `tc-shared-<topic>-v1`, BroadcastChannel `tc-shared-bus-v1`, window event `tc-shared-bus-local-update` |
 | `./manifest` | `app-manifest.md` v1: localStorage `tc-app-manifest:<app>` |
 | `./identity` | `did-identity.md`: localStorage `tc-shared-did-identity-cid-v1` and `${app}-did-identity-v1`; mistlib record stored under name `tc-shared`. Migration reads the eight legacy keys listed below. |

@@ -24,7 +24,7 @@
 | **通知总线** | 通过 localStorage、BroadcastChannel 和 window 事件实现同源发布/订阅 |
 | **DID 身份** | 各应用共享同一个 Ed25519 `did:key`，支持设备委托和基于配对码的配对 |
 | **节点证明** | 将 DID 绑定到房间和传输层节点 ID，并根据传输层报告的信息进行验证 |
-| **只需安装一个包** | mistlib、mistai、mistvault 和 mistlib-mcp 以经过组合测试的版本随 mistseed 一起安装 |
+| **只需安装一个包** | mistlib、mistai、mistvault、mistsign 和 mistlib-mcp 以经过组合测试的版本随 mistseed 一起安装 |
 | **mistai 适配器** | 将共享节点用作 `createNode` 工厂函数，供 `@tik-choco/mistai` 使用 |
 
 ## 安装
@@ -33,7 +33,7 @@
 npm install --save-exact @tik-choco/mistseed@0.4.0
 ```
 
-应用只需安装这一个包。mistlib、mistai、mistvault 和 mistlib-mcp 会以固定版本一起安装，并可从 `@tik-choco/mistseed/...` 导入（见[内置库](#内置库)）。内置的 MistLib 引擎为 0.8.0-beta.6，与公开的 MistLib 演示相同；同一房间内的所有对等端必须加载相同的引擎版本。
+应用只需安装这一个包。mistlib、mistai、mistvault、mistsign 和 mistlib-mcp 会以固定版本一起安装，并可从 `@tik-choco/mistseed/...` 导入（见[内置库](#内置库)）。内置的 MistLib 引擎为 0.8.0-beta.6，与公开的 MistLib 演示相同；同一房间内的所有对等端必须加载相同的引擎版本。
 
 如果应用已经直接安装了这些库，请将其卸载，改为从 mistseed 导入。若残留其他版本，会加载第二个引擎，而 mistlib 在每个页面只支持一个活动节点。
 
@@ -68,6 +68,7 @@ createSharedBus(app).publish("activity", "", { did: proof.did });
 | mistlib | `@tik-choco/mistlib-web` 0.3.1-beta.7, `@tik-choco/mistlib` 0.8.0-beta.6 | `./mistlib`, `./mistlib/engine` |
 | mistai | `@tik-choco/mistai` 0.11.0 | `./mistai`, `./mistai/preact`, `./mistai/dom`, `./mistai/llm-config`, `./mistai/identity`, `./mistai/service-api`, `./mistai/ui.css` |
 | mistvault | `@tik-choco/mistvault` 0.4.1 | `./mistvault`, `./mistvault/preact`, `./mistvault/elements`, `./mistvault/testing`, `./mistvault/ui.css`, `./mistvault/elements.css` |
+| mistsign | `@tik-choco/mistsign` 0.1.2 | `./mistsign`, `./mistsign/trust`, `./mistsign/agreement`, `./mistsign/timestamp`, `./mistsign/testing` |
 | mistlib-mcp | `@tik-choco/mistlib-mcp` 0.2.0 | `./mistlib-mcp`, `./mistlib-mcp/mcp`, `./mistlib-mcp/wire`, `./mistlib-mcp/mistseed` |
 
 ```ts
@@ -85,6 +86,7 @@ const transport = fromMistseed(node); // 在共享节点上使用 mistlib-mcp
 - 每个入口都会原样导出对应库入口的全部内容，且是同一对象。`./mistlib` 是浏览器封装（`MistNode`、存储、媒体），`./mistlib/engine` 是底层 WASM 绑定。API 详情请参阅各库的 README。
 - 由于部分名称重复，包根入口不会重新导出这些库，请使用子路径。
 - `./mistai/preact` 和 `./mistvault/preact` 面向 Preact 应用，使用应用自身的 `preact` 10。`./mistvault/testing` 用于测试，需要 `vitest`。其他入口无需额外安装任何包。
+- `./mistsign` 用于创建和验证分离签名、判定信任、处理多方协议以及验证 RFC 3161 时间戳，可直接传入 `./identity` 的 `DidSigner`。mistsign 的 `preact`、`elements` 和 `transport` 入口目前仍为空，因此 mistseed 不导出它们。
 - Vite 无需额外配置。如果配置中使用了 `optimizeDeps.exclude`，在使用 `./mistlib-mcp` 时不要加入 `@tik-choco/mistseed`，因为它依赖的 CommonJS 包 `ajv` 需要预打包。排除 `@tik-choco/mistlib` 和 `@tik-choco/mistlib-web` 没有问题。
 
 ## `./node`
@@ -224,7 +226,7 @@ VRM ref 只通过绑定到房间的 peer 消息发送，不放入 `user-profile`
 | `./node` | 整个页面仅有一个 MistNode；sessionStorage `${app}:node-id`（或 `nodeIdKey`） |
 | `./signaling` | `reference/mistSignaling.ts`：`nostr_auto` 模式（可发现 `nostr` 节点；协议参考仍写作 `nostr`），公开的邀请码组合 `tik-choco-v1` / `tik-choco-public-v1`；无存储 |
 | `./mistai` | `MistNodeLike` 适配器（结构与 mistai 兼容）和 `@tik-choco/mistai`；适配器无额外的存储键 |
-| `./mistlib`、`./mistvault`、`./mistlib-mcp` | 原样重新导出；契约和存储以各库为准 |
+| `./mistlib`、`./mistvault`、`./mistsign`、`./mistlib-mcp` | 原样重新导出；契约和存储以各库为准 |
 | `./bus` | `SHARED_BUS.md` v1：localStorage `tc-shared-<topic>-v1`、BroadcastChannel `tc-shared-bus-v1`、window 事件 `tc-shared-bus-local-update` |
 | `./manifest` | `app-manifest.md` v1：localStorage `tc-app-manifest:<app>` |
 | `./identity` | `did-identity.md`：localStorage `tc-shared-did-identity-cid-v1` 和 `${app}-did-identity-v1`；mistlib 记录以 `tc-shared` 为名存储。迁移会读取下方列出的六个旧版键。 |
