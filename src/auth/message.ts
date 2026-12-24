@@ -1,0 +1,31 @@
+// Messages of `capability` sessions (protocol docs/plans/auth/state.md, "`capability` のメッセージ").
+import type { JsonValue } from "../envelope/json.js";
+import { check, hasFields, isDid, isHex, isObject, isTime, parseBounded } from "./common.js";
+
+export const AUTH_MESSAGE_TAG = "mist-auth";
+const MAX_MESSAGE_BYTES = 512 * 1024;
+export const MAX_ENTRIES = 64;
+export const MAX_ITEMS = 8;
+
+export type HaveEntry = { root: string; seq: number; digest: string; conflict: string[] };
+export type AuthMessage =
+  | { type: "have"; states: HaveEntry[] }
+  | { type: "want"; roots: string[] }
+  | { type: "state"; records: string[] }
+  | { type: "grant"; grants: string[] };
+
+const listOf = (v: unknown, max: number, valid: (item: JsonValue) => boolean): boolean => Array.isArray(v) && v.length <= max && v.every(valid);
+
+/** Throws AuthError: `size`, a reason of the strict JSON parser, or `schema`. The records and grants inside are not checked. */
+export function parseAuthMessage(bytes: string | Uint8Array): AuthMessage {
+  const m = parseBounded(bytes, MAX_MESSAGE_BYTES);
+  check(isObject(m) && m.t === AUTH_MESSAGE_TAG && m.v === 1 && typeof m.type === "string", "schema");
+  const text = (v: JsonValue) => typeof v === "string";
+  const key = ({ have: "states", want: "roots", state: "records", grant: "grants" } as Record<string, string>)[m.type];
+  check(key && hasFields(m, ["t", "v", "type", key]), "schema");
+  const ok = m.type === "have" ? listOf(m.states, MAX_ENTRIES, e => isObject(e) && hasFields(e, ["root", "seq", "digest", "conflict"]) &&
+      isDid(e.root) && isTime(e.seq) && isHex(e.digest, 64) && listOf(e.conflict, 2, d => isHex(d, 64)))
+    : m.type === "want" ? listOf(m.roots, MAX_ENTRIES, isDid) : listOf(m[key], MAX_ITEMS, text);
+  check(ok, "schema");
+  return m as unknown as AuthMessage;
+}

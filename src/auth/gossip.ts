@@ -1,39 +1,13 @@
-// Exchange of grants and state records inside `capability` sessions. Wire format: docs/auth.md.
-import { canonicalJson, parseStrictJson, type JsonObject, type JsonValue } from "../envelope/json.js";
+// Exchange of grants and state records inside `capability` sessions.
+import { canonicalJson, parseStrictJson, type JsonObject } from "../envelope/json.js";
 import type { DidIdentity, DidSigner } from "../identity/didKey.js";
-import { AuthError, check, hasFields, isDid, isHex, isObject, isTime } from "./common.js";
+import { AuthError, check, isDid } from "./common.js";
 import type { GrantV1 } from "./grant.js";
+import { AUTH_MESSAGE_TAG, MAX_ENTRIES, MAX_ITEMS, parseAuthMessage, type AuthMessage, type HaveEntry } from "./message.js";
 import { issueState, type StateChanges } from "./state-issue.js";
 import type { CheckedState, StateOutcome, StateStore, StateV1 } from "./state.js";
 
-const T = "mist-auth";
-const MAX_MESSAGE_BYTES = 512 * 1024;
-const MAX_ENTRIES = 64;
-const MAX_ITEMS = 8;
 const MINUTE = 60_000;
-
-type HaveEntry = { root: string; seq: number; digest: string; conflict: string[] };
-type AuthMessage =
-  | { type: "have"; states: HaveEntry[] }
-  | { type: "want"; roots: string[] }
-  | { type: "state"; records: string[] }
-  | { type: "grant"; grants: string[] };
-
-const listOf = (v: unknown, max: number, valid: (item: JsonValue) => boolean): boolean => Array.isArray(v) && v.length <= max && v.every(valid);
-
-function parseMessage(bytes: string | Uint8Array): AuthMessage | undefined {
-  if (bytes.length > MAX_MESSAGE_BYTES) return undefined;
-  let m: JsonValue;
-  try { m = parseStrictJson(bytes); } catch { return undefined; }
-  if (!isObject(m) || m.t !== T || m.v !== 1) return undefined;
-  const text = (v: JsonValue) => typeof v === "string";
-  const key = ({ have: "states", want: "roots", state: "records", grant: "grants" } as Record<string, string>)[String(m.type)];
-  if (!key || !hasFields(m, ["t", "v", "type", key])) return undefined;
-  const ok = m.type === "have" ? listOf(m.states, MAX_ENTRIES, e => isObject(e) && hasFields(e, ["root", "seq", "digest", "conflict"]) &&
-      isDid(e.root) && isTime(e.seq) && isHex(e.digest, 64) && listOf(e.conflict, 2, d => isHex(d, 64)))
-    : m.type === "want" ? listOf(m.roots, MAX_ENTRIES, isDid) : listOf(m[key], MAX_ITEMS, text);
-  return ok ? m as unknown as AuthMessage : undefined;
-}
 
 /** `burst` at once, then one per `intervalMs`. */
 class Bucket {
@@ -182,7 +156,7 @@ export function createAuthGossip(options: AuthGossipOptions): AuthGossip {
       const link: Link = {
         did, retry: new Set(),
         send(message) {
-          try { send(new TextEncoder().encode(JSON.stringify({ t: T, v: 1, ...message }))); return true; } catch { return false; }
+          try { send(new TextEncoder().encode(JSON.stringify({ t: AUTH_MESSAGE_TAG, v: 1, ...message }))); return true; } catch { return false; }
         },
       };
       links.add(link);
@@ -190,8 +164,12 @@ export function createAuthGossip(options: AuthGossipOptions): AuthGossip {
       let queue = Promise.resolve();
       return {
         receive(bytes) {
-          const message = links.has(link) ? parseMessage(bytes) : undefined;
-          if (!message) return Promise.resolve();
+          if (!links.has(link)) return Promise.resolve();
+          let message: AuthMessage;
+          try { message = parseAuthMessage(bytes); } catch (error) {
+            if (error instanceof AuthError) return Promise.resolve();
+            throw error;
+          }
           const done = queue.then(() => links.has(link) ? handle(link, message) : undefined);
           queue = done.catch(() => undefined);
           return done;

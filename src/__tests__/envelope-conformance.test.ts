@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import ts from "typescript";
 import { acceptAvatarMessage, acceptProfileEnvelope, acceptProfileRecord } from "../profile/index.js";
 import { createDidIdentity, didKeyFromEd25519PublicKey, didSignerFromCryptoKey, signStringWithDidIdentity, type DidSigner } from "../identity/didKey.js";
-import { issueGrant, issueState, StateStore, type IssueGrantOptions } from "../auth/index.js";
+import { grantResource, issueGrant, issueState, StateStore, type IssueGrantOptions } from "../auth/index.js";
 import { signDelegation } from "./legacy-delegation.js";
 import {
   canonicalJson, compareRecords, createNonceCache, envelopeSigningBytes, envelopeSigningString, ENVELOPE_DELEGATION_MAX_BYTES, ENVELOPE_ID_MAX_BYTES,
@@ -24,14 +24,16 @@ type FixtureContext = {
   channel: "record" | "peer"; roomId: string; senderPeerId: string; selfPeerId: string; now: number;
   seenNonces: { roomId: string; peerId: string; fromId: string; nonce: string; ts: number; acceptedAt: number }[];
   seenDigests: string[];
+  verifier: string;
+  states: string[];
 };
 type EnvelopeCase = {
   id: string; input: string; byteLength: number; context: FixtureContext;
-  expected: { accepted: true; identity: { leaf: string; person: string; delegated: boolean }; signingString: string; signature: string; digest: string }
+  expected: { accepted: true; identity: { leaf: string; person: string; delegated: boolean; legacyDelegation: boolean }; signingString: string; signature: string; digest: string }
     | { accepted: false; reason: string };
 };
 const envelopeVectors = load("signed-envelope-v2.json") as {
-  keys: Record<"root" | "leaf", { dummySeedByte: number; did: string }>;
+  keys: Record<"root" | "leaf" | "other" | "nextRoot", { dummySeedByte: number; did: string }>;
   cases: EnvelopeCase[];
   mergeCases: { id: string; inputCaseIds: [string, string]; expectedWinner: string }[];
 };
@@ -69,24 +71,33 @@ describe("canonical-json.json", () => {
 });
 
 // ---- Application layer (step 8): the library implements the tc:profile / tc:avatar rules.
-function toContext(c: FixtureContext): VerifyEnvelopeContext {
-  if (c.channel === "record") return { channel: "record", now: c.now, isKnownDigest: d => c.seenDigests.includes(d) };
+/** Profile data as docs/auth.md says; "tc:test" is a type of the fixtures alone. */
+function requestOf(e: SignedEnvelopeV2): { use: "chat" | "profile"; act: string; res: string } {
+  if (e.type === "tc:test") return { use: "chat", act: "post", res: grantResource(e.kind === "peer" ? e.roomId : e.collection) };
+  return { use: "profile", act: "publish", res: e.kind === "peer" ? grantResource(e.roomId) : "*" };
+}
+
+async function toContext(c: FixtureContext): Promise<VerifyEnvelopeContext> {
+  const store = new StateStore(Object.values(envelopeVectors.keys).map(key => key.did));
+  for (const state of c.states) await store.add(state, c.now);
+  const grants = { store, verifier: c.verifier, request: requestOf };
+  if (c.channel === "record") return { channel: "record", now: c.now, grants, isKnownDigest: d => c.seenDigests.includes(d) };
   const nonces = createNonceCache({ capacity: 64 });
   for (const n of c.seenNonces) expect(nonces.admit(n, n.acceptedAt)).toBe("admitted");
-  return { channel: "peer", roomId: c.roomId, senderPeerId: c.senderPeerId, selfPeerId: c.selfPeerId, now: c.now, nonces };
+  return { channel: "peer", roomId: c.roomId, senderPeerId: c.senderPeerId, selfPeerId: c.selfPeerId, now: c.now, grants, nonces };
 }
 
 async function run(c: EnvelopeCase) {
   const bytes = encoder.encode(c.input);
   expect(bytes.length).toBe(c.byteLength);
-  const result = await verifyEnvelope(bytes, toContext(c.context));
+  const result = await verifyEnvelope(bytes, await toContext(c.context));
   if (!result.ok) return { result, actual: { accepted: false, reason: result.reason } };
   // "tc:test" is the fixtures' generic type; the library only knows tc:profile / tc:avatar.
-  const accepted = result.envelope.type === "tc:test" ? result : await acceptProfileEnvelope(bytes, toContext(c.context));
+  const accepted = result.envelope.type === "tc:test" ? result : await acceptProfileEnvelope(bytes, await toContext(c.context));
   if (!accepted.ok) return { result, actual: { accepted: false, reason: accepted.reason } };
   // The channel-specific entry points agree with the generic one.
   if (accepted.envelope.type !== "tc:test") {
-    const { channel: _channel, ...rest } = toContext(c.context);
+    const { channel: _channel, ...rest } = await toContext(c.context);
     const specific = c.context.channel === "record"
       ? await acceptProfileRecord(bytes, rest as Omit<RecordVerifyContext, "channel">)
       : await acceptAvatarMessage(bytes, rest as Omit<PeerVerifyContext, "channel">);
@@ -96,7 +107,7 @@ async function run(c: EnvelopeCase) {
     result,
     actual: {
       accepted: true,
-      identity: { leaf: result.leaf, person: result.person, delegated: result.delegated },
+      identity: { leaf: result.leaf, person: result.person, delegated: result.delegated, legacyDelegation: result.legacyDelegation },
       signingString: new TextDecoder().decode(envelopeSigningBytes(result.envelope)),
       signature: result.envelope.signature,
       digest: result.digest,
@@ -104,23 +115,12 @@ async function run(c: EnvelopeCase) {
   };
 }
 
-/**
- * The fixtures date from before grants: they resolve an attached DelegationV1 to the root. That was withdrawn,
- * so the same envelopes must now verify as the device, and a profile kept under the root's ID is not the device's.
- */
-function currentExpectation(c: EnvelopeCase) {
-  if (!c.expected.accepted || !c.expected.identity.delegated) return c.expected;
-  const { leaf } = c.expected.identity;
-  if (JSON.parse(c.input).type === "tc:profile") return { accepted: false, reason: "profile-authorisation" };
-  return { ...c.expected, identity: { leaf, person: leaf, delegated: false } };
-}
-
 describe("signed-envelope-v2.json", () => {
   it.each(envelopeVectors.cases.map(c => [c.id, c] as const))("%s", async (_id, c) => {
     const { result, actual } = await run(c);
-    expect(actual).toEqual(currentExpectation(c));
+    expect(actual).toEqual(c.expected);
     // The raw string form behaves identically to its UTF-8 bytes.
-    expect(await verifyEnvelope(c.input, toContext(c.context))).toEqual(result);
+    expect(await verifyEnvelope(c.input, await toContext(c.context))).toEqual(result);
   });
 
   it.each(envelopeVectors.mergeCases.map(m => [m.id, m] as const))("merge %s", async (_id, m) => {
@@ -138,7 +138,7 @@ describe("signed-envelope-v2.json", () => {
 
   it("verifies the relayed record independently of the outer peer", async () => {
     const c = envelopeVectors.cases.find(c => c.id === "relayed-record-in-body")!;
-    const outer = await verifyEnvelope(c.input, toContext(c.context));
+    const outer = await verifyEnvelope(c.input, await toContext(c.context));
     expect(outer.ok).toBe(true);
     const inner = (outer as VerifiedEnvelope).envelope.body.record;
     const result = await verifyEnvelope(canonicalJson(inner), { channel: "record", now: c.context.now });
@@ -245,6 +245,7 @@ describe("sign → verify round trips", () => {
     const grant = (aud: string, more: Partial<IssueGrantOptions> = {}) => issueGrant(other, { aud, rel: "device", use: "chat", res: "*", nbf: now, ...more });
     expect(await reason(signEnvelope(identity, { ...base, grant: await grant((await createDidIdentity()).did) }))).toBe("grant");
     expect(await reason(signEnvelope(identity, { ...base, grant: await grant(identity.did, { use: "ai", rel: "guest" }) }))).toBe("grant");
+    expect(await reason(signEnvelope(identity, { ...base, grant: await grant(identity.did, { lim: { period: "day", max_requests: 10 } }) }))).toBe("grant");
     expect(await reason(signEnvelope(identity, { ...base, type: "untyped" }))).toBe("schema");
     expect(await reason(signEnvelope(identity, { ...base, rev: 0 }))).toBe("schema");
     expect(await reason(signEnvelope(identity, { ...base, recordId: "x".repeat(129) }))).toBe("schema");

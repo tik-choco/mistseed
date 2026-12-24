@@ -1,14 +1,11 @@
-// Browser side of pairing with the device that holds the root key. Same room and MAC as did-delegation.md
-// ("経路A"); message version 2 asks for grants instead of a delegation (docs/auth.md).
+// Browser side of pairing with the device that holds the root key (protocol docs/data-contracts/docs/did-delegation.md, "経路A").
 import { DELIVERY_RELIABLE, EVENT_RAW, type MistNodeLike } from "../mist-node.js";
-import { bytesToBase64, hexLower, randomId, toArrayBuffer, toBase64Url } from "./bytes.js";
-import { BROWSER_DEFAULT_PURPOSES, checkGrant, GRANT_START_SKEW_MS, type GrantPurpose, type GrantV1 } from "../auth/grant.js";
+import { hexLower, randomId } from "./bytes.js";
+import { BROWSER_DEFAULT_PURPOSES, type GrantPurpose, type GrantV1 } from "../auth/grant.js";
 import { IdentityError } from "./errors.js";
-import { stableStringify } from "./stableStringify.js";
+import { computePairingMac, readPairingAnswer } from "./pairing-message.js";
 
-export type PairRequest = { v: 2; type: "tc-did-pair:request"; leaf: string; nonce: string; app: string; use: GrantPurpose[]; mac: string };
-export type PairResponse = { v: 2; type: "tc-did-pair:response"; nonce: string; grants: GrantV1[]; mac: string };
-export type PairError = { v: 2; type: "tc-did-pair:error"; nonce: string; code: "expired" | "rejected" | "internal"; message: string; mac: string };
+export { computePairingMac, type PairRequest, type PairResponse, type PairError } from "./pairing-message.js";
 
 // Crockford base32 without I/L/O/U.
 const PAIRING_ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
@@ -54,30 +51,6 @@ export async function pairingMacKey(code: string): Promise<Uint8Array> {
   return sha256(`tc-did-pair-v1|mac|${code}`);
 }
 
-/** base64url_nopad(HMAC-SHA256(macKey, stableStringify(msg without `mac`))); produces and verifies. */
-export async function computePairingMac(msg: Record<string, unknown>, macKey: Uint8Array): Promise<string> {
-  const { mac: _mac, ...unsigned } = msg;
-  const payload = new TextEncoder().encode(stableStringify(unsigned));
-  const key = await crypto.subtle.importKey("raw", toArrayBuffer(macKey), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
-  return toBase64Url(bytesToBase64(new Uint8Array(await crypto.subtle.sign("HMAC", key, payload))));
-}
-
-function decodeRawJson(payload: unknown): Record<string, unknown> | undefined {
-  let bytes: Uint8Array | string | null;
-  if (payload instanceof Uint8Array) bytes = payload;
-  else if (typeof payload === "string") bytes = payload;
-  else if (payload instanceof ArrayBuffer) bytes = new Uint8Array(payload);
-  else if (ArrayBuffer.isView(payload)) bytes = new Uint8Array(payload.buffer, payload.byteOffset, payload.byteLength);
-  else {
-    try { bytes = new Uint8Array(payload as ArrayLike<number>); } catch { bytes = null; }
-  }
-  if (bytes === null) return undefined;
-  try {
-    const parsed: unknown = JSON.parse(typeof bytes === "string" ? bytes : new TextDecoder().decode(bytes));
-    return typeof parsed === "object" && parsed !== null ? parsed as Record<string, unknown> : undefined;
-  } catch { return undefined; }
-}
-
 export interface RequestGrantsOptions {
   /** User-typed pairing code; normalized internally. */
   code: string;
@@ -95,31 +68,13 @@ export interface RequestGrantsOptions {
 }
 
 /**
- * One root's direct device grants for `leaf`, at most one per requested purpose and valid now. The root may
- * grant fewer purposes than requested, never others.
- */
-async function acceptGrants(value: unknown, leaf: string, use: readonly GrantPurpose[]): Promise<GrantV1[] | undefined> {
-  if (!Array.isArray(value) || value.length < 1 || value.length > use.length) return undefined;
-  const grants: GrantV1[] = [], now = Date.now();
-  for (const item of value as GrantV1[]) {
-    try {
-      const { chain, signed } = await checkGrant(item), grant = chain[0]!;
-      if (chain.length !== 1 || !signed[0] || grant.rel !== "device" || grant.aud !== leaf || !use.includes(grant.use)) return undefined;
-      if (now < grant.nbf - GRANT_START_SKEW_MS || now >= grant.exp) return undefined;
-      if (grants.some(other => other.iss !== grant.iss || other.use === grant.use)) return undefined;
-      grants.push(grant);
-    } catch { return undefined; }
-  }
-  return grants;
-}
-
-/**
  * Joins the code-derived room, re-broadcasts a MAC'd request until a MAC-valid response or error
  * arrives, and resolves with the verified grants. MAC-invalid messages are dropped silently;
  * timers and the room are always torn down before settling. An older mistl does not answer, so it ends in a timeout.
  */
 export async function requestGrants(options: RequestGrantsOptions): Promise<GrantV1[]> {
   const use = [...new Set(options.use ?? BROWSER_DEFAULT_PURPOSES)];
+  if (use.length < 1 || use.length > 16) throw new TypeError("use needs 1 to 16 purposes");
   const code = normalizePairingCode(options.code);
   if (!code) throw new IdentityError("INVALID_PAIRING_CODE", INVALID_PAIRING_CODE_MESSAGE);
   const nonce = hexLower(crypto.getRandomValues(new Uint8Array(16)));
@@ -141,21 +96,10 @@ export async function requestGrants(options: RequestGrantsOptions): Promise<Gran
     const finishReject = (err: unknown) => { if (settled) return; cleanup(); reject(err); };
     const handleRaw = async (payload: unknown) => {
       if (macKey === undefined) return;
-      const msg = decodeRawJson(payload);
-      if (!msg || msg.v !== 2 || typeof msg.type !== "string" || typeof msg.mac !== "string") return;
-      if (msg.nonce !== nonce) return;
-      if (await computePairingMac(msg, macKey) !== msg.mac) return;
-      if (msg.type === "tc-did-pair:response") {
-        const grants = await acceptGrants(msg.grants, options.leaf, use);
-        if (grants) finishResolve(grants);
-        else finishReject(new IdentityError("PAIRING_INVALID_GRANT", PAIRING_INVALID_GRANT_MESSAGE));
-        return;
-      }
-      if (msg.type === "tc-did-pair:error") {
-        const remoteCode = typeof msg.code === "string" ? msg.code : "internal";
-        const remoteMessage = typeof msg.message === "string" && msg.message ? msg.message : PAIRING_REJECTED_MESSAGE;
-        finishReject(new IdentityError("PAIRING_REJECTED", remoteMessage, { code: remoteCode }));
-      }
+      const answer = await readPairingAnswer(payload, { macKey, leaf: options.leaf, nonce, use, now: Date.now() });
+      if ("grants" in answer) finishResolve(answer.grants);
+      else if ("error" in answer) finishReject(new IdentityError("PAIRING_REJECTED", answer.message || PAIRING_REJECTED_MESSAGE, { code: answer.error }));
+      else if (answer.reason === "grants") finishReject(new IdentityError("PAIRING_INVALID_GRANT", PAIRING_INVALID_GRANT_MESSAGE));
     };
     // Armed first so an init() that never settles still times out.
     timeoutTimer = setTimeout(() => finishReject(new IdentityError("PAIRING_TIMEOUT", PAIRING_TIMEOUT_MESSAGE)), options.timeoutMs ?? DEFAULT_PAIRING_TIMEOUT_MS);

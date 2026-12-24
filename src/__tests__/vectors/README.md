@@ -27,12 +27,14 @@ JSON ファイル自体は UTF-8 / LF / BOM なしで、末尾に LF 1つ。
 | ファイル | 入力と検証対象 |
 |---|---|
 | [canonical-json.json](canonical-json.json) | `input` は未パースの JSON **文字列**、`inputHex` は生バイトの小文字 hex。正例の `expected.canonical` は正規化後の文字列 |
-| [signed-envelope-v2.json](signed-envelope-v2.json) | `input` は署名済みエンベロープの生 JSON 文字列。`byteLength` はその UTF-8 バイト数。`context` は受信側の情報、`expected` は本人性・署名文字列・署名・digest または拒否理由 |
+| [signed-envelope-v2.json](signed-envelope-v2.json) | `input` は署名済みエンベロープの生 JSON 文字列。`byteLength` はその UTF-8 バイト数。`context` は受信側の情報、`expected` は本人性・署名文字列・署名・digest または拒否理由。旧形式の委譲と `grant` のケースを含む |
 | [tc-profile.json](tc-profile.json) | `input` は `tc:profile` の body オブジェクト。本文制約のみを検証する。合計エンベロープサイズ・本人認可のテストは signed-envelope 側 |
 | [tcav-v1.json](tcav-v1.json) | `vector` に固定鍵、IV、AAD、平文、ciphertext、tag、エンベロープ、checksum、CID、ref。ケースの `input.envelopeHex` と optional `input.key` で復号/互換読み取りを検証 |
-| [auth-session-v1.json](auth-session-v1.json) | **草案**。下の「認証の草案」を参照 |
-| [auth-grant-v1.json](auth-grant-v1.json) | **草案**。同上 |
+| [auth-session-v1.json](auth-session-v1.json) | 下の「認証」を参照 |
+| [auth-grant-v1.json](auth-grant-v1.json) | **草案**。下の「認証」を参照 |
 | [auth-state-v1.json](auth-state-v1.json) | **草案**。同上 |
+| [auth-pairing-v2.json](auth-pairing-v2.json) | **草案**。同上 |
+| [auth-message-v1.json](auth-message-v1.json) | **草案**。同上 |
 | [vrm-ref.json](vrm-ref.json) | `input` は参照文字列または型不正の値。正例の `expected.ref` はパース結果 (`cid`, optional `key`) |
 
 `canonical-json.json` / `signed-envelope-v2.json` の `input` は外側の fixture JSON をパースして
@@ -42,7 +44,7 @@ JSON ファイル自体は UTF-8 / LF / BOM なしで、末尾に LF 1つ。
 
 ### 署名エンベロープのコンテキスト
 
-- `keys.root` / `keys.leaf`: 誰の鍵でもないダミーのテスト鍵。`dummySeedByte` (1 / 2) を32回並べた
+- `keys`: 本人 `root`、その端末 `leaf`、別人 `other`、次の root `nextRoot`。誰の鍵でもないダミーのテスト鍵で、`dummySeedByte` を32回並べた
   バイト列を Ed25519 seed とし、`did` はその公開鍵の did:key。`delegationV1` に委譲の署名対象と署名も収録。
 - `context.channel`: 期待する種類 (`record` / `peer`)。受信経路の上限を決めるテスト用属性。
 - `context.roomId`, `senderPeerId`, `selfPeerId`, `now`: 実際の受信ルーム・transport 送信元・
@@ -51,11 +53,14 @@ JSON ファイル自体は UTF-8 / LF / BOM なしで、末尾に LF 1つ。
   fromId, nonce, ts, acceptedAt (epoch ms)。各ケースは独立し、他のケースの実行順に依存しない。
 - `context.seenDigests`: 既知の record digest。`duplicate-digest` は重複のため適用しないことを
   表し、暗号的に無効という意味ではない。
-- 正例の `expected.identity` は `{ leaf, person, delegated }`、`signingString` は LF を含む
+- `context.states`: 検証の前に時刻 `now` で順に取り込む状態記録(未パース)。`keys` の全員を知っている root とする。
+- `context.verifier`: 検証者の DID。Grant の `to` と照らす。
+- 正例の `expected.identity` は `{ leaf, person, delegated, legacyDelegation }`、`signingString` は LF を含む
   署名対象、`signature` は base64url、`digest` は署名込み正規 JSON の SHA-256 hex。
   peer の digest はテスト比較用で、peer の重複排除は nonce によって行う。
 - `tc:test` は汎用エンベロープの動作(サイズ境界、tombstone、入れ子の record)を検査する
-  fixture 専用の型で、実運用での認可/型を定義するものではない。`mergeCases` は
+  fixture 専用の型で、実運用での認可/型を定義するものではない。`grant` には用途 `chat`・操作 `post` を求め、
+  資源は peer では `roomId`、record では `collection` を 1 つの区切りとして書いたもの。`mergeCases` は
   受理済み record のケース ID を比較し、`expectedWinner` の ID が勝者となることを示す。
 
 ### TCAV の固定値
@@ -64,10 +69,10 @@ JSON ファイル自体は UTF-8 / LF / BOM なしで、末尾に LF 1つ。
 CID は元テストの固定参照文字列で、ここで TCAV のバイト列から CID を採番するわけではない。
 小さな平文は暗号化形式のテスト用バイト列であり、完全な VRM ファイルやライセンスのテストではない。
 
-### 認証の草案
+### 認証
 
-`auth-*-v1.json` は、草案([docs/plans/auth/](../../plans/auth/README.md))のベクタで、`status` が
-`draft` になっている。細部が確定するまでに値が変わることがある。生成は `scripts/auth-vectors.mjs` にあり、
+`auth-*-v1.json` は [docs/plans/auth/](../../plans/auth/README.md) のベクタ。`status` は、セッションが `final`(確定。ケースは足すが、
+今あるケースの値は変えない)、ほかが `draft`(草案。値が変わることがある)。生成は `scripts/auth-vectors.mjs` にあり、
 `gen-test-vectors.mjs` から実行される。
 
 `keys` は名前ごとのダミー鍵。`dummySeedByte` を 32 回並べた byte 列が Ed25519 の seed になる。`expected.reason` は、
@@ -107,3 +112,22 @@ RESET の受信は、ベクタに含めない。
 その位置を `index` に入れる。`anyOrder` が真なら、どの順に並べ替えても、`latestSeq` と `latestDigest` を除く
 `stores` の値は同じになる。`mistsign-revocation` のケースは、状態記録から作る `tc-sign:revocation` v1 とその署名対象。
 失効した端末が無ければ `empty`。
+
+**auth-pairing-v2.json** — [ペアリング v2](../docs/did-delegation.md#メッセージv2)。`message` は未パースの文字列。
+
+| `kind` | 入力と結果 |
+|---|---|
+| `derive` | 入力されたコードの正規化、部屋の ID。16 文字にならなければ `code`。MAC 鍵の導出は `request` と `response` の `mac` で確かめる |
+| `request` | コードを表示した側が読むリクエスト。`message`(JSON、`v`、`type`、`mac` の有無)、`mac`、`schema` の順に調べる |
+| `response` | ブラウザ側が読むレスポンスかエラー。`leaf`、`nonce`、`use` は自分が送ったもの。`message`、`nonce`、`mac`、`grants` の順に調べる。エラーの受信は `accepted: true` と `error` |
+
+`message`、`nonce`、`mac`、`schema` は黙って捨てて待ち続ける。`grants` はペアリングを失敗で終える。
+
+**auth-message-v1.json** — [`capability` のメッセージ](../../plans/auth/state.md#capability-のメッセージ)。
+
+| `kind` | 入力と結果 |
+|---|---|
+| `parse` | メッセージの形。`padTo` があれば、末尾に空白を足してその byte 数にしてから読む。`count` は要素の数。要素の中の記録や Grant は検証しない |
+| `exchange` | `knownRoots` の下で `records` を時刻 `now` で順に取り込んだ状態で、`sharedRoots` を共有する相手とやりとりする。`message` が `null` なら、セッションの確立時に送る `have` と `want`。あれば、それを受けた結果の `want`(昇順)と、root ごとに送る記録の digest `sends`(昇順) |
+
+`conflict` の 2 つの digest は昇順に並べて比べる。流量の上限と、保存・ほかの相手への転送は含めない。

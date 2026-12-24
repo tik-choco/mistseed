@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const source = join(root, "..", "protocol", "docs", "data-contracts", "test-vectors");
 const target = join(root, "src", "__tests__", "vectors");
-const files = ["canonical-json.json", "signed-envelope-v2.json", "tc-profile.json", "vrm-ref.json", "auth-grant-v1.json", "auth-state-v1.json", "README.md"];
+const files = ["canonical-json.json", "signed-envelope-v2.json", "tc-profile.json", "vrm-ref.json", "auth-grant-v1.json", "auth-state-v1.json", "auth-pairing-v2.json", "auth-message-v1.json", "README.md"];
 
 const args = process.argv.slice(2);
 if (!(args.length === 0 || (args.length === 1 && args[0] === "--check"))) {

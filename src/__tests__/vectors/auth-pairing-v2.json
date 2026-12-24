@@ -1,0 +1,861 @@
+{
+  "spec": "tc-did-pair v2 (draft)",
+  "status": "draft",
+  "note": "TEST FIXTURE. Every key is a public dummy (one byte repeated 32 times) that belongs to nobody. Signatures, hashes and ciphertexts are derived from those dummies; none is a credential.",
+  "keys": {
+    "alice": {
+      "dummySeedByte": 1,
+      "did": "did:key:z6Mkon3Necd6NkkyfoGoHxid2znGc59LU3K7mubaRcFbLfLX"
+    },
+    "alicePhone": {
+      "dummySeedByte": 2,
+      "did": "did:key:z6Mko9hTggMwjSTEaJaPUfE6tqcy2xvU6BnNq3e3o8qVBiyH"
+    },
+    "bob": {
+      "dummySeedByte": 3,
+      "did": "did:key:z6MkvRXNYcE7MMduynWTgeKbDaT1iijDSC8pZqXZc8rHPrf2"
+    },
+    "bobLaptop": {
+      "dummySeedByte": 4,
+      "did": "did:key:z6Mkt6316e2PN3mZdB6N9CrzomJYUd1s5yBZi1XYHmwT9TUP"
+    },
+    "carol": {
+      "dummySeedByte": 5,
+      "did": "did:key:z6MkmtWtY63GQVBrpMyRJWEzsnxfsGkemu6CtMDwGTv4RYj2"
+    },
+    "aliceNext": {
+      "dummySeedByte": 6,
+      "did": "did:key:z6Mkon22vwz9JoNpGDxCrGZRgeNFTdRTwXYYN3fvAhA3K19x"
+    },
+    "stranger": {
+      "dummySeedByte": 7,
+      "did": "did:key:z6MkvDqGT54cXesYGvABpF1UapVNwjCqRcafi4Px6Thv5T3Z"
+    }
+  },
+  "cases": [
+    {
+      "id": "code",
+      "kind": "derive",
+      "input": {
+        "code": "0123456789ABCDEF"
+      },
+      "expected": {
+        "accepted": true,
+        "normalized": "0123456789ABCDEF",
+        "roomId": "tc-did-pair-4f2e58aa42946da78802c621e0f6c74d"
+      }
+    },
+    {
+      "id": "code-as-typed",
+      "kind": "derive",
+      "input": {
+        "code": " o123-4567_89ab-cdef "
+      },
+      "expected": {
+        "accepted": true,
+        "normalized": "0123456789ABCDEF",
+        "roomId": "tc-did-pair-4f2e58aa42946da78802c621e0f6c74d"
+      }
+    },
+    {
+      "id": "code-look-alikes",
+      "kind": "derive",
+      "input": {
+        "code": "OIL3-4567-89AB-CDEF"
+      },
+      "expected": {
+        "accepted": true,
+        "normalized": "0113456789ABCDEF",
+        "roomId": "tc-did-pair-bdcbc8d8daa40a1e15111827452fd672"
+      }
+    },
+    {
+      "id": "code-too-short",
+      "kind": "derive",
+      "input": {
+        "code": "123456789ABCDEF"
+      },
+      "expected": {
+        "accepted": false,
+        "reason": "code"
+      }
+    },
+    {
+      "id": "code-too-long",
+      "kind": "derive",
+      "input": {
+        "code": "0123456789ABCDEF0"
+      },
+      "expected": {
+        "accepted": false,
+        "reason": "code"
+      }
+    },
+    {
+      "id": "request",
+      "kind": "request",
+      "input": {
+        "code": "0123456789ABCDEF",
+        "message": "{\"app\":\"tc-example\",\"leaf\":\"did:key:z6Mko9hTggMwjSTEaJaPUfE6tqcy2xvU6BnNq3e3o8qVBiyH\",\"mac\":\"F2WIDq-rZ7ZoPGQf5Y2luhxGkK02BmRe6qKLs65YHzg\",\"nonce\":\"5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a\",\"type\":\"tc-did-pair:request\",\"use\":[\"chat\",\"profile\",\"ai\",\"escrow\"],\"v\":2}"
+      },
+      "expected": {
+        "accepted": true,
+        "leaf": "did:key:z6Mko9hTggMwjSTEaJaPUfE6tqcy2xvU6BnNq3e3o8qVBiyH",
+        "app": "tc-example",
+        "use": [
+          "chat",
+          "profile",
+          "ai",
+          "escrow"
+        ]
+      }
+    },
+    {
+      "id": "request-other-key-order",
+      "kind": "request",
+      "input": {
+        "code": "0123456789ABCDEF",
+        "message": "{\n  \"v\": 2,\n  \"type\": \"tc-did-pair:request\",\n  \"leaf\": \"did:key:z6Mko9hTggMwjSTEaJaPUfE6tqcy2xvU6BnNq3e3o8qVBiyH\",\n  \"nonce\": \"5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a\",\n  \"app\": \"tc-example\",\n  \"use\": [\n    \"chat\",\n    \"profile\",\n    \"ai\",\n    \"escrow\"\n  ],\n  \"mac\": \"F2WIDq-rZ7ZoPGQf5Y2luhxGkK02BmRe6qKLs65YHzg\"\n}"
+      },
+      "expected": {
+        "accepted": true,
+        "leaf": "did:key:z6Mko9hTggMwjSTEaJaPUfE6tqcy2xvU6BnNq3e3o8qVBiyH",
+        "app": "tc-example",
+        "use": [
+          "chat",
+          "profile",
+          "ai",
+          "escrow"
+        ]
+      }
+    },
+    {
+      "id": "request-heavy-purpose",
+      "kind": "request",
+      "input": {
+        "code": "0123456789ABCDEF",
+        "message": "{\"app\":\"tc-example\",\"leaf\":\"did:key:z6Mko9hTggMwjSTEaJaPUfE6tqcy2xvU6BnNq3e3o8qVBiyH\",\"mac\":\"tRhUDqrIHH5fPA2XG0TbLgxvd9iADZeBXSct_QhOzO8\",\"nonce\":\"5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a\",\"type\":\"tc-did-pair:request\",\"use\":[\"tunnel\"],\"v\":2}"
+      },
+      "expected": {
+        "accepted": true,
+        "leaf": "did:key:z6Mko9hTggMwjSTEaJaPUfE6tqcy2xvU6BnNq3e3o8qVBiyH",
+        "app": "tc-example",
+        "use": [
+          "tunnel"
+        ]
+      }
+    },
+    {
+      "id": "request-unknown-purpose",
+      "kind": "request",
+      "input": {
+        "code": "0123456789ABCDEF",
+        "message": "{\"app\":\"tc-example\",\"leaf\":\"did:key:z6Mko9hTggMwjSTEaJaPUfE6tqcy2xvU6BnNq3e3o8qVBiyH\",\"mac\":\"lFa-Yw7mW1E82wlDHoPAfvzjrzWyosQWpLZ6goQvMsU\",\"nonce\":\"5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a\",\"type\":\"tc-did-pair:request\",\"use\":[\"chat\",\"future\"],\"v\":2}"
+      },
+      "expected": {
+        "accepted": true,
+        "leaf": "did:key:z6Mko9hTggMwjSTEaJaPUfE6tqcy2xvU6BnNq3e3o8qVBiyH",
+        "app": "tc-example",
+        "use": [
+          "chat",
+          "future"
+        ]
+      }
+    },
+    {
+      "id": "request-unknown-field-is-in-mac",
+      "kind": "request",
+      "input": {
+        "code": "0123456789ABCDEF",
+        "message": "{\"app\":\"tc-example\",\"extra\":{\"Z\":1,\"a\":\"é\"},\"leaf\":\"did:key:z6Mko9hTggMwjSTEaJaPUfE6tqcy2xvU6BnNq3e3o8qVBiyH\",\"mac\":\"CCIkJyQ90qPMp3vnYCqUI0_RtikDrLU3x98dTPCdYLo\",\"nonce\":\"5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a\",\"type\":\"tc-did-pair:request\",\"use\":[\"chat\",\"profile\",\"ai\",\"escrow\"],\"v\":2}"
+      },
+      "expected": {
+        "accepted": true,
+        "leaf": "did:key:z6Mko9hTggMwjSTEaJaPUfE6tqcy2xvU6BnNq3e3o8qVBiyH",
+        "app": "tc-example",
+        "use": [
+          "chat",
+          "profile",
+          "ai",
+          "escrow"
+        ]
+      }
+    },
+    {
+      "id": "request-unknown-field-added-later",
+      "kind": "request",
+      "input": {
+        "code": "0123456789ABCDEF",
+        "message": "{\"app\":\"tc-example\",\"extra\":1,\"leaf\":\"did:key:z6Mko9hTggMwjSTEaJaPUfE6tqcy2xvU6BnNq3e3o8qVBiyH\",\"mac\":\"F2WIDq-rZ7ZoPGQf5Y2luhxGkK02BmRe6qKLs65YHzg\",\"nonce\":\"5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a\",\"type\":\"tc-did-pair:request\",\"use\":[\"chat\",\"profile\",\"ai\",\"escrow\"],\"v\":2}"
+      },
+      "expected": {
+        "accepted": false,
+        "reason": "mac"
+      }
+    },
+    {
+      "id": "request-other-code",
+      "kind": "request",
+      "input": {
+        "code": "0123456789ABCDEF",
+        "message": "{\"app\":\"tc-example\",\"leaf\":\"did:key:z6Mko9hTggMwjSTEaJaPUfE6tqcy2xvU6BnNq3e3o8qVBiyH\",\"mac\":\"DZJ3zzLg9jWTQ6fUA-zmorztbmBHstNbfDQx3ZzrrIo\",\"nonce\":\"5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a\",\"type\":\"tc-did-pair:request\",\"use\":[\"chat\",\"profile\",\"ai\",\"escrow\"],\"v\":2}"
+      },
+      "expected": {
+        "accepted": false,
+        "reason": "mac"
+      }
+    },
+    {
+      "id": "request-modified-leaf",
+      "kind": "request",
+      "input": {
+        "code": "0123456789ABCDEF",
+        "message": "{\"app\":\"tc-example\",\"leaf\":\"did:key:z6MkvDqGT54cXesYGvABpF1UapVNwjCqRcafi4Px6Thv5T3Z\",\"mac\":\"F2WIDq-rZ7ZoPGQf5Y2luhxGkK02BmRe6qKLs65YHzg\",\"nonce\":\"5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a\",\"type\":\"tc-did-pair:request\",\"use\":[\"chat\",\"profile\",\"ai\",\"escrow\"],\"v\":2}"
+      },
+      "expected": {
+        "accepted": false,
+        "reason": "mac"
+      }
+    },
+    {
+      "id": "request-without-mac",
+      "kind": "request",
+      "input": {
+        "code": "0123456789ABCDEF",
+        "message": "{\"app\":\"tc-example\",\"leaf\":\"did:key:z6Mko9hTggMwjSTEaJaPUfE6tqcy2xvU6BnNq3e3o8qVBiyH\",\"nonce\":\"5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a\",\"type\":\"tc-did-pair:request\",\"use\":[\"chat\",\"profile\",\"ai\",\"escrow\"],\"v\":2}"
+      },
+      "expected": {
+        "accepted": false,
+        "reason": "message"
+      }
+    },
+    {
+      "id": "request-version-1",
+      "kind": "request",
+      "input": {
+        "code": "0123456789ABCDEF",
+        "message": "{\"app\":\"tc-example\",\"leaf\":\"did:key:z6Mko9hTggMwjSTEaJaPUfE6tqcy2xvU6BnNq3e3o8qVBiyH\",\"mac\":\"2C4N0BuNI_6f3tJqh6DMxAbjE9gt6U2LVwiTBr5YFCU\",\"nonce\":\"5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a\",\"type\":\"tc-did-pair:request\",\"use\":[\"chat\",\"profile\",\"ai\",\"escrow\"],\"v\":1}"
+      },
+      "expected": {
+        "accepted": false,
+        "reason": "message"
+      }
+    },
+    {
+      "id": "request-is-response",
+      "kind": "request",
+      "input": {
+        "code": "0123456789ABCDEF",
+        "message": "{\"app\":\"tc-example\",\"leaf\":\"did:key:z6Mko9hTggMwjSTEaJaPUfE6tqcy2xvU6BnNq3e3o8qVBiyH\",\"mac\":\"ldn5yRQIBrzXXbVEobqSTEvorj-zcdhHthZcWJqr9n4\",\"nonce\":\"5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a\",\"type\":\"tc-did-pair:response\",\"use\":[\"chat\",\"profile\",\"ai\",\"escrow\"],\"v\":2}"
+      },
+      "expected": {
+        "accepted": false,
+        "reason": "message"
+      }
+    },
+    {
+      "id": "request-not-json",
+      "kind": "request",
+      "input": {
+        "code": "0123456789ABCDEF",
+        "message": "{"
+      },
+      "expected": {
+        "accepted": false,
+        "reason": "message"
+      }
+    },
+    {
+      "id": "request-weak-leaf",
+      "kind": "request",
+      "input": {
+        "code": "0123456789ABCDEF",
+        "message": "{\"app\":\"tc-example\",\"leaf\":\"did:key:z6MkeXATEjyXENzBXBxgC5EHk2JE5aqd7qMGGtDpLUH1e2Sj\",\"mac\":\"f8cD4m3sfFHp41KaU8msYbOeQNMNGT9RO2Anv_oMHhM\",\"nonce\":\"5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a\",\"type\":\"tc-did-pair:request\",\"use\":[\"chat\",\"profile\",\"ai\",\"escrow\"],\"v\":2}"
+      },
+      "expected": {
+        "accepted": false,
+        "reason": "schema"
+      }
+    },
+    {
+      "id": "request-uppercase-nonce",
+      "kind": "request",
+      "input": {
+        "code": "0123456789ABCDEF",
+        "message": "{\"app\":\"tc-example\",\"leaf\":\"did:key:z6Mko9hTggMwjSTEaJaPUfE6tqcy2xvU6BnNq3e3o8qVBiyH\",\"mac\":\"ObpENghYoQCixXPVRd0EMrYaNchODM5EpclKQW6Zack\",\"nonce\":\"5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A\",\"type\":\"tc-did-pair:request\",\"use\":[\"chat\",\"profile\",\"ai\",\"escrow\"],\"v\":2}"
+      },
+      "expected": {
+        "accepted": false,
+        "reason": "schema"
+      }
+    },
+    {
+      "id": "request-no-purpose",
+      "kind": "request",
+      "input": {
+        "code": "0123456789ABCDEF",
+        "message": "{\"app\":\"tc-example\",\"leaf\":\"did:key:z6Mko9hTggMwjSTEaJaPUfE6tqcy2xvU6BnNq3e3o8qVBiyH\",\"mac\":\"AFttntnLcoOl3UTrRqNrKeulQtjxcCnQpHH76pBXFkc\",\"nonce\":\"5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a\",\"type\":\"tc-did-pair:request\",\"use\":[],\"v\":2}"
+      },
+      "expected": {
+        "accepted": false,
+        "reason": "schema"
+      }
+    },
+    {
+      "id": "request-repeated-purpose",
+      "kind": "request",
+      "input": {
+        "code": "0123456789ABCDEF",
+        "message": "{\"app\":\"tc-example\",\"leaf\":\"did:key:z6Mko9hTggMwjSTEaJaPUfE6tqcy2xvU6BnNq3e3o8qVBiyH\",\"mac\":\"Ko9V8IbJWHeaNi_-wt7L38KK4uH-KSIxWPehN4JCXcM\",\"nonce\":\"5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a\",\"type\":\"tc-did-pair:request\",\"use\":[\"chat\",\"chat\"],\"v\":2}"
+      },
+      "expected": {
+        "accepted": false,
+        "reason": "schema"
+      }
+    },
+    {
+      "id": "request-without-purposes",
+      "kind": "request",
+      "input": {
+        "code": "0123456789ABCDEF",
+        "message": "{\"app\":\"tc-example\",\"leaf\":\"did:key:z6Mko9hTggMwjSTEaJaPUfE6tqcy2xvU6BnNq3e3o8qVBiyH\",\"mac\":\"QhSG5nTSZR2-TjabXYxBQKNp9IIWk_ZpXshbaVESbio\",\"nonce\":\"5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a\",\"type\":\"tc-did-pair:request\",\"v\":2}"
+      },
+      "expected": {
+        "accepted": false,
+        "reason": "schema"
+      }
+    },
+    {
+      "id": "response",
+      "kind": "response",
+      "input": {
+        "code": "0123456789ABCDEF",
+        "leaf": "did:key:z6Mko9hTggMwjSTEaJaPUfE6tqcy2xvU6BnNq3e3o8qVBiyH",
+        "nonce": "5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a",
+        "use": [
+          "chat",
+          "profile",
+          "ai",
+          "escrow"
+        ],
+        "now": 1799542800000,
+        "message": "{\"grants\":[{\"act\":[\"post\"],\"aud\":\"did:key:z6Mko9hTggMwjSTEaJaPUfE6tqcy2xvU6BnNq3e3o8qVBiyH\",\"exp\":1800144000000,\"id\":\"10101010101010101010101010101010\",\"iss\":\"did:key:z6Mkon3Necd6NkkyfoGoHxid2znGc59LU3K7mubaRcFbLfLX\",\"nbf\":1799539200000,\"par\":null,\"rel\":\"device\",\"res\":\"*\",\"sig\":\"D3s7ArCpsR5neelh7RQnG1vdVq3hPi5n-W-Dzi1MLCh9nu2hb4oeE-7khxGZe3pS31PR8cOREc6vqrQiYx9hDQ\",\"t\":\"mist-grant\",\"use\":\"chat\",\"v\":1},{\"act\":[\"publish\"],\"aud\":\"did:key:z6Mko9hTggMwjSTEaJaPUfE6tqcy2xvU6BnNq3e3o8qVBiyH\",\"exp\":1800144000000,\"id\":\"11111111111111111111111111111111\",\"iss\":\"did:key:z6Mkon3Necd6NkkyfoGoHxid2znGc59LU3K7mubaRcFbLfLX\",\"nbf\":1799539200000,\"par\":null,\"rel\":\"device\",\"res\":\"*\",\"sig\":\"6UTN6U9iWIn0iHVSkLVm1neQhRNUhFccfNgKujDWGGtkR7hCW8eDCp7ceX2obtGLWClR2NYMocyH3weKB0ExDA\",\"t\":\"mist-grant\",\"use\":\"profile\",\"v\":1}],\"mac\":\"w-5TjLrsTUaWwoHWvDbdkuzn5E3x_3MK31fqBi6uz54\",\"nonce\":\"5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a\",\"type\":\"tc-did-pair:response\",\"v\":2}"
+      },
+      "expected": {
+        "accepted": true,
+        "root": "did:key:z6Mkon3Necd6NkkyfoGoHxid2znGc59LU3K7mubaRcFbLfLX",
+        "use": [
+          "chat",
+          "profile"
+        ]
+      }
+    },
+    {
+      "id": "response-other-key-order",
+      "kind": "response",
+      "input": {
+        "code": "0123456789ABCDEF",
+        "leaf": "did:key:z6Mko9hTggMwjSTEaJaPUfE6tqcy2xvU6BnNq3e3o8qVBiyH",
+        "nonce": "5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a",
+        "use": [
+          "chat",
+          "profile",
+          "ai",
+          "escrow"
+        ],
+        "now": 1799542800000,
+        "message": "{\n  \"v\": 2,\n  \"type\": \"tc-did-pair:response\",\n  \"nonce\": \"5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a\",\n  \"grants\": [\n    {\n      \"t\": \"mist-grant\",\n      \"v\": 1,\n      \"id\": \"10101010101010101010101010101010\",\n      \"iss\": \"did:key:z6Mkon3Necd6NkkyfoGoHxid2znGc59LU3K7mubaRcFbLfLX\",\n      \"aud\": \"did:key:z6Mko9hTggMwjSTEaJaPUfE6tqcy2xvU6BnNq3e3o8qVBiyH\",\n      \"rel\": \"device\",\n      \"use\": \"chat\",\n      \"act\": [\n        \"post\"\n      ],\n      \"res\": \"*\",\n      \"nbf\": 1799539200000,\n      \"exp\": 1800144000000,\n      \"par\": null,\n      \"sig\": \"D3s7ArCpsR5neelh7RQnG1vdVq3hPi5n-W-Dzi1MLCh9nu2hb4oeE-7khxGZe3pS31PR8cOREc6vqrQiYx9hDQ\"\n    }\n  ],\n  \"mac\": \"1AMbATv9950U0gUqKrBxjPJOo2KTpbBGju9Zcc6vpn4\"\n}"
+      },
+      "expected": {
+        "accepted": true,
+        "root": "did:key:z6Mkon3Necd6NkkyfoGoHxid2znGc59LU3K7mubaRcFbLfLX",
+        "use": [
+          "chat"
+        ]
+      }
+    },
+    {
+      "id": "response-start-skew-limit",
+      "kind": "response",
+      "input": {
+        "code": "0123456789ABCDEF",
+        "leaf": "did:key:z6Mko9hTggMwjSTEaJaPUfE6tqcy2xvU6BnNq3e3o8qVBiyH",
+        "nonce": "5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a",
+        "use": [
+          "chat",
+          "profile",
+          "ai",
+          "escrow"
+        ],
+        "now": 1799539080000,
+        "message": "{\"grants\":[{\"act\":[\"post\"],\"aud\":\"did:key:z6Mko9hTggMwjSTEaJaPUfE6tqcy2xvU6BnNq3e3o8qVBiyH\",\"exp\":1800144000000,\"id\":\"10101010101010101010101010101010\",\"iss\":\"did:key:z6Mkon3Necd6NkkyfoGoHxid2znGc59LU3K7mubaRcFbLfLX\",\"nbf\":1799539200000,\"par\":null,\"rel\":\"device\",\"res\":\"*\",\"sig\":\"D3s7ArCpsR5neelh7RQnG1vdVq3hPi5n-W-Dzi1MLCh9nu2hb4oeE-7khxGZe3pS31PR8cOREc6vqrQiYx9hDQ\",\"t\":\"mist-grant\",\"use\":\"chat\",\"v\":1}],\"mac\":\"1AMbATv9950U0gUqKrBxjPJOo2KTpbBGju9Zcc6vpn4\",\"nonce\":\"5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a\",\"type\":\"tc-did-pair:response\",\"v\":2}"
+      },
+      "expected": {
+        "accepted": true,
+        "root": "did:key:z6Mkon3Necd6NkkyfoGoHxid2znGc59LU3K7mubaRcFbLfLX",
+        "use": [
+          "chat"
+        ]
+      }
+    },
+    {
+      "id": "response-before-start",
+      "kind": "response",
+      "input": {
+        "code": "0123456789ABCDEF",
+        "leaf": "did:key:z6Mko9hTggMwjSTEaJaPUfE6tqcy2xvU6BnNq3e3o8qVBiyH",
+        "nonce": "5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a",
+        "use": [
+          "chat",
+          "profile",
+          "ai",
+          "escrow"
+        ],
+        "now": 1799539079999,
+        "message": "{\"grants\":[{\"act\":[\"post\"],\"aud\":\"did:key:z6Mko9hTggMwjSTEaJaPUfE6tqcy2xvU6BnNq3e3o8qVBiyH\",\"exp\":1800144000000,\"id\":\"10101010101010101010101010101010\",\"iss\":\"did:key:z6Mkon3Necd6NkkyfoGoHxid2znGc59LU3K7mubaRcFbLfLX\",\"nbf\":1799539200000,\"par\":null,\"rel\":\"device\",\"res\":\"*\",\"sig\":\"D3s7ArCpsR5neelh7RQnG1vdVq3hPi5n-W-Dzi1MLCh9nu2hb4oeE-7khxGZe3pS31PR8cOREc6vqrQiYx9hDQ\",\"t\":\"mist-grant\",\"use\":\"chat\",\"v\":1}],\"mac\":\"1AMbATv9950U0gUqKrBxjPJOo2KTpbBGju9Zcc6vpn4\",\"nonce\":\"5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a\",\"type\":\"tc-did-pair:response\",\"v\":2}"
+      },
+      "expected": {
+        "accepted": false,
+        "reason": "grants"
+      }
+    },
+    {
+      "id": "response-last-millisecond",
+      "kind": "response",
+      "input": {
+        "code": "0123456789ABCDEF",
+        "leaf": "did:key:z6Mko9hTggMwjSTEaJaPUfE6tqcy2xvU6BnNq3e3o8qVBiyH",
+        "nonce": "5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a",
+        "use": [
+          "chat",
+          "profile",
+          "ai",
+          "escrow"
+        ],
+        "now": 1800143999999,
+        "message": "{\"grants\":[{\"act\":[\"post\"],\"aud\":\"did:key:z6Mko9hTggMwjSTEaJaPUfE6tqcy2xvU6BnNq3e3o8qVBiyH\",\"exp\":1800144000000,\"id\":\"10101010101010101010101010101010\",\"iss\":\"did:key:z6Mkon3Necd6NkkyfoGoHxid2znGc59LU3K7mubaRcFbLfLX\",\"nbf\":1799539200000,\"par\":null,\"rel\":\"device\",\"res\":\"*\",\"sig\":\"D3s7ArCpsR5neelh7RQnG1vdVq3hPi5n-W-Dzi1MLCh9nu2hb4oeE-7khxGZe3pS31PR8cOREc6vqrQiYx9hDQ\",\"t\":\"mist-grant\",\"use\":\"chat\",\"v\":1}],\"mac\":\"1AMbATv9950U0gUqKrBxjPJOo2KTpbBGju9Zcc6vpn4\",\"nonce\":\"5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a\",\"type\":\"tc-did-pair:response\",\"v\":2}"
+      },
+      "expected": {
+        "accepted": true,
+        "root": "did:key:z6Mkon3Necd6NkkyfoGoHxid2znGc59LU3K7mubaRcFbLfLX",
+        "use": [
+          "chat"
+        ]
+      }
+    },
+    {
+      "id": "response-expired",
+      "kind": "response",
+      "input": {
+        "code": "0123456789ABCDEF",
+        "leaf": "did:key:z6Mko9hTggMwjSTEaJaPUfE6tqcy2xvU6BnNq3e3o8qVBiyH",
+        "nonce": "5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a",
+        "use": [
+          "chat",
+          "profile",
+          "ai",
+          "escrow"
+        ],
+        "now": 1800144000000,
+        "message": "{\"grants\":[{\"act\":[\"post\"],\"aud\":\"did:key:z6Mko9hTggMwjSTEaJaPUfE6tqcy2xvU6BnNq3e3o8qVBiyH\",\"exp\":1800144000000,\"id\":\"10101010101010101010101010101010\",\"iss\":\"did:key:z6Mkon3Necd6NkkyfoGoHxid2znGc59LU3K7mubaRcFbLfLX\",\"nbf\":1799539200000,\"par\":null,\"rel\":\"device\",\"res\":\"*\",\"sig\":\"D3s7ArCpsR5neelh7RQnG1vdVq3hPi5n-W-Dzi1MLCh9nu2hb4oeE-7khxGZe3pS31PR8cOREc6vqrQiYx9hDQ\",\"t\":\"mist-grant\",\"use\":\"chat\",\"v\":1}],\"mac\":\"1AMbATv9950U0gUqKrBxjPJOo2KTpbBGju9Zcc6vpn4\",\"nonce\":\"5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a\",\"type\":\"tc-did-pair:response\",\"v\":2}"
+      },
+      "expected": {
+        "accepted": false,
+        "reason": "grants"
+      }
+    },
+    {
+      "id": "response-no-grant",
+      "kind": "response",
+      "input": {
+        "code": "0123456789ABCDEF",
+        "leaf": "did:key:z6Mko9hTggMwjSTEaJaPUfE6tqcy2xvU6BnNq3e3o8qVBiyH",
+        "nonce": "5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a",
+        "use": [
+          "chat",
+          "profile",
+          "ai",
+          "escrow"
+        ],
+        "now": 1799542800000,
+        "message": "{\"grants\":[],\"mac\":\"6HX0aCknsYzagtCerdBfzVdvJ_Zez21FECuEBuvONpo\",\"nonce\":\"5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a\",\"type\":\"tc-did-pair:response\",\"v\":2}"
+      },
+      "expected": {
+        "accepted": false,
+        "reason": "grants"
+      }
+    },
+    {
+      "id": "response-purpose-not-requested",
+      "kind": "response",
+      "input": {
+        "code": "0123456789ABCDEF",
+        "leaf": "did:key:z6Mko9hTggMwjSTEaJaPUfE6tqcy2xvU6BnNq3e3o8qVBiyH",
+        "nonce": "5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a",
+        "use": [
+          "ai"
+        ],
+        "now": 1799542800000,
+        "message": "{\"grants\":[{\"act\":[\"post\"],\"aud\":\"did:key:z6Mko9hTggMwjSTEaJaPUfE6tqcy2xvU6BnNq3e3o8qVBiyH\",\"exp\":1800144000000,\"id\":\"10101010101010101010101010101010\",\"iss\":\"did:key:z6Mkon3Necd6NkkyfoGoHxid2znGc59LU3K7mubaRcFbLfLX\",\"nbf\":1799539200000,\"par\":null,\"rel\":\"device\",\"res\":\"*\",\"sig\":\"D3s7ArCpsR5neelh7RQnG1vdVq3hPi5n-W-Dzi1MLCh9nu2hb4oeE-7khxGZe3pS31PR8cOREc6vqrQiYx9hDQ\",\"t\":\"mist-grant\",\"use\":\"chat\",\"v\":1}],\"mac\":\"1AMbATv9950U0gUqKrBxjPJOo2KTpbBGju9Zcc6vpn4\",\"nonce\":\"5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a\",\"type\":\"tc-did-pair:response\",\"v\":2}"
+      },
+      "expected": {
+        "accepted": false,
+        "reason": "grants"
+      }
+    },
+    {
+      "id": "response-more-than-requested",
+      "kind": "response",
+      "input": {
+        "code": "0123456789ABCDEF",
+        "leaf": "did:key:z6Mko9hTggMwjSTEaJaPUfE6tqcy2xvU6BnNq3e3o8qVBiyH",
+        "nonce": "5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a",
+        "use": [
+          "chat"
+        ],
+        "now": 1799542800000,
+        "message": "{\"grants\":[{\"act\":[\"post\"],\"aud\":\"did:key:z6Mko9hTggMwjSTEaJaPUfE6tqcy2xvU6BnNq3e3o8qVBiyH\",\"exp\":1800144000000,\"id\":\"10101010101010101010101010101010\",\"iss\":\"did:key:z6Mkon3Necd6NkkyfoGoHxid2znGc59LU3K7mubaRcFbLfLX\",\"nbf\":1799539200000,\"par\":null,\"rel\":\"device\",\"res\":\"*\",\"sig\":\"D3s7ArCpsR5neelh7RQnG1vdVq3hPi5n-W-Dzi1MLCh9nu2hb4oeE-7khxGZe3pS31PR8cOREc6vqrQiYx9hDQ\",\"t\":\"mist-grant\",\"use\":\"chat\",\"v\":1},{\"act\":[\"publish\"],\"aud\":\"did:key:z6Mko9hTggMwjSTEaJaPUfE6tqcy2xvU6BnNq3e3o8qVBiyH\",\"exp\":1800144000000,\"id\":\"11111111111111111111111111111111\",\"iss\":\"did:key:z6Mkon3Necd6NkkyfoGoHxid2znGc59LU3K7mubaRcFbLfLX\",\"nbf\":1799539200000,\"par\":null,\"rel\":\"device\",\"res\":\"*\",\"sig\":\"6UTN6U9iWIn0iHVSkLVm1neQhRNUhFccfNgKujDWGGtkR7hCW8eDCp7ceX2obtGLWClR2NYMocyH3weKB0ExDA\",\"t\":\"mist-grant\",\"use\":\"profile\",\"v\":1}],\"mac\":\"w-5TjLrsTUaWwoHWvDbdkuzn5E3x_3MK31fqBi6uz54\",\"nonce\":\"5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a\",\"type\":\"tc-did-pair:response\",\"v\":2}"
+      },
+      "expected": {
+        "accepted": false,
+        "reason": "grants"
+      }
+    },
+    {
+      "id": "response-purpose-twice",
+      "kind": "response",
+      "input": {
+        "code": "0123456789ABCDEF",
+        "leaf": "did:key:z6Mko9hTggMwjSTEaJaPUfE6tqcy2xvU6BnNq3e3o8qVBiyH",
+        "nonce": "5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a",
+        "use": [
+          "chat",
+          "profile",
+          "ai",
+          "escrow"
+        ],
+        "now": 1799542800000,
+        "message": "{\"grants\":[{\"act\":[\"post\"],\"aud\":\"did:key:z6Mko9hTggMwjSTEaJaPUfE6tqcy2xvU6BnNq3e3o8qVBiyH\",\"exp\":1800144000000,\"id\":\"10101010101010101010101010101010\",\"iss\":\"did:key:z6Mkon3Necd6NkkyfoGoHxid2znGc59LU3K7mubaRcFbLfLX\",\"nbf\":1799539200000,\"par\":null,\"rel\":\"device\",\"res\":\"*\",\"sig\":\"D3s7ArCpsR5neelh7RQnG1vdVq3hPi5n-W-Dzi1MLCh9nu2hb4oeE-7khxGZe3pS31PR8cOREc6vqrQiYx9hDQ\",\"t\":\"mist-grant\",\"use\":\"chat\",\"v\":1},{\"act\":[\"post\"],\"aud\":\"did:key:z6Mko9hTggMwjSTEaJaPUfE6tqcy2xvU6BnNq3e3o8qVBiyH\",\"exp\":1800144000000,\"id\":\"12121212121212121212121212121212\",\"iss\":\"did:key:z6Mkon3Necd6NkkyfoGoHxid2znGc59LU3K7mubaRcFbLfLX\",\"nbf\":1799539200000,\"par\":null,\"rel\":\"device\",\"res\":\"room-jp\",\"sig\":\"Px_WfjsJr5qfvHQW-vsIAfqKzvg7w17vi87WMZ4IKy555TWo-oj7lvpoHctix4c0gC9Jm1leDQQRWR6HDhuZCQ\",\"t\":\"mist-grant\",\"use\":\"chat\",\"v\":1}],\"mac\":\"DulFs9jREYAiy7e_L_0JhFjkpdoCavrUSSYrxlLyovM\",\"nonce\":\"5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a\",\"type\":\"tc-did-pair:response\",\"v\":2}"
+      },
+      "expected": {
+        "accepted": false,
+        "reason": "grants"
+      }
+    },
+    {
+      "id": "response-two-issuers",
+      "kind": "response",
+      "input": {
+        "code": "0123456789ABCDEF",
+        "leaf": "did:key:z6Mko9hTggMwjSTEaJaPUfE6tqcy2xvU6BnNq3e3o8qVBiyH",
+        "nonce": "5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a",
+        "use": [
+          "chat",
+          "profile",
+          "ai",
+          "escrow"
+        ],
+        "now": 1799542800000,
+        "message": "{\"grants\":[{\"act\":[\"post\"],\"aud\":\"did:key:z6Mko9hTggMwjSTEaJaPUfE6tqcy2xvU6BnNq3e3o8qVBiyH\",\"exp\":1800144000000,\"id\":\"10101010101010101010101010101010\",\"iss\":\"did:key:z6Mkon3Necd6NkkyfoGoHxid2znGc59LU3K7mubaRcFbLfLX\",\"nbf\":1799539200000,\"par\":null,\"rel\":\"device\",\"res\":\"*\",\"sig\":\"D3s7ArCpsR5neelh7RQnG1vdVq3hPi5n-W-Dzi1MLCh9nu2hb4oeE-7khxGZe3pS31PR8cOREc6vqrQiYx9hDQ\",\"t\":\"mist-grant\",\"use\":\"chat\",\"v\":1},{\"act\":[\"publish\"],\"aud\":\"did:key:z6Mko9hTggMwjSTEaJaPUfE6tqcy2xvU6BnNq3e3o8qVBiyH\",\"exp\":1800144000000,\"id\":\"11111111111111111111111111111111\",\"iss\":\"did:key:z6MkvRXNYcE7MMduynWTgeKbDaT1iijDSC8pZqXZc8rHPrf2\",\"nbf\":1799539200000,\"par\":null,\"rel\":\"device\",\"res\":\"*\",\"sig\":\"aldopu3WButePGcdtba-yoP9b96wl5EXro6_5peDlPsA5yke8SmKIGhTQphkkiOuWxdcXjnyC4aoUAIvBDwACw\",\"t\":\"mist-grant\",\"use\":\"profile\",\"v\":1}],\"mac\":\"ZLlzLnmvrzPMyOxFQGlbdiEbanfkuRUt9qmT7bSNPc4\",\"nonce\":\"5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a\",\"type\":\"tc-did-pair:response\",\"v\":2}"
+      },
+      "expected": {
+        "accepted": false,
+        "reason": "grants"
+      }
+    },
+    {
+      "id": "response-one-bad-grant-refuses-all",
+      "kind": "response",
+      "input": {
+        "code": "0123456789ABCDEF",
+        "leaf": "did:key:z6Mko9hTggMwjSTEaJaPUfE6tqcy2xvU6BnNq3e3o8qVBiyH",
+        "nonce": "5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a",
+        "use": [
+          "chat",
+          "profile",
+          "ai",
+          "escrow"
+        ],
+        "now": 1799542800000,
+        "message": "{\"grants\":[{\"act\":[\"post\"],\"aud\":\"did:key:z6Mko9hTggMwjSTEaJaPUfE6tqcy2xvU6BnNq3e3o8qVBiyH\",\"exp\":1800144000000,\"id\":\"10101010101010101010101010101010\",\"iss\":\"did:key:z6Mkon3Necd6NkkyfoGoHxid2znGc59LU3K7mubaRcFbLfLX\",\"nbf\":1799539200000,\"par\":null,\"rel\":\"device\",\"res\":\"*\",\"sig\":\"D3s7ArCpsR5neelh7RQnG1vdVq3hPi5n-W-Dzi1MLCh9nu2hb4oeE-7khxGZe3pS31PR8cOREc6vqrQiYx9hDQ\",\"t\":\"mist-grant\",\"use\":\"chat\",\"v\":1},{\"act\":[\"publish\"],\"aud\":\"did:key:z6Mko9hTggMwjSTEaJaPUfE6tqcy2xvU6BnNq3e3o8qVBiyH\",\"exp\":1800144000000,\"id\":\"11111111111111111111111111111111\",\"iss\":\"did:key:z6Mkon3Necd6NkkyfoGoHxid2znGc59LU3K7mubaRcFbLfLX\",\"nbf\":1799539200000,\"par\":null,\"rel\":\"device\",\"res\":\"room-jp\",\"sig\":\"6UTN6U9iWIn0iHVSkLVm1neQhRNUhFccfNgKujDWGGtkR7hCW8eDCp7ceX2obtGLWClR2NYMocyH3weKB0ExDA\",\"t\":\"mist-grant\",\"use\":\"profile\",\"v\":1}],\"mac\":\"hFjAMA1hmkp-Rg9EwNTNKDflcVkhOE3xTh6BeEZwdZM\",\"nonce\":\"5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a\",\"type\":\"tc-did-pair:response\",\"v\":2}"
+      },
+      "expected": {
+        "accepted": false,
+        "reason": "grants"
+      }
+    },
+    {
+      "id": "response-other-leaf",
+      "kind": "response",
+      "input": {
+        "code": "0123456789ABCDEF",
+        "leaf": "did:key:z6Mko9hTggMwjSTEaJaPUfE6tqcy2xvU6BnNq3e3o8qVBiyH",
+        "nonce": "5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a",
+        "use": [
+          "chat",
+          "profile",
+          "ai",
+          "escrow"
+        ],
+        "now": 1799542800000,
+        "message": "{\"grants\":[{\"act\":[\"post\"],\"aud\":\"did:key:z6Mkt6316e2PN3mZdB6N9CrzomJYUd1s5yBZi1XYHmwT9TUP\",\"exp\":1800144000000,\"id\":\"10101010101010101010101010101010\",\"iss\":\"did:key:z6Mkon3Necd6NkkyfoGoHxid2znGc59LU3K7mubaRcFbLfLX\",\"nbf\":1799539200000,\"par\":null,\"rel\":\"device\",\"res\":\"*\",\"sig\":\"jZ6x4yuj97tMToLGSaLDZFHZ56-cv4XgxGpqoW1GpcwXxCUU2nqj7cBrMjIlzhptZUlbqH-pX1vPdA_Hft9qDA\",\"t\":\"mist-grant\",\"use\":\"chat\",\"v\":1}],\"mac\":\"TL24OcfEkktP_Fau01eoGtsi-1YDGHC3wAfwbaSOIo0\",\"nonce\":\"5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a\",\"type\":\"tc-did-pair:response\",\"v\":2}"
+      },
+      "expected": {
+        "accepted": false,
+        "reason": "grants"
+      }
+    },
+    {
+      "id": "response-guest",
+      "kind": "response",
+      "input": {
+        "code": "0123456789ABCDEF",
+        "leaf": "did:key:z6Mko9hTggMwjSTEaJaPUfE6tqcy2xvU6BnNq3e3o8qVBiyH",
+        "nonce": "5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a",
+        "use": [
+          "chat",
+          "profile",
+          "ai",
+          "escrow"
+        ],
+        "now": 1799542800000,
+        "message": "{\"grants\":[{\"act\":[\"infer\"],\"aud\":\"did:key:z6Mko9hTggMwjSTEaJaPUfE6tqcy2xvU6BnNq3e3o8qVBiyH\",\"exp\":1800144000000,\"id\":\"10101010101010101010101010101010\",\"iss\":\"did:key:z6Mkon3Necd6NkkyfoGoHxid2znGc59LU3K7mubaRcFbLfLX\",\"nbf\":1799539200000,\"par\":null,\"rel\":\"guest\",\"res\":\"*\",\"sig\":\"utKa_x4TM9Nz0yooNVg73WZVP6vc5z1gOJMC9YyOGUm1Cel94REiuGPsPyPF-3v-bWzNkJMgAvn7Yo6rQpAYBw\",\"t\":\"mist-grant\",\"use\":\"ai\",\"v\":1}],\"mac\":\"yiPzAAzlRXKXGtYf5kGZPGOaNxQxiGniJnkCF0wxDIU\",\"nonce\":\"5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a\",\"type\":\"tc-did-pair:response\",\"v\":2}"
+      },
+      "expected": {
+        "accepted": false,
+        "reason": "grants"
+      }
+    },
+    {
+      "id": "response-with-parent",
+      "kind": "response",
+      "input": {
+        "code": "0123456789ABCDEF",
+        "leaf": "did:key:z6Mkt6316e2PN3mZdB6N9CrzomJYUd1s5yBZi1XYHmwT9TUP",
+        "nonce": "5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a",
+        "use": [
+          "chat",
+          "profile",
+          "ai",
+          "escrow"
+        ],
+        "now": 1799542800000,
+        "message": "{\"grants\":[{\"act\":[\"infer\"],\"aud\":\"did:key:z6Mkt6316e2PN3mZdB6N9CrzomJYUd1s5yBZi1XYHmwT9TUP\",\"exp\":1800144000000,\"id\":\"10101010101010101010101010101010\",\"iss\":\"did:key:z6MkvRXNYcE7MMduynWTgeKbDaT1iijDSC8pZqXZc8rHPrf2\",\"nbf\":1799539200000,\"par\":{\"act\":[\"infer\"],\"aud\":\"did:key:z6MkvRXNYcE7MMduynWTgeKbDaT1iijDSC8pZqXZc8rHPrf2\",\"exp\":1800144000000,\"id\":\"10101010101010101010101010101010\",\"iss\":\"did:key:z6Mkon3Necd6NkkyfoGoHxid2znGc59LU3K7mubaRcFbLfLX\",\"nbf\":1799539200000,\"par\":null,\"rel\":\"guest\",\"res\":\"*\",\"sig\":\"e9HZjoAarrSxlF5ASltIA00xDZnwRMI7xeh1WX7fpngKUGpJ2V94Nv4QLChNFsFdyzgLk4Vv2Vv9nsME-bUJDQ\",\"t\":\"mist-grant\",\"use\":\"ai\",\"v\":1},\"rel\":\"device\",\"res\":\"*\",\"sig\":\"rSa2gZm0WD9ugG1vcwT-R-BVo2IEOfSPaAGc27vR1VuFC7AL3rBlYE_Tq77BybMoloheivEZRUPqt_RrJg7gAw\",\"t\":\"mist-grant\",\"use\":\"ai\",\"v\":1}],\"mac\":\"DiXe_14lbcfDcB4F7oTkT1WjHVS1LisNft_25849V80\",\"nonce\":\"5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a\",\"type\":\"tc-did-pair:response\",\"v\":2}"
+      },
+      "expected": {
+        "accepted": false,
+        "reason": "grants"
+      }
+    },
+    {
+      "id": "response-grant-as-text",
+      "kind": "response",
+      "input": {
+        "code": "0123456789ABCDEF",
+        "leaf": "did:key:z6Mko9hTggMwjSTEaJaPUfE6tqcy2xvU6BnNq3e3o8qVBiyH",
+        "nonce": "5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a",
+        "use": [
+          "chat",
+          "profile",
+          "ai",
+          "escrow"
+        ],
+        "now": 1799542800000,
+        "message": "{\"grants\":[\"{\\\"act\\\":[\\\"post\\\"],\\\"aud\\\":\\\"did:key:z6Mko9hTggMwjSTEaJaPUfE6tqcy2xvU6BnNq3e3o8qVBiyH\\\",\\\"exp\\\":1800144000000,\\\"id\\\":\\\"10101010101010101010101010101010\\\",\\\"iss\\\":\\\"did:key:z6Mkon3Necd6NkkyfoGoHxid2znGc59LU3K7mubaRcFbLfLX\\\",\\\"nbf\\\":1799539200000,\\\"par\\\":null,\\\"rel\\\":\\\"device\\\",\\\"res\\\":\\\"*\\\",\\\"sig\\\":\\\"D3s7ArCpsR5neelh7RQnG1vdVq3hPi5n-W-Dzi1MLCh9nu2hb4oeE-7khxGZe3pS31PR8cOREc6vqrQiYx9hDQ\\\",\\\"t\\\":\\\"mist-grant\\\",\\\"use\\\":\\\"chat\\\",\\\"v\\\":1}\"],\"mac\":\"9RNikHnSpEQZ6NO2HORCmrNB2gKQBEWV_cZL8GD5q7w\",\"nonce\":\"5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a\",\"type\":\"tc-did-pair:response\",\"v\":2}"
+      },
+      "expected": {
+        "accepted": false,
+        "reason": "grants"
+      }
+    },
+    {
+      "id": "response-delegation-v1-as-grant",
+      "kind": "response",
+      "input": {
+        "code": "0123456789ABCDEF",
+        "leaf": "did:key:z6Mko9hTggMwjSTEaJaPUfE6tqcy2xvU6BnNq3e3o8qVBiyH",
+        "nonce": "5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a",
+        "use": [
+          "chat",
+          "profile",
+          "ai",
+          "escrow"
+        ],
+        "now": 1799542800000,
+        "message": "{\"grants\":[{\"exp\":\"2027-03-11T00:00:00.000Z\",\"iat\":\"2027-01-10T00:00:00.000Z\",\"leaf\":\"did:key:z6Mko9hTggMwjSTEaJaPUfE6tqcy2xvU6BnNq3e3o8qVBiyH\",\"root\":\"did:key:z6Mkon3Necd6NkkyfoGoHxid2znGc59LU3K7mubaRcFbLfLX\",\"sig\":\"vbCseEyfn605jc4bA0JacIpMJpvMEL1PmA8U5ZGwT8WbKx7aWHcGhBdMwtxrbrhqHFOZtmfD5mwUG5AlmpKsBg\",\"v\":1}],\"mac\":\"q8pWhcRtUe7dBmTQhC4yNa0bPERw69YXK5VTgjN440w\",\"nonce\":\"5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a\",\"type\":\"tc-did-pair:response\",\"v\":2}"
+      },
+      "expected": {
+        "accepted": false,
+        "reason": "grants"
+      }
+    },
+    {
+      "id": "response-delegation-v1",
+      "kind": "response",
+      "input": {
+        "code": "0123456789ABCDEF",
+        "leaf": "did:key:z6Mko9hTggMwjSTEaJaPUfE6tqcy2xvU6BnNq3e3o8qVBiyH",
+        "nonce": "5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a",
+        "use": [
+          "chat",
+          "profile",
+          "ai",
+          "escrow"
+        ],
+        "now": 1799542800000,
+        "message": "{\"delegation\":{\"exp\":\"2027-03-11T00:00:00.000Z\",\"iat\":\"2027-01-10T00:00:00.000Z\",\"leaf\":\"did:key:z6Mko9hTggMwjSTEaJaPUfE6tqcy2xvU6BnNq3e3o8qVBiyH\",\"root\":\"did:key:z6Mkon3Necd6NkkyfoGoHxid2znGc59LU3K7mubaRcFbLfLX\",\"sig\":\"vbCseEyfn605jc4bA0JacIpMJpvMEL1PmA8U5ZGwT8WbKx7aWHcGhBdMwtxrbrhqHFOZtmfD5mwUG5AlmpKsBg\",\"v\":1},\"mac\":\"6gyMiUk2KVX2n2aKftwDmjAiX36mtsglyJtIR4wwJcU\",\"nonce\":\"5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a\",\"type\":\"tc-did-pair:response\",\"v\":2}"
+      },
+      "expected": {
+        "accepted": false,
+        "reason": "grants"
+      }
+    },
+    {
+      "id": "response-version-1",
+      "kind": "response",
+      "input": {
+        "code": "0123456789ABCDEF",
+        "leaf": "did:key:z6Mko9hTggMwjSTEaJaPUfE6tqcy2xvU6BnNq3e3o8qVBiyH",
+        "nonce": "5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a",
+        "use": [
+          "chat",
+          "profile",
+          "ai",
+          "escrow"
+        ],
+        "now": 1799542800000,
+        "message": "{\"delegation\":{\"exp\":\"2027-03-11T00:00:00.000Z\",\"iat\":\"2027-01-10T00:00:00.000Z\",\"leaf\":\"did:key:z6Mko9hTggMwjSTEaJaPUfE6tqcy2xvU6BnNq3e3o8qVBiyH\",\"root\":\"did:key:z6Mkon3Necd6NkkyfoGoHxid2znGc59LU3K7mubaRcFbLfLX\",\"sig\":\"vbCseEyfn605jc4bA0JacIpMJpvMEL1PmA8U5ZGwT8WbKx7aWHcGhBdMwtxrbrhqHFOZtmfD5mwUG5AlmpKsBg\",\"v\":1},\"mac\":\"abMzhGVEKEyOQ9jdsDvNa0-6-jH07qYGPgXKooppLa8\",\"nonce\":\"5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a\",\"type\":\"tc-did-pair:response\",\"v\":1}"
+      },
+      "expected": {
+        "accepted": false,
+        "reason": "message"
+      }
+    },
+    {
+      "id": "response-other-nonce",
+      "kind": "response",
+      "input": {
+        "code": "0123456789ABCDEF",
+        "leaf": "did:key:z6Mko9hTggMwjSTEaJaPUfE6tqcy2xvU6BnNq3e3o8qVBiyH",
+        "nonce": "5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b",
+        "use": [
+          "chat",
+          "profile",
+          "ai",
+          "escrow"
+        ],
+        "now": 1799542800000,
+        "message": "{\"grants\":[{\"act\":[\"post\"],\"aud\":\"did:key:z6Mko9hTggMwjSTEaJaPUfE6tqcy2xvU6BnNq3e3o8qVBiyH\",\"exp\":1800144000000,\"id\":\"10101010101010101010101010101010\",\"iss\":\"did:key:z6Mkon3Necd6NkkyfoGoHxid2znGc59LU3K7mubaRcFbLfLX\",\"nbf\":1799539200000,\"par\":null,\"rel\":\"device\",\"res\":\"*\",\"sig\":\"D3s7ArCpsR5neelh7RQnG1vdVq3hPi5n-W-Dzi1MLCh9nu2hb4oeE-7khxGZe3pS31PR8cOREc6vqrQiYx9hDQ\",\"t\":\"mist-grant\",\"use\":\"chat\",\"v\":1}],\"mac\":\"1AMbATv9950U0gUqKrBxjPJOo2KTpbBGju9Zcc6vpn4\",\"nonce\":\"5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a\",\"type\":\"tc-did-pair:response\",\"v\":2}"
+      },
+      "expected": {
+        "accepted": false,
+        "reason": "nonce"
+      }
+    },
+    {
+      "id": "response-other-code",
+      "kind": "response",
+      "input": {
+        "code": "0123456789ABCDEF",
+        "leaf": "did:key:z6Mko9hTggMwjSTEaJaPUfE6tqcy2xvU6BnNq3e3o8qVBiyH",
+        "nonce": "5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a",
+        "use": [
+          "chat",
+          "profile",
+          "ai",
+          "escrow"
+        ],
+        "now": 1799542800000,
+        "message": "{\"grants\":[{\"act\":[\"post\"],\"aud\":\"did:key:z6Mko9hTggMwjSTEaJaPUfE6tqcy2xvU6BnNq3e3o8qVBiyH\",\"exp\":1800144000000,\"id\":\"10101010101010101010101010101010\",\"iss\":\"did:key:z6Mkon3Necd6NkkyfoGoHxid2znGc59LU3K7mubaRcFbLfLX\",\"nbf\":1799539200000,\"par\":null,\"rel\":\"device\",\"res\":\"*\",\"sig\":\"D3s7ArCpsR5neelh7RQnG1vdVq3hPi5n-W-Dzi1MLCh9nu2hb4oeE-7khxGZe3pS31PR8cOREc6vqrQiYx9hDQ\",\"t\":\"mist-grant\",\"use\":\"chat\",\"v\":1}],\"mac\":\"P38YxtZe2nV9Dl2KHPsKJLnoQg4AMwSJ1H0iRkxJA4k\",\"nonce\":\"5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a\",\"type\":\"tc-did-pair:response\",\"v\":2}"
+      },
+      "expected": {
+        "accepted": false,
+        "reason": "mac"
+      }
+    },
+    {
+      "id": "response-modified-grants",
+      "kind": "response",
+      "input": {
+        "code": "0123456789ABCDEF",
+        "leaf": "did:key:z6Mko9hTggMwjSTEaJaPUfE6tqcy2xvU6BnNq3e3o8qVBiyH",
+        "nonce": "5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a",
+        "use": [
+          "chat",
+          "profile",
+          "ai",
+          "escrow"
+        ],
+        "now": 1799542800000,
+        "message": "{\"grants\":[{\"act\":[\"publish\"],\"aud\":\"did:key:z6Mko9hTggMwjSTEaJaPUfE6tqcy2xvU6BnNq3e3o8qVBiyH\",\"exp\":1800144000000,\"id\":\"11111111111111111111111111111111\",\"iss\":\"did:key:z6Mkon3Necd6NkkyfoGoHxid2znGc59LU3K7mubaRcFbLfLX\",\"nbf\":1799539200000,\"par\":null,\"rel\":\"device\",\"res\":\"*\",\"sig\":\"6UTN6U9iWIn0iHVSkLVm1neQhRNUhFccfNgKujDWGGtkR7hCW8eDCp7ceX2obtGLWClR2NYMocyH3weKB0ExDA\",\"t\":\"mist-grant\",\"use\":\"profile\",\"v\":1}],\"mac\":\"1AMbATv9950U0gUqKrBxjPJOo2KTpbBGju9Zcc6vpn4\",\"nonce\":\"5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a\",\"type\":\"tc-did-pair:response\",\"v\":2}"
+      },
+      "expected": {
+        "accepted": false,
+        "reason": "mac"
+      }
+    },
+    {
+      "id": "error",
+      "kind": "response",
+      "input": {
+        "code": "0123456789ABCDEF",
+        "leaf": "did:key:z6Mko9hTggMwjSTEaJaPUfE6tqcy2xvU6BnNq3e3o8qVBiyH",
+        "nonce": "5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a",
+        "use": [
+          "chat",
+          "profile",
+          "ai",
+          "escrow"
+        ],
+        "now": 1799542800000,
+        "message": "{\"code\":\"rejected\",\"mac\":\"mnQWG3BdAqC73csgSAVfTaaMlNdUDYpSBWCvm25x4DQ\",\"message\":\"No.\",\"nonce\":\"5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a\",\"type\":\"tc-did-pair:error\",\"v\":2}"
+      },
+      "expected": {
+        "accepted": true,
+        "error": "rejected"
+      }
+    },
+    {
+      "id": "error-other-code",
+      "kind": "response",
+      "input": {
+        "code": "0123456789ABCDEF",
+        "leaf": "did:key:z6Mko9hTggMwjSTEaJaPUfE6tqcy2xvU6BnNq3e3o8qVBiyH",
+        "nonce": "5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a",
+        "use": [
+          "chat",
+          "profile",
+          "ai",
+          "escrow"
+        ],
+        "now": 1799542800000,
+        "message": "{\"code\":\"rejected\",\"mac\":\"7ZLPkw9d2RkqeTT-d6IWW3R2B3LqU-MkNfFQtjKrETE\",\"message\":\"No.\",\"nonce\":\"5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a\",\"type\":\"tc-did-pair:error\",\"v\":2}"
+      },
+      "expected": {
+        "accepted": false,
+        "reason": "mac"
+      }
+    },
+    {
+      "id": "error-version-1",
+      "kind": "response",
+      "input": {
+        "code": "0123456789ABCDEF",
+        "leaf": "did:key:z6Mko9hTggMwjSTEaJaPUfE6tqcy2xvU6BnNq3e3o8qVBiyH",
+        "nonce": "5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a",
+        "use": [
+          "chat",
+          "profile",
+          "ai",
+          "escrow"
+        ],
+        "now": 1799542800000,
+        "message": "{\"code\":\"rejected\",\"mac\":\"r0R5d50z2VvsB7uwjTSRmU6H1l0qp8s_7IfRJrLNwoo\",\"message\":\"No.\",\"nonce\":\"5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a\",\"type\":\"tc-did-pair:error\",\"v\":1}"
+      },
+      "expected": {
+        "accepted": false,
+        "reason": "message"
+      }
+    }
+  ]
+}

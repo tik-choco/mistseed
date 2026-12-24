@@ -177,7 +177,7 @@ For migration, sign using your legacy context and list the contexts you accept e
 
 ## `./auth`
 
-Who a peer is and what it may do. Formats, messages and limits are in [docs/auth.md](docs/auth.md). This is a draft: mistl and mistai do not speak it yet.
+Who a peer is and what it may do. Usage and links to the protocol specifications are in [docs/auth.md](docs/auth.md). The specifications are drafts, and the other side must support them too.
 
 ```ts
 import { createPeer, issueGrant, loadGrantFor, StateStore } from "@tik-choco/mistseed/auth";

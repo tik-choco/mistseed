@@ -191,9 +191,12 @@ export async function signEnvelope(signer: DidIdentity | DidSigner, fields: Sign
   return { ...unsigned, signature } as SignedEnvelopeV2;
 }
 
-/** Longer chains would only add ways to act for someone else: a device cannot appoint devices. */
+/**
+ * Longer chains would only add ways to act for someone else: a device cannot appoint devices. No `lim` either:
+ * anyone may verify a relayed signature, so nobody can count the usage, and ignoring it would allow more than was granted.
+ */
 const isPersonGrant = (grant: GrantV1, fromId: string, personId: string) =>
-  grant.rel === "device" && grant.par === null && grant.aud === fromId && grant.iss === personId;
+  grant.rel === "device" && grant.par === null && grant.aud === fromId && grant.iss === personId && !Object.hasOwn(grant, "lim");
 
 /** Key of the replay cache: (roomId, peerId, fromId) scope plus the nonce. */
 export type NonceKey = { roomId: string; peerId: string; fromId: string; nonce: string };

@@ -1,12 +1,16 @@
 # Grants, state records and peer permissions
 
-Contract of `@tik-choco/mistseed/auth`. The formats of the Grant and the state record belong to the protocol
-([grant.md](https://github.com/tik-choco-lab/protocol/blob/develop/docs/plans/auth/grant.md),
-[state.md](https://github.com/tik-choco-lab/protocol/blob/develop/docs/plans/auth/state.md)); mistseed runs their test vectors.
-This page describes what mistseed adds: how to use them, and the messages that carry them.
+How to use `@tik-choco/mistseed/auth` and what mistseed itself decides. The formats and the rules for checking them belong to the protocol,
+and mistseed runs its test vectors for all of them. If this page and the protocol differ, the protocol is right.
 
-**Status: draft.** Pairing messages v2, the envelope field `grant` and the `mist-auth` messages below were defined
-together with this implementation. mistl and mistai need the same definitions before the two can work together.
+| Subject | Specification |
+| --- | --- |
+| Grant, purposes, resources, how grants travel | [grant.md](https://github.com/tik-choco-lab/protocol/blob/develop/docs/plans/auth/grant.md) |
+| State record, `mist-auth` messages, limits | [state.md](https://github.com/tik-choco-lab/protocol/blob/develop/docs/plans/auth/state.md) |
+| Signed envelope and its `grant` field | [signed-envelope-v2.md](https://github.com/tik-choco-lab/protocol/blob/develop/docs/data-contracts/docs/signed-envelope-v2.md) |
+| Pairing | [did-delegation.md](https://github.com/tik-choco-lab/protocol/blob/develop/docs/data-contracts/docs/did-delegation.md) |
+
+**Status: draft.** The Grant and state record specifications are drafts and may still change.
 
 ## The rule
 
@@ -59,30 +63,26 @@ DIDs and keys do not change. Until the root issues grants, a paired device appea
 
 ## Pairing, version 2
 
-Room, code and MAC are those of `did-delegation.md`. The messages carry `v: 2`; version 1 is neither sent nor accepted, so
-pairing with an older mistl ends in a timeout.
+`requestGrants` and `pairWithDevice` are the browser side of [pairing v2](https://github.com/tik-choco-lab/protocol/blob/develop/docs/data-contracts/docs/did-delegation.md).
+Version 1 is neither sent nor accepted, so pairing with an older mistl ends in a timeout.
 
-| Message | Fields besides `v`, `type`, `nonce`, `mac` |
-| --- | --- |
-| `tc-did-pair:request` | `leaf`, `app`, `use`: requested purposes |
-| `tc-did-pair:response` | `grants`: 1 or more Grants |
-| `tc-did-pair:error` | `code`, `message` |
-
-The browser accepts the response only if every grant is valid now, `rel: "device"`, without parent, for its own `leaf`, from
-one and the same issuer, and for a purpose it asked for, at most one per purpose. The device with the root key may grant fewer.
-A browser asks for `chat`, `profile`, `ai` and `escrow` by default. Ask for `tunnel`, `file-sign` or `agreement` only
-when the person chose it.
+- They ask for `chat`, `profile`, `ai` and `escrow` by default. Ask for `tunnel`, `file-sign` or `agreement` only when the person chose it.
+- The person may approve fewer purposes than you asked for, so look at the grants you get back.
+- One bad grant in the response refuses all of them, with `PAIRING_INVALID_GRANT`. Messages without a valid MAC are ignored.
 
 Grants are saved in localStorage under `tc-shared-did-grants-v1`, as an array. They are not secret: they work only with the device's key.
+`saveGrants` keeps the newest 16 of each issuer and 64 in all.
 
 ## Grants in a signed envelope
 
-An envelope v2 may have the field `grant`, at most 2,048 bytes as canonical JSON, never together with `delegation`. It is one
-`device` grant without parent, `iss` = `personId`, `aud` = `fromId`. The envelope's signature covers it. Receivers that do not know the field
-refuse the envelope with `person`.
+The [specification](https://github.com/tik-choco-lab/protocol/blob/develop/docs/data-contracts/docs/signed-envelope-v2.md) says which grants an envelope may carry and how they are checked.
 
-A grant is judged at `ts` for a record and at the time of receipt for a peer message. Revocation and succession apply whatever the
-`ts`, since the signer chooses it. Any failure refuses the envelope with `grant`; it is not shown as the device's.
+- `signEnvelope` throws `grant` for a grant that every receiver would refuse: not a `device` grant without parent from
+  `personId` to the signing device, or one with `lim`. Ask the issuer for a grant without `lim` to sign with.
+- A receiver refuses the whole envelope with `grant`. Do not show it under the device's name instead.
+- Without `grants` in the context, `verifyEnvelope` refuses every envelope that has a grant. Pass the `StateStore`, your own DID as
+  `verifier`, and `request`, which names the purpose, action and resource of each envelope type. Return undefined for a type you do not know.
+- The functions for mistseed's own types fill in `request` themselves:
 
 | Envelope | Purpose | Resource |
 | --- | --- | --- |
@@ -93,19 +93,12 @@ A grant is judged at `ts` for a record and at the time of receipt for a peer mes
 
 ## Messages in a `capability` session
 
-Strict JSON, `{ "t": "mist-auth", "v": 1, "type": … }` plus exactly one field. Others are ignored. A message is at most 512 KiB.
+`createAuthGossip` exchanges state records and grants as [state.md](https://github.com/tik-choco-lab/protocol/blob/develop/docs/plans/auth/state.md) describes. Connect it to each
+established `capability` session.
 
-| `type` | Field | Meaning |
-| --- | --- | --- |
-| `have` | `states`: up to 64 of `{ root, seq, digest, conflict }` | The latest record held of each root; `conflict` has the two digests of a conflict, else none |
-| `want` | `roots`: up to 64 DIDs | Send what you hold of these |
-| `state` | `records`: up to 8 strings | State records, each as the text that was signed and received |
-| `grant` | `grants`: up to 8 strings | Grants for the sender's own use, or new ones issued to the receiver |
-
-- Each side sends `have` when the session is established, and `want` for shared roots it knows nothing about.
-- A side answers `have` with `want` for what it lacks and `state` for what the other lacks.
-- For a root, a side sends the latest record, both records of a conflict, and any older one with a revocation that the latest lacks.
-- A record is passed on when it is a new latest one, reveals a conflict, or contains an unseen revocation, and only after it was saved.
+- `save` runs before a record is passed on, so that a peer never knows a revocation that you could forget.
+- `onGrant` gets grants unchecked. If `aud` is the peer's DID, pass it to `peer.present`. If `iss` is the peer's DID and `aud` is yours,
+  check it with `checkGrant` and, if every entry of `signed` is true, keep `chain[0]` with `saveGrants`. Drop any other.
 - `relevantRoots(did)` decides which roots a peer hears about. A `have` or `want` for another root is not answered, so that nobody can find out which roots you know. Do not return your contact list.
 - Records beyond 10 a minute per peer, or 1 a minute per root after a burst of 5, are dropped and asked for again by `tick()`.
 

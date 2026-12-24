@@ -3,6 +3,7 @@ import { parseGrant, checkGrant, grantNeedsRenewal, resourceContains, type Grant
 
 export const SHARED_GRANTS_KEY = "tc-shared-did-grants-v1";
 const MAX_SAVED = 64;
+const MAX_PER_ISSUER = 16;
 
 function readAll(): GrantV1[] {
   try {
@@ -12,15 +13,24 @@ function readAll(): GrantV1[] {
   } catch { return []; }
 }
 
-/** Adds grants, replacing the ones with the same issuer, receiver, purpose, actions and resource. False when not saved. */
+/**
+ * Adds grants, replacing the ones with the same issuer, receiver, purpose, actions and resource. Keeps the newest 16
+ * of an issuer, so that one issuer cannot push out the others. False when not saved.
+ */
 export function saveGrants(grants: readonly GrantV1[], now = Date.now()): boolean {
   const key = (g: GrantV1) => JSON.stringify([g.iss, g.aud, g.rel, g.use, g.act, g.res]);
   const added = new Set(grants.map(key));
   const kept = readAll().filter(g => g.exp > now && !added.has(key(g)));
+  const perIssuer = new Map<string, number>();
+  const all = [...kept, ...grants].reverse().filter(({ iss }) => {
+    const count = (perIssuer.get(iss) ?? 0) + 1;
+    perIssuer.set(iss, count);
+    return count <= MAX_PER_ISSUER;
+  }).slice(0, MAX_SAVED).reverse();
   try {
     const storage = globalThis.localStorage;
     if (!storage) return false;
-    storage.setItem(SHARED_GRANTS_KEY, JSON.stringify([...kept, ...grants].slice(-MAX_SAVED)));
+    storage.setItem(SHARED_GRANTS_KEY, JSON.stringify(all));
     return true;
   } catch { return false; }
 }

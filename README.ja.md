@@ -170,7 +170,7 @@ const createNode = createSharedNodeScope(id => {
 
 ## `./auth`
 
-相手が誰で、何をしてよいかを判断する。形式、メッセージ、上限は [docs/auth.md](docs/auth.md) に書いてある。草案の段階で、mistl と mistai はまだ対応していない。
+相手が誰で、何をしてよいかを判断する。使い方と protocol の仕様へのリンクは [docs/auth.md](docs/auth.md) にある。仕様は草案の段階で、相手側の対応も要る。
 
 ```ts
 import { createPeer, issueGrant, loadGrantFor, StateStore } from "@tik-choco/mistseed/auth";
