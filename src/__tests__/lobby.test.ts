@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createDidIdentity, type DidIdentity } from "../identity/didKey.js";
-import { signDelegation } from "../identity/delegation.js";
+import { issueGrant } from "../auth/index.js";
 import { signEnvelope, type JsonObject } from "../envelope/index.js";
 import { signPeerProof, verifyPeerProof } from "../peer.js";
 import type { RoomEventHandler } from "../node.js";
@@ -157,10 +157,10 @@ describe("room list", () => {
     expect(b.rooms().some(room => room.hostPeerId === "noisy")).toBe(true);
   });
 
-  it("shows the root DID of a delegated host and hides blocked people", async () => {
-    const delegation = await signDelegation(alice, bob.did);
+  it("shows the person behind a granted device and hides blocked people", async () => {
+    const grant = await issueGrant(alice, { aud: bob.did, rel: "device", use: "profile", res: "*" });
     const blocked = new Set<string>();
-    const host = await open("a", bob, { delegation }), viewer = await open("c", carol, { isBlocked: did => blocked.has(did) });
+    const host = await open("a", bob, { grant }), viewer = await open("c", carol, { isBlocked: did => blocked.has(did) });
     host.host({ capacity: 2 });
     await until(() => viewer.rooms().length === 1);
     expect(viewer.rooms()[0]!.host).toBe(alice.did);

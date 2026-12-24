@@ -22,7 +22,8 @@
 | **每个页面一个节点** | 应用的各个部分共享同一个 MistNode，支持房间租约和按房间路由事件 |
 | **共享发现** | 使用应用家族的信令配置，使同一家族的应用能发现彼此的节点 |
 | **通知总线** | 通过 localStorage、BroadcastChannel 和 window 事件实现同源发布/订阅 |
-| **DID 身份** | 各应用共享同一个 Ed25519 `did:key`，支持设备委托和基于配对码的配对 |
+| **DID 身份** | 各应用共享同一个 Ed25519 `did:key`，支持用配对码配对设备 |
+| **权限** | 限定用途、资源和期限的授权（Grant）、无需服务器的吊销，以及 `peer.person` / `peer.can` |
 | **节点证明** | 将 DID 绑定到房间和传输层节点 ID，并根据传输层报告的信息进行验证 |
 | **只需安装一个包** | mistlib、mistai、mistvault、mistsign 和 mistlib-mcp 以经过组合测试的版本随 mistseed 一起安装 |
 | **公开大厅** | 列出游戏的公开房间并为来宾保留座位，无需游戏服务器 |
@@ -149,23 +150,44 @@ const createNode = createSharedNodeScope(id => {
 
 `await nodeStorageBackend({ retrieve? })` 通过共享节点提供 `storage_add`/`storage_get`，不可用时返回 `undefined`。自定义的 `retrieve(cid)` 可以使用应用的下载队列。持久化的身份包含私钥：请将其保留在同源存储的信任边界内，绝不要将其 CID 或记录放到通知总线上或通过 wire 传输。
 
-`pairWithDevice({ code, leaf, app, timeoutMs?, createNode? })` 与持有根密钥的设备进行 did-delegation.md 规定的配对交换（例如 `mistl key pair`），验证 `leaf` 的委托，保存并返回该委托。`createNode` 默认为 `createSharedMistaiNode`。`pairWithMistl` 是别名。`pairingError(error)` 将失败映射为 `"code" | "timeout" | "rejected" | "network" | "failed"`。
+`pairWithDevice({ code, leaf, app, use?, timeoutMs?, createNode? })` 与持有根密钥的设备配对（例如 `mistl key pair`），验证 `leaf` 的 [Grant](docs/auth.md)，保存并返回。`use` 为请求的用途，默认为 `chat`、`profile`、`ai` 和 `escrow`。`createNode` 默认为 `createSharedMistaiNode`。`pairWithMistl` 是别名。`pairingError(error)` 将失败映射为 `"code" | "timeout" | "rejected" | "network" | "failed"`。
 
-`./identity` 是 `did-identity.md` 和 `did-delegation.md` 的规范 TypeScript 实现。它与 `@tik-choco/mistai/identity`（兼容性测试覆盖两个方向）及 mistl 的 Rust 移植版 wire 兼容。它导出相同的名称、签名、存储键和错误码：
+`./identity` 是 `did-identity.md` 的规范 TypeScript 实现。其 DID 和签名部分与 `@tik-choco/mistai/identity`（兼容性测试覆盖两个方向）及 mistl 的 Rust 移植版 wire 兼容：
 
 - did:key —— `createDidIdentity`、`parseStoredDidIdentity`、`publicDidIdentity`、`signStringWithDidIdentity`、`verifyStringWithDid`、`publicKeyMultibaseFromEd25519`、`didKeyFromEd25519PublicKey`、`didKeyFromPublicKeyMultibase`、`ed25519PublicKeyFromDidKey`、`isEd25519DidKey`；类型 `DidIdentity`、`PublicDidIdentity`。
-- 委托 —— `DelegationV1`、`delegationSigningPayload`、`signDelegation`、`verifyDelegation`、`parseDelegation`、`stableStringify`。
-- 共享存储（localStorage `tc-shared-did-delegation-v1`）—— `SHARED_DELEGATION_KEY`、`loadDelegation`、`saveDelegation`、`clearDelegation`、`loadDelegationFor`、`subscribeDelegation`。
-- wire 签名 —— `signWireWithDelegation`、`verifyWire`、`resolveWireSender`、`ResolvedSender`。
-- 配对 —— `normalizePairingCode`、`formatPairingCode`、`generatePairingCode`、`pairingRoomId`、`pairingMacKey`、`computePairingMac`、`requestDelegation`、`RequestDelegationOptions`、`PairRequest`、`PairResponse`、`PairError`。失败时产生 `IdentityError`，其 `code` 为 `INVALID_PAIRING_CODE`、`PAIRING_TIMEOUT`、`PAIRING_REJECTED`（远端错误码在 `details.code` 中）、`PAIRING_INVALID_DELEGATION` 或 `JOIN_FAILED`。
+- 旧格式的委托（只读）—— `DelegationV1`、`delegationSigningPayload`、`verifyDelegation`、`parseDelegation`、`SHARED_DELEGATION_KEY`、`loadDelegation`、`clearDelegation`。它不再能让设备代表其 root；参见[变更说明](docs/auth.md#delegationv1-is-not-accepted)。
+- 规范文本 —— `stableStringify`。
+- wire 签名 —— `signWire`、`verifyWire`、`resolveWireSender`、`ResolvedSender`。
+- 配对 —— `normalizePairingCode`、`formatPairingCode`、`generatePairingCode`、`pairingRoomId`、`pairingMacKey`、`computePairingMac`、`requestGrants`、`RequestGrantsOptions`、`PairRequest`、`PairResponse`、`PairError`。失败时产生 `IdentityError`，其 `code` 为 `INVALID_PAIRING_CODE`、`PAIRING_TIMEOUT`、`PAIRING_REJECTED`（远端错误码在 `details.code` 中）、`PAIRING_INVALID_GRANT` 或 `JOIN_FAILED`。
 
-`stableStringify` 按 UTF-16 代码单元对键排序，与区域设置无关。0.4.1 及更早版本使用 `localeCompare`；如果键在同一位置上大小写或标点不同（如 `updatedAt` 与 `updated_at`、`dataUrl` 与 `database`），排序结果会改变，此类 wire 的签名无法在新旧版本之间通过验证。委托和配对格式不受影响。`ed25519PublicKeyFromDidKey`、`isEd25519DidKey` 以及基于它们的功能会拒绝非规范编码的公钥和小阶公钥。
+`stableStringify` 按 UTF-16 代码单元对键排序，与区域设置无关。0.4.1 及更早版本使用 `localeCompare`；如果键在同一位置上大小写或标点不同（如 `updatedAt` 与 `updated_at`、`dataUrl` 与 `database`），排序结果会改变，此类 wire 的签名无法在新旧版本之间通过验证。配对格式不受影响。`ed25519PublicKeyFromDidKey`、`isEd25519DidKey` 以及基于它们的功能会拒绝非规范编码的公钥和小阶公钥。
 
 ## `./peer`
 
-`signPeerProof(identity, { room, peerId, context?, delegation? })` 对绑定关系签名。`verifyPeerProof(proof, { room, peerId, contexts? })` 返回 `{ did, leaf }` 或 `null`；请使用实际的房间及传输层提供的发送方 ID，而不是消息中自称的 ID。`parseWireDelegation` 提取受限的委托字段；`proofDid` 用于本地生成且已验证过的委托。`attachProof(profile, proof, { maxBytes? })` 在合并后的 JSON 超出默认 7,800 字节的预算时，仅丢弃委托。详见[节点证明契约](docs/peer-proof.md)。
+`signPeerProof(identity, { room, peerId, context? })` 对绑定关系签名。`verifyPeerProof(proof, { room, peerId, contexts? })` 返回 `{ did, leaf }` 或 `null`；请使用实际的房间及传输层提供的发送方 ID，而不是消息中自称的 ID。两者都是签名的 DID；收到的证明中附带的旧格式委托会被忽略。任何见过证明的人都可以再次出示它，因此新代码应使用已认证的会话和 [`./auth`](#auth)。`attachProof(profile, proof, { maxBytes? })` 在合并后的 JSON 超出默认 7,800 字节的预算时，会丢弃旧格式的委托。详见[节点证明契约](docs/peer-proof.md)。
 
 迁移时，请使用旧版上下文签名，并显式列出接受的上下文（例如 `contexts: ["mistseed/peer-did/v1", "tc-linkai/peer-did/v1"]`）。根入口（`@tik-choco/mistseed`）重新导出各子路径的全部内容。
+
+## `./auth`
+
+判断对方是谁、可以做什么。格式、消息和上限见 [docs/auth.md](docs/auth.md)。目前是草案，mistl 和 mistai 尚未支持。
+
+```ts
+import { createPeer, issueGrant, loadGrantFor, StateStore } from "@tik-choco/mistseed/auth";
+
+const store = new StateStore([myDid]);
+const peer = createPeer(roomId, { did: purpose => sessions.get(peerId, purpose)?.did }, {
+  self: myDid, store, allow: person => friends.has(person),
+});
+if (peer.can("chat")) show(peer.person, text);
+```
+
+- `createPeer(room, sessions, policy)` 提供 `person`、`holder`、`can(use, act?, res?)` 和 `present(grant)`。`sessions.did(purpose)` 必须返回在已认证会话中证明过的 DID；mistseed 不包含会话本身。没有会话时，`person` 为 undefined，`can` 为 false。
+- `issueGrant(signer, { aud, rel, use, act?, res, nbf?, ttlMs?, par?, to?, lim? })` 为自己的设备（`rel: "device"`）或他人（`"guest"`）签署 Grant。`verifyGrant(raw, request, store)` 进行验证，不通过时抛出 `AuthError`。资源用 `grantResource(...segments)` 书写。操作和期限见 `GRANT_PURPOSES`：最长 14 天，`tunnel` 和 `agreement` 为 24 小时。
+- `saveGrants`、`loadGrantFor(leaf, use, { res? })`、`grantsToRenew`、`subscribeGrants`、`clearGrants` 处理本浏览器收到的 Grant。
+- `StateStore` 保存已知 root 的状态记录（设备、吊销、root 继承）。用 `issueState`、`issueSuccession`、`nextRootCommitment` 和 `mistsignRevocation` 创建记录。
+- `createAuthGossip` 在已建立的会话上交换记录和 Grant，`createStatePublisher` 让自己的记录保持最新。
+- `createSessionMemory()` 记住使用会话的对方，以便丢弃冒用其名义的未认证消息。
 
 ## `./avatar`
 
@@ -193,9 +215,9 @@ const createNode = createSharedNodeScope(id => {
 与 mistl 等 tc 应用共享的签名 JSON 格式 [TC Signed Envelope v2](https://github.com/tik-choco-lab/protocol/blob/main/docs/data-contracts/docs/signed-envelope-v2.md)。无需 mistlib-web。
 
 - `parseStrictJson(text | bytes)` 拒绝无效 UTF-8、BOM、重复键、孤立代理项以及非安全整数的数值；`canonicalJson(value)` 按 UTF-16 码元顺序排序键。失败时抛出带 `reason` 的 `StrictJsonError`。
-- `signEnvelope(signer, { kind: "record" | "peer", ... })` 接受 `DidIdentity` 或 `DidSigner`、可选的 `DelegationV1`，并生成 peer 的 `nonce`。`envelopeSigningBytes(envelope)` 为 `tc-signed-envelope/v2\n` + 去掉 `signature` 的规范 JSON。
-- `verifyEnvelope(raw, context)` 依次检查大小、严格解析、结构、房间/发送方/接收方/时效或 record 的未来时间上限、签名、委托（record 按 `ts`，peer 按 `now`）和重放，返回 `{ ok: true, leaf, person, delegated, envelope, digest }` 或 `{ ok: false, reason }`。无效委托不会退回为 leaf 身份。各 `type` 的授权由应用负责。
-- `createNonceCache({ capacity })`：仅在授权后调用 `admit(envelope, now)`；容量不足时拒绝新条目，而不是淘汰仍有效的条目。`recordDigest(envelope)` 与 `compareRecords(a, b)` 实现 `(rev, ts, digest)` 合并顺序。大小上限导出为 `PEER_ENVELOPE_MAX_BYTES`、`RECORD_ENVELOPE_MAX_BYTES`、`ENVELOPE_ID_MAX_BYTES`、`ENVELOPE_DELEGATION_MAX_BYTES`。
+- `signEnvelope(signer, { kind: "record" | "peer", ... })` 接受 `DidIdentity` 或 `DidSigner`、可选的设备 `grant`，并生成 peer 的 `nonce`。`envelopeSigningBytes(envelope)` 为 `tc-signed-envelope/v2\n` + 去掉 `signature` 的规范 JSON。
+- `verifyEnvelope(raw, context)` 依次检查大小、严格解析、结构、房间/发送方/接收方/时效或 record 的未来时间上限、签名、Grant（record 按 `ts`，peer 按 `now`）和重放，返回 `{ ok: true, leaf, person, delegated, legacyDelegation, envelope, digest }` 或 `{ ok: false, reason }`。无效的 Grant 不会退回为 leaf 身份。带 Grant 的信封需要 `context.grants: { store, verifier?, request(envelope) }`，其中 `request` 返回该信封所代表的用途、操作和资源。请使用 `person`，而不是 `envelope.personId`。各 `type` 的授权由应用负责。
+- `createNonceCache({ capacity })`：仅在授权后调用 `admit(envelope, now)`；容量不足时拒绝新条目，而不是淘汰仍有效的条目。`recordDigest(envelope)` 与 `compareRecords(a, b)` 实现 `(rev, ts, digest)` 合并顺序。大小上限导出为 `PEER_ENVELOPE_MAX_BYTES`、`RECORD_ENVELOPE_MAX_BYTES`、`ENVELOPE_ID_MAX_BYTES`、`ENVELOPE_GRANT_MAX_BYTES`、`ENVELOPE_DELEGATION_MAX_BYTES`。
 
 协议的跨语言测试向量通过 `npm run sync-vectors` 复制（仅比较用 `-- --check`），并由 `npm test` 运行。v1 wire 与 peer proof 保持不变。
 
@@ -209,9 +231,9 @@ const createNode = createSharedNodeScope(id => {
 
 仅验证正文不能授权信封，请使用签名消息辅助函数（均无需 mistlib-web）：
 
-- `buildProfileEnvelope(signer, { personId?, delegation?, previous?, body, now })` 验证正文并签署下一条 `tc:profile` 记录（`recordId = personId`、`op: "put"`，`rev`/`updatedAt` 来自 `nextProfileRevision`）。正文无效或含签名超过 7,800 UTF-8 字节时抛出 `ProfileError`（`reason` 为正文原因或 `"profile-size"`），结构问题抛出 `EnvelopeError`。连续更新时传入 `previous: { rev: envelope.rev, body: envelope.body }`。
-- `buildAvatarMessage(signer, { roomId, peerId, toPeerId?, body, delegation?, now })` 在 `validateAvatarBody` 之后签署绑定房间的 `tc:avatar` peer 消息。
-- `acceptProfileRecord(raw, { now?, isKnownDigest? })` / `acceptAvatarMessage(raw, { roomId, senderPeerId, selfPeerId, now?, nonces? })` 先执行 `verifyEnvelope`，再应用应用层规则，返回 `verifyEnvelope` 的成功对象加上已验证的 `body`；失败为 `{ ok: false, reason }`（信封原因、`profile-authorisation` / `profile-size` / `avatar-authorisation` / `type`，或正文原因）。`acceptProfileEnvelope(raw, context)` 按 `type` 同时处理两种通道。nonce、digest 的登记由调用方在应用之后进行（`nonces.admit(envelope)`）。
+- `buildProfileEnvelope(signer, { personId?, grant?, previous?, body, now })` 验证正文并签署下一条 `tc:profile` 记录（`recordId = personId`、`op: "put"`，`rev`/`updatedAt` 来自 `nextProfileRevision`）。正文无效或含签名超过 7,800 UTF-8 字节时抛出 `ProfileError`（`reason` 为正文原因或 `"profile-size"`），结构问题抛出 `EnvelopeError`。连续更新时传入 `previous: { rev: envelope.rev, body: envelope.body }`。
+- `buildAvatarMessage(signer, { roomId, peerId, toPeerId?, body, grant?, now })` 在 `validateAvatarBody` 之后签署绑定房间的 `tc:avatar` peer 消息。
+- `acceptProfileRecord(raw, { now?, isKnownDigest?, grants? })` / `acceptAvatarMessage(raw, { roomId, senderPeerId, selfPeerId, now?, nonces?, grants? })` 先执行 `verifyEnvelope`，再应用应用层规则，返回 `verifyEnvelope` 的成功对象加上已验证的 `body`；失败为 `{ ok: false, reason }`（信封原因、`profile-authorisation` / `profile-size` / `avatar-authorisation` / `type`，或正文原因）。`acceptProfileEnvelope(raw, context)` 按 `type` 同时处理两种通道。nonce、digest 的登记由调用方在应用之后进行（`nonces.admit(envelope)`）。
 - `publishSharedProfile(cid)` / `readSharedProfile()` / `subscribeSharedProfile(callback)` 使用共享总线的 `user-profile` 主题（localStorage 键 `tc-shared-user-profile-v1`，`meta: {}`）。CID 指向最新已签名的 `tc:profile` 信封 JSON，其存储与验证由调用方负责；总线的 `from` / `updatedAt` 不构成认证。末尾可选参数 `{ bus?, app? }`。
 
 VRM ref 只通过绑定到房间的 peer 消息发送，不放入 `user-profile` 总线或可中继的记录。
@@ -242,7 +264,7 @@ const result = await verifyAchievements(signed); // { ok: true, person, record, 
 - `trackPlayTime()` 仅在页面可见时计时，并返回用于停止计时的函数。每 15 秒以及页面隐藏或关闭时保存。
 - `unlock(id)` 返回 `"unlocked"`、`"already-unlocked"` 或 `"not-saved"`，并保留首次解锁时间。只存储 ID，名称和图标由应用自行保管。
 - `read()` 返回 `{ v, app, playMs, updatedAt, achievements: [{ id, unlockedAt }] }`。`listAchievementRecords()` 返回同源下所有应用的记录。
-- `signAchievements(signer, record, { delegation?, now? })` 返回已签名的信封。`verifyAchievements(raw, { now? })` 验证收到的 JSON；请自行比较 `person` 与预期的 DID。
+- `signAchievements(signer, record, { grant?, now? })` 返回已签名的信封。`verifyAchievements(raw, { now?, grants? })` 验证收到的 JSON；请自行比较 `person` 与预期的 DID。
 
 ## `./lobby`
 
@@ -269,7 +291,7 @@ if (seat.ok) acquireRoom(seat.roomId); // 然后将 signPeerProof(identity, { ro
 ```
 
 - 打开大厅会与陌生人直接连接，对方可能得知用户的 IP 地址。请仅在用户主动选择查找公开房间后打开。调用 `host()` 之前不会发布任何内容。
-- `openLobby({ app, version?, signer, delegation?, isBlocked?, onChange?, transport? })` 在共享节点上加入大厅。只有 `app`、`version` 和 MistLib 引擎版本都相同的玩家才能相遇。`isBlocked(did)` 返回 true 时，会隐藏该用户的房间并拒绝其请求。
+- `openLobby({ app, version?, signer, grant?, store?, isBlocked?, onChange?, transport? })` 在共享节点上加入大厅。只有 `app`、`version` 和 MistLib 引擎版本都相同的玩家才能相遇。`isBlocked(did)` 返回 true 时，会隐藏该用户的房间并拒绝其请求。
 - `rooms()` 以 `{ id, host, hostPeerId, mode, title, capacity, open, lastSeenAt }[]` 返回其他人的房间。`title` 是不可信的文本。最后一次发布后 35 秒，房间会从列表中消失。
 - `host({ capacity, mode?, title?, holdMs? })` 发布一个房间；`capacity`（2–64）包含房主。返回 `{ id, roomId, seats(), claim(player), release(peerId), close() }`。在用 `claim()` 确认来宾之前，座位默认保留 30 秒。来宾离开时调用 `release()`，对局开始时调用 `close()`；已保留的座位之后仍可确认。
 - `join(room, { timeoutMs? })` 返回 `{ ok: true, roomId, host, hostPeerId, holdMs }` 或 `{ ok: false, reason }`，`reason` 为 `"full"`、`"closed"`、`"refused"`、`"timeout"` 或 `"lobby-closed"`。
@@ -288,10 +310,11 @@ if (seat.ok) acquireRoom(seat.roomId); // 然后将 signPeerProof(identity, { ro
 | `./bus` | `SHARED_BUS.md` v1：localStorage `tc-shared-<topic>-v1`、BroadcastChannel `tc-shared-bus-v1`、window 事件 `tc-shared-bus-local-update` |
 | `./manifest` | `app-manifest.md` v1：localStorage `tc-app-manifest:<app>` |
 | `./identity` | `did-identity.md`：localStorage `tc-shared-did-identity-cid-v1` 和 `${app}-did-identity-v1`；mistlib 记录以 `tc-shared` 为名存储。迁移会读取下方列出的六个旧版键。[`docs/identity-key-store.md`](docs/identity-key-store.md) v1（mistseed 专有的新规范）：IndexedDB `tc-shared-did-keys` v1，localStorage `${app}-did-public-v1` 和 `tc-shared-did-public-v1` |
-| `./identity` 配对 | `did-delegation.md` v1：`tc-shared-did-delegation-v1`（localStorage）和由配对码派生的 `tc-did-pair-…` 配对房间 |
-| `./peer` | `did-identity.md` 中的房间/传输层节点证明，支持通用上下文；委托 v1；无存储 |
+| `./identity` 配对 | [`docs/auth.md`](docs/auth.md#pairing-version-2) 的配对 v2，使用由配对码派生的 `tc-did-pair-…` 房间；旧的 `tc-shared-did-delegation-v1`（localStorage）仅供读取和清除 |
+| `./peer` | `did-identity.md` 中的房间/传输层节点证明，支持通用上下文；无存储 |
+| `./auth` | protocol 的 Grant v1 和状态记录 v1（草案）、[`docs/auth.md`](docs/auth.md)：localStorage `tc-shared-did-grants-v1`、`mistseed-auth-sessions-v1`；无需 mistlib-web |
 | `./avatar/library` | `vrm-avatar-v1.md`：IndexedDB `tc-vrm-library` v1（`models`、`metadata`、`keys`、`aliases`）；无需 mistlib-web |
-| `./envelope` | `signed-envelope-v2.md`：签名域 `tc-signed-envelope/v2`、规范 JSON、DelegationV1；无存储，无需 mistlib-web |
+| `./envelope` | `signed-envelope-v2.md`：签名域 `tc-signed-envelope/v2`、规范 JSON、字段 `grant`；无存储，无需 mistlib-web |
 | `./profile` / `./profile/image` | `user-profile-v2.md`：`tc:profile` / `tc:avatar` 正文、CID 引用的图像；不新增存储键 |
 | `./achievements` | [`docs/achievements.md`](docs/achievements.md) v1（mistseed 自有的新契约）：localStorage `tc-shared-achievements-v1:<app>`、信封 type `mistseed:achievements`；无需 mistlib-web |
 | `./lobby` | [`docs/lobby.md`](docs/lobby.md) v1（mistseed 自有的新契约）：房间 `mistseed/lobby/v1/…` 和 `mistseed/match/v1/…`，信封 type `mistseed:lobby-*`；无存储 |

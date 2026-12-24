@@ -1,19 +1,21 @@
-import { isEd25519DidKey, signStringWithDidIdentity, verifyStringWithDid, verifyDelegation, type DidIdentity, type DidSigner, type DelegationV1 } from "./identity/index.js";
+import { isEd25519DidKey, signStringWithDidIdentity, verifyStringWithDid, type DidIdentity, type DidSigner, type DelegationV1 } from "./identity/index.js";
 
 export const PEER_DID_CONTEXT = "mistseed/peer-did/v1";
 export const DEFAULT_PROOF_MAX_BYTES = 7800;
+/** `delegation` is an old format that some peers still send. It is ignored. */
 export interface PeerDidProof { did: string; didSig: string; delegation?: DelegationV1 }
+/** Both are the DID that signed. */
 export interface PeerIdentity { did: string; leaf: string }
-export interface SignPeerProofOptions { room: string; peerId: string; context?: string; delegation?: DelegationV1 }
+export interface SignPeerProofOptions { room: string; peerId: string; context?: string }
 export interface VerifyPeerProofOptions { room: string; peerId: string; contexts?: readonly string[] }
 
 export function peerDidPayload(room: string, peerId: string, context = PEER_DID_CONTEXT): string {
   return `${context}\n${room}\n${peerId}`;
 }
 
-export async function signPeerProof(identity: DidIdentity | DidSigner, { room, peerId, context = PEER_DID_CONTEXT, delegation }: SignPeerProofOptions): Promise<PeerDidProof> {
+export async function signPeerProof(identity: DidIdentity | DidSigner, { room, peerId, context = PEER_DID_CONTEXT }: SignPeerProofOptions): Promise<PeerDidProof> {
   const didSig = await signStringWithDidIdentity(identity, peerDidPayload(room, peerId, context));
-  return delegation?.leaf === identity.did ? { did: identity.did, didSig, delegation } : { did: identity.did, didSig };
+  return { did: identity.did, didSig };
 }
 
 /** Copies only the bounded fields of a wire delegation, without verifying its signature. */
@@ -27,12 +29,12 @@ export function parseWireDelegation(value: unknown): DelegationV1 | undefined {
   } catch { return undefined; }
 }
 
-/** Only for locally produced proofs whose delegation was already verified. */
-export const proofDid = (proof: PeerDidProof | undefined): string | undefined => proof && (proof.delegation?.root ?? proof.did);
+/** Only for locally produced proofs. */
+export const proofDid = (proof: PeerDidProof | undefined): string | undefined => proof?.did;
 
 const validPart = (value: unknown): value is string => typeof value === "string" && value.length > 0 && value.length <= 128 && !value.includes("\n");
 
-/** Verifies a leaf proof and optionally resolves it to a delegated root. Never throws. */
+/** Verifies that the DID signed this room and peer ID. Never throws. */
 export async function verifyPeerProof(proof: unknown, options: VerifyPeerProofOptions): Promise<PeerIdentity | null> {
   try {
     const { room, peerId, contexts = [PEER_DID_CONTEXT] } = options;
@@ -48,10 +50,6 @@ export async function verifyPeerProof(proof: unknown, options: VerifyPeerProofOp
       if (validPart(context) && await verifyStringWithDid(did, peerDidPayload(room, peerId, context), didSig)) { verified = true; break; }
     }
     if (!verified) return null;
-    try {
-      const delegation = Object.hasOwn(proof, "delegation") ? parseWireDelegation((proof as { delegation?: unknown }).delegation) : undefined;
-      if (delegation && await verifyDelegation(delegation, { leaf: did })) return { did: delegation.root, leaf: did };
-    } catch { /* a broken delegation does not invalidate the leaf proof */ }
     return { did, leaf: did };
   } catch { return null; }
 }

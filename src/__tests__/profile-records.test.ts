@@ -5,9 +5,10 @@ import {
   type ProfileBody,
 } from "../profile/index.js";
 import { createSharedBus } from "../bus.js";
-import { canonicalJson, createNonceCache, signEnvelope, type PeerEnvelopeV2 } from "../envelope/index.js";
-import { createDidIdentity, didKeyFromEd25519PublicKey, didSignerFromCryptoKey, type DidSigner } from "../identity/didKey.js";
-import { signDelegation } from "../identity/delegation.js";
+import { canonicalJson, createNonceCache, envelopeSigningString, signEnvelope, type PeerEnvelopeV2 } from "../envelope/index.js";
+import { createDidIdentity, didKeyFromEd25519PublicKey, didSignerFromCryptoKey, signStringWithDidIdentity, type DidSigner } from "../identity/didKey.js";
+import { issueGrant, StateStore } from "../auth/index.js";
+import { signDelegation } from "./legacy-delegation.js";
 import { memoryStorage } from "./fixtures.js";
 
 const now = Date.parse("2026-11-30T00:00:00.000Z");
@@ -44,13 +45,21 @@ describe("buildProfileEnvelope / acceptProfileRecord", () => {
   it("round-trips a delegated profile signed by a non-extractable leaf (recordId is the root)", async () => {
     const root = await createDidIdentity();
     const leaf = await nonExtractableSigner();
-    const delegation = await signDelegation(root, leaf.did, { now });
-    const envelope = await buildProfileEnvelope(leaf, { delegation, body: { displayName: "Leaf", color: "#aabbcc" }, now });
+    const grant = await issueGrant(root, { aud: leaf.did, rel: "device", use: "profile", res: "*", nbf: now }), grants = { store: new StateStore() };
+    const envelope = await buildProfileEnvelope(leaf, { grant, body: { displayName: "Leaf", color: "#aabbcc" }, now });
     expect(envelope).toMatchObject({ fromId: leaf.did, personId: root.did, recordId: root.did });
-    expect(await acceptProfileRecord(canonicalJson(envelope), { now })).toMatchObject({ ok: true, leaf: leaf.did, person: root.did, delegated: true });
+    expect(await acceptProfileRecord(canonicalJson(envelope), { now, grants })).toMatchObject({ ok: true, leaf: leaf.did, person: root.did, delegated: true });
     // The record digest de-duplication of verifyEnvelope is passed through.
-    const digest = (await acceptProfileRecord(canonicalJson(envelope), { now }) as { digest: string }).digest;
-    expect(await acceptProfileRecord(canonicalJson(envelope), { now, isKnownDigest: d => d === digest })).toEqual({ ok: false, reason: "duplicate-digest" });
+    const digest = (await acceptProfileRecord(canonicalJson(envelope), { now, grants }) as { digest: string }).digest;
+    expect(await acceptProfileRecord(canonicalJson(envelope), { now, grants, isKnownDigest: d => d === digest })).toEqual({ ok: false, reason: "duplicate-digest" });
+    // A grant for one room does not cover a record that belongs to none, and an old delegation covers nothing.
+    const oneRoom = await issueGrant(root, { aud: leaf.did, rel: "device", use: "profile", res: "room", nbf: now });
+    const body = { displayName: "Leaf" };
+    expect(await acceptProfileRecord(canonicalJson(await buildProfileEnvelope(leaf, { grant: oneRoom, body, now })), { now, grants })).toEqual({ ok: false, reason: "grant" });
+    const { signature: _signature, grant: _grant, ...unsigned } = envelope;
+    const old = { ...unsigned, delegation: await signDelegation(root, leaf.did, { now }) };
+    const raw = canonicalJson({ ...old, signature: await signStringWithDidIdentity(leaf, envelopeSigningString(old)) });
+    expect(await acceptProfileRecord(raw, { now, grants })).toEqual({ ok: false, reason: "profile-authorisation" });
   });
 
   it("rejects invalid bodies and reserved fields before signing", async () => {
@@ -146,10 +155,10 @@ describe("buildAvatarMessage / acceptAvatarMessage", () => {
   it("round-trips a delegated, addressed message", async () => {
     const root = await createDidIdentity();
     const leaf = await nonExtractableSigner();
-    const delegation = await signDelegation(root, leaf.did, { now });
-    const message = await buildAvatarMessage(leaf, { roomId: "room", peerId: "peer-a", toPeerId: "peer-b", body: { vrmRef: VRM_REF, thumbCid: "thumb-1" }, delegation, now });
+    const grant = await issueGrant(root, { aud: leaf.did, rel: "device", use: "profile", res: "room", nbf: now }), grants = { store: new StateStore() };
+    const message = await buildAvatarMessage(leaf, { roomId: "room", peerId: "peer-a", toPeerId: "peer-b", body: { vrmRef: VRM_REF, thumbCid: "thumb-1" }, grant, now });
     expect(message.toPeerId).toBe("peer-b");
-    expect(await acceptAvatarMessage(canonicalJson(message), context)).toMatchObject({ ok: true, leaf: leaf.did, person: root.did, delegated: true, body: { vrmRef: VRM_REF, thumbCid: "thumb-1" } });
+    expect(await acceptAvatarMessage(canonicalJson(message), { ...context, grants })).toMatchObject({ ok: true, leaf: leaf.did, person: root.did, delegated: true, body: { vrmRef: VRM_REF, thumbCid: "thumb-1" } });
     expect(await acceptAvatarMessage(canonicalJson(message), { ...context, selfPeerId: "peer-c" })).toEqual({ ok: false, reason: "recipient" });
     expect(await acceptAvatarMessage(canonicalJson(message), { ...context, roomId: "elsewhere" })).toEqual({ ok: false, reason: "room" });
   });

@@ -1,7 +1,8 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { clearDelegation, createDidIdentity, delegationSigningPayload, loadDelegation, loadDelegationFor, parseDelegation, resolveWireSender,
-  saveDelegation, SHARED_DELEGATION_KEY, signDelegation, signWireWithDelegation, subscribeDelegation, verifyDelegation, verifyWire,
+import { clearDelegation, createDidIdentity, delegationSigningPayload, loadDelegation, parseDelegation, resolveWireSender,
+  SHARED_DELEGATION_KEY, signWire, verifyDelegation, verifyWire,
   type DelegationV1, type DidIdentity } from "../identity/index.js";
+import { signDelegation } from "./legacy-delegation.js";
 import { memoryStorage } from "./fixtures.js";
 
 const DAY = 24 * 60 * 60 * 1000, now = Date.parse("2026-01-01T00:00:00.000Z");
@@ -13,13 +14,12 @@ beforeAll(async () => {
 beforeEach(() => { vi.stubGlobal("localStorage", memoryStorage()); });
 afterEach(() => { vi.unstubAllGlobals(); });
 
-describe("DelegationV1", () => {
-  it("signs the key-sorted payload with a 60-day default TTL", async () => {
+describe("DelegationV1 (old data)", () => {
+  it("verifies the key-sorted payload", async () => {
     expect(delegation).toMatchObject({ v: 1, root: root.did, leaf: leaf.did, iat: "2026-01-01T00:00:00.000Z", exp: "2026-03-02T00:00:00.000Z" });
     expect(delegationSigningPayload(delegation)).toBe(`{"exp":"2026-03-02T00:00:00.000Z","iat":"2026-01-01T00:00:00.000Z","leaf":"${leaf.did}","root":"${root.did}","v":1}`);
     expect(await verifyDelegation(delegation, { now, leaf: leaf.did })).toBe(true);
     expect(await verifyDelegation(delegation, { now: new Date(now + 30 * DAY) })).toBe(true);
-    expect((await signDelegation(root, leaf.did, { now, ttlMs: DAY })).exp).toBe("2026-01-02T00:00:00.000Z");
   });
 
   it("enforces each verification rule", async () => {
@@ -53,64 +53,38 @@ describe("DelegationV1", () => {
   });
 });
 
-describe("shared delegation store", () => {
-  it("saves, loads, verifies per leaf without clearing, and clears", async () => {
-    expect(SHARED_DELEGATION_KEY).toBe("tc-shared-did-delegation-v1");
+describe("saved delegation of an older version", () => {
+  it("can be found and cleared", () => {
     expect(loadDelegation()).toBeUndefined();
-    const live = await signDelegation(root, leaf.did);
-    saveDelegation(live);
-    expect(JSON.parse(localStorage.getItem(SHARED_DELEGATION_KEY)!)).toEqual(live);
-    expect(loadDelegation()).toEqual(live);
-    expect(await loadDelegationFor(leaf.did)).toEqual(live);
-    expect(await loadDelegationFor(other.did)).toBeUndefined();
-    expect(loadDelegation()).toEqual(live);
+    localStorage.setItem(SHARED_DELEGATION_KEY, JSON.stringify(delegation));
+    expect(loadDelegation()).toEqual(delegation);
     clearDelegation();
-    expect(localStorage.getItem(SHARED_DELEGATION_KEY)).toBeNull();
+    expect(localStorage.getItem("tc-shared-did-delegation-v1")).toBeNull();
   });
 
   it("swallows storage failures", () => {
     const fail = () => { throw new Error("blocked"); };
     vi.stubGlobal("localStorage", { getItem: fail, setItem: fail, removeItem: fail });
-    expect(() => saveDelegation(delegation)).not.toThrow();
     expect(() => clearDelegation()).not.toThrow();
     expect(loadDelegation()).toBeUndefined();
-  });
-
-  it("notifies on storage events for the shared key only", () => {
-    const target = new EventTarget();
-    vi.stubGlobal("window", target);
-    const cb = vi.fn(), off = subscribeDelegation(cb);
-    saveDelegation(delegation);
-    const event = (key: string) => Object.assign(new Event("storage"), { key });
-    target.dispatchEvent(event("other"));
-    target.dispatchEvent(event(SHARED_DELEGATION_KEY));
-    expect(cb.mock.calls).toEqual([[delegation]]);
-    off(); target.dispatchEvent(event(SHARED_DELEGATION_KEY));
-    expect(cb).toHaveBeenCalledOnce();
   });
 });
 
 describe("signed wire", () => {
-  it("signs every field including the delegation and resolves the sender", async () => {
+  it("signs every field and never takes the sender for the root of an old delegation", async () => {
     const live = await signDelegation(root, leaf.did);
-    const wire = await signWireWithDelegation({ type: "tc-chat:post", fromId: leaf.did, text: "hi", signature: "stale" }, leaf, live);
-    expect(wire).toMatchObject({ type: "tc-chat:post", fromId: leaf.did, text: "hi", delegation: live });
+    const wire = await signWire({ type: "tc-chat:post", fromId: leaf.did, text: "hi", signature: "stale", delegation: live }, leaf);
     expect(wire.signature).toMatch(/^[A-Za-z0-9_-]{86}$/);
     expect(await verifyWire(wire)).toBe(true);
-    expect(await resolveWireSender(wire)).toEqual({ id: root.did, leaf: leaf.did, root: root.did, delegated: true });
+    expect(await resolveWireSender(wire)).toEqual({ id: leaf.did, leaf: leaf.did, legacyDelegation: true });
     expect(await verifyWire({ ...wire, text: "edited" })).toBe(false);
     expect(await resolveWireSender({ ...wire, delegation: undefined })).toBeNull();
-    expect(await resolveWireSender(wire, { now: Date.parse(live.exp) + DAY })).toEqual({ id: leaf.did, leaf: leaf.did, delegated: false });
   });
 
-  it("degrades foreign delegations to the leaf and rejects mismatched signers", async () => {
-    const foreign = await signDelegation(root, other.did);
-    const wire = await signWireWithDelegation({ fromId: leaf.did, n: 1 }, leaf, foreign);
-    expect(await resolveWireSender(wire)).toEqual({ id: leaf.did, leaf: leaf.did, delegated: false });
-    const plain = await signWireWithDelegation({ fromId: leaf.did, n: 1 }, leaf);
-    expect(plain).not.toHaveProperty("delegation");
-    expect(await resolveWireSender(plain)).toEqual({ id: leaf.did, leaf: leaf.did, delegated: false });
-    await expect(signWireWithDelegation({ fromId: other.did }, leaf)).rejects.toThrow(/fromId/);
+  it("rejects mismatched signers and malformed messages", async () => {
+    const plain = await signWire({ fromId: leaf.did, n: 1 }, leaf);
+    expect(await resolveWireSender(plain)).toEqual({ id: leaf.did, leaf: leaf.did, legacyDelegation: false });
+    await expect(signWire({ fromId: other.did }, leaf)).rejects.toThrow(/fromId/);
     expect(await verifyWire({ fromId: 1, signature: "x" })).toBe(false);
     expect(await verifyWire({ fromId: "did:web:x", signature: plain.signature })).toBe(false);
     expect(await verifyWire({ ...plain, signature: "!" })).toBe(false);

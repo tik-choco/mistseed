@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createDidIdentity, verifyStringWithDid, type DidIdentity } from "../identity/didKey.js";
-import { delegationSigningPayload, signDelegation, verifyDelegation, parseDelegation, type DelegationV1 } from "../identity/delegation.js";
+import { delegationSigningPayload, verifyDelegation, parseDelegation, type DelegationV1 } from "../identity/delegation.js";
+import { signDelegation } from "./legacy-delegation.js";
 
 async function makeRootAndLeaf(): Promise<{ root: DidIdentity; leaf: DidIdentity }> {
   const [root, leaf] = await Promise.all([createDidIdentity(), createDidIdentity()]);

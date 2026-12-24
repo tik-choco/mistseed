@@ -1,8 +1,10 @@
 // Public room list and seat holding for games. Contract and limits: docs/lobby.md.
 import { assertAppName } from "../app-name.js";
+import { encodeResourceSegment } from "../auth/grant.js";
+import { StateStore } from "../auth/state.js";
 import {
   createEnvelopeNonce, createNonceCache, signEnvelope, verifyEnvelope, ENVELOPE_ID_MAX_BYTES, PEER_ENVELOPE_MAX_BYTES, PEER_FRESHNESS_MS,
-  type DelegationV1, type DidIdentity, type DidSigner, type JsonObject,
+  type DidIdentity, type DidSigner, type GrantV1, type JsonObject,
 } from "../envelope/index.js";
 import { DELIVERY_RELIABLE, DELIVERY_UNRELIABLE, EVENT_PEER_CONNECTED, EVENT_RAW, type MistDelivery } from "../mist-node.js";
 import { toBytes } from "../node.js";
@@ -79,7 +81,10 @@ export interface LobbyOptions {
   /** Version of the game's own protocol, at most 16 characters. Players with another version are not listed. Default "1". */
   version?: string;
   signer: DidIdentity | DidSigner;
-  delegation?: DelegationV1;
+  /** The person's `profile` device grant for the signer. Without it you appear as the device. */
+  grant?: GrantV1;
+  /** State records to check other people's grants against. Defaults to an empty store. */
+  store?: StateStore;
   /** Hides the rooms and refuses the requests of these DIDs. Called for every message. */
   isBlocked?: (person: string) => boolean;
   onChange?: () => void;
@@ -107,13 +112,15 @@ interface Hosting { listing: Omit<LobbyListing, "open">; roomId: string; seats: 
  * address, so call it only after the person chose to look for public rooms.
  */
 export async function openLobby(options: LobbyOptions): Promise<Lobby> {
-  const { app, version = "1", signer, delegation, isBlocked, onChange } = options;
+  const { app, version = "1", signer, grant, store = new StateStore(), isBlocked, onChange } = options;
   assertAppName(app);
   if (app.length > 64) throw new RangeError("app must be at most 64 characters");
   if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,15}$/.test(version)) throw new RangeError("version must be 1-16 letters, digits, dots, hyphens or underscores");
   const transport = options.transport ?? await sharedLobbyTransport();
   const lobbyRoom = `mistseed/lobby/v1/${app}/${version}/${transport.engine}`;
   if (new TextEncoder().encode(lobbyRoom).length > ENVELOPE_ID_MAX_BYTES) throw new RangeError("app, version and engine are too long together");
+  const lobbyResource = encodeResourceSegment(lobbyRoom);
+  const grants = { store, verifier: signer.did, request: () => ({ use: "profile" as const, act: "publish", res: lobbyResource }) };
   const matchPrefix = `mistseed/match/v1/${app}/`;
 
   const listed = new Map<string, LobbyRoom>(); // by host peer ID: one room per peer
@@ -135,7 +142,7 @@ export async function openLobby(options: LobbyOptions): Promise<Lobby> {
     // Strictly increasing, so receivers can order a close against a late announcement.
     const ts = lastTs = Math.max(Date.now(), lastTs + 1);
     try {
-      const envelope = await signEnvelope(signer, { kind: "peer", type, body, ts, delegation, roomId: lobbyRoom, peerId: transport.selfId, toPeerId });
+      const envelope = await signEnvelope(signer, { kind: "peer", type, body, ts, ...(grant ? { grant } : {}), roomId: lobbyRoom, peerId: transport.selfId, toPeerId });
       connection?.send(toPeerId, new TextEncoder().encode(JSON.stringify(envelope)), delivery);
     } catch (error) { console.debug("mistseed lobby: send failed", error); }
   }
@@ -188,7 +195,7 @@ export async function openLobby(options: LobbyOptions): Promise<Lobby> {
     if (bytes.length > PEER_ENVELOPE_MAX_BYTES) return;
     const sender = admitSender(fromId, Date.now());
     if (!sender) return;
-    const result = await verifyEnvelope(bytes, { channel: "peer", roomId: lobbyRoom, senderPeerId: fromId, selfPeerId: transport.selfId, nonces });
+    const result = await verifyEnvelope(bytes, { channel: "peer", roomId: lobbyRoom, senderPeerId: fromId, selfPeerId: transport.selfId, nonces, grants });
     if (!result.ok || closed) return;
     const { envelope, person } = result;
     const { type, body, ts } = envelope;

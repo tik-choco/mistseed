@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Copies cross-language envelope, profile and VRM ref fixtures from the sibling
+// Copies cross-language envelope, profile, VRM ref and auth fixtures from the sibling
 // protocol repository into src/__tests__/vectors/.
 // node scripts/sync-vectors.mjs [--check]   (--check: compare only, exit 1 if stale)
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const source = join(root, "..", "protocol", "docs", "data-contracts", "test-vectors");
 const target = join(root, "src", "__tests__", "vectors");
-const files = ["canonical-json.json", "signed-envelope-v2.json", "tc-profile.json", "vrm-ref.json", "README.md"];
+const files = ["canonical-json.json", "signed-envelope-v2.json", "tc-profile.json", "vrm-ref.json", "auth-grant-v1.json", "auth-state-v1.json", "README.md"];
 
 const args = process.argv.slice(2);
 if (!(args.length === 0 || (args.length === 1 && args[0] === "--check"))) {

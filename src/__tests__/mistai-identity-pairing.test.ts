@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { EVENT_RAW } from "../mist-node.js";
 import { createDidIdentity } from "../identity/didKey.js";
-import { signDelegation } from "../identity/delegation.js";
+import { issueGrant } from "../auth/index.js";
 import {
   computePairingMac,
   formatPairingCode,
@@ -9,7 +9,7 @@ import {
   normalizePairingCode,
   pairingMacKey,
   pairingRoomId,
-  requestDelegation,
+  requestGrants,
   type PairError,
   type PairRequest,
   type PairResponse,
@@ -23,7 +23,7 @@ function bytesToHex(bytes: Uint8Array): string {
 /**
  * Polls with real macrotask ticks (unlike fake-node.ts's flushMicrotasks,
  * which only drains microtasks) until `predicate` is true or `timeoutMs`
- * elapses. requestDelegation's internal steps involve real crypto.subtle
+ * elapses. requestGrants's internal steps involve real crypto.subtle
  * calls (HMAC signing), which resolve via Node's thread pool — a plain
  * microtask flush isn't guaranteed to wait long enough for those.
  */
@@ -102,7 +102,7 @@ describe("computePairingMac", () => {
   });
 });
 
-describe("requestDelegation", () => {
+describe("requestGrants", () => {
   const CODE = "ABCD1234EFGH5678";
 
   async function setup() {
@@ -123,7 +123,7 @@ describe("requestDelegation", () => {
 
   it("joins the derived room, broadcasts a MAC'd request, and resolves on a matching response", async () => {
     const { root, leaf, createNode, getNode } = await setup();
-    const promise = requestDelegation({
+    const promise = requestGrants({
       code: "abcd-1234-efgh-5678", // deliberately unnormalized input
       leaf: leaf.did,
       app: "test-app",
@@ -140,20 +140,20 @@ describe("requestDelegation", () => {
     expect(node.joinedRooms).toEqual([await pairingRoomId(CODE)]);
 
     const macKey = await pairingMacKey(CODE);
-    const delegation = await signDelegation(root, leaf.did);
-    const response: Omit<PairResponse, "mac"> = { v: 1, type: "tc-did-pair:response", nonce: request.nonce, delegation };
+    const grants = [await issueGrant(root, { aud: leaf.did, rel: "device", use: "chat", res: "*" })];
+    const response: Omit<PairResponse, "mac"> = { v: 2, type: "tc-did-pair:response", nonce: request.nonce, grants };
     const mac = await computePairingMac(response, macKey);
     node.emit(EVENT_RAW, "mistl-peer", new TextEncoder().encode(JSON.stringify({ ...response, mac })));
 
     const resolved = await promise;
-    expect(resolved).toEqual(delegation);
+    expect(resolved).toEqual(grants);
     // Must leave the room and stop resending once settled.
     expect(node.leftRooms).toEqual([await pairingRoomId(CODE)]);
   });
 
   it("ignores a response with an invalid MAC, then resolves once a valid one arrives", async () => {
     const { root, leaf, createNode, getNode } = await setup();
-    const promise = requestDelegation({
+    const promise = requestGrants({
       code: CODE,
       leaf: leaf.did,
       app: "test-app",
@@ -170,12 +170,12 @@ describe("requestDelegation", () => {
 
     const node = getNode();
     const request = await firstSentRequest(node);
-    const delegation = await signDelegation(root, leaf.did);
+    const grants = [await issueGrant(root, { aud: leaf.did, rel: "device", use: "chat", res: "*" })];
 
     // Forged response: correct shape, but MAC computed with the wrong key
     // (attacker doesn't know the pairing code).
     const wrongMacKey = await pairingMacKey("ZZZZ9999ZZZZ9999");
-    const forged: Omit<PairResponse, "mac"> = { v: 1, type: "tc-did-pair:response", nonce: request.nonce, delegation };
+    const forged: Omit<PairResponse, "mac"> = { v: 2, type: "tc-did-pair:response", nonce: request.nonce, grants };
     const forgedMac = await computePairingMac(forged, wrongMacKey);
     node.emit(EVENT_RAW, "attacker", new TextEncoder().encode(JSON.stringify({ ...forged, mac: forgedMac })));
     // Give the (discarded) forged message's async MAC check time to run,
@@ -184,17 +184,17 @@ describe("requestDelegation", () => {
     expect(settled).toBe(false);
 
     const macKey = await pairingMacKey(CODE);
-    const genuine: Omit<PairResponse, "mac"> = { v: 1, type: "tc-did-pair:response", nonce: request.nonce, delegation };
+    const genuine: Omit<PairResponse, "mac"> = { v: 2, type: "tc-did-pair:response", nonce: request.nonce, grants };
     const mac = await computePairingMac(genuine, macKey);
     node.emit(EVENT_RAW, "mistl-peer", new TextEncoder().encode(JSON.stringify({ ...genuine, mac })));
 
     const resolved = await promise;
-    expect(resolved).toEqual(delegation);
+    expect(resolved).toEqual(grants);
   });
 
   it("rejects with PAIRING_REJECTED on a MAC-valid tc-did-pair:error", async () => {
     const { leaf, createNode, getNode } = await setup();
-    const promise = requestDelegation({
+    const promise = requestGrants({
       code: CODE,
       leaf: leaf.did,
       app: "test-app",
@@ -206,7 +206,7 @@ describe("requestDelegation", () => {
     const node = getNode();
     const request = await firstSentRequest(node);
     const macKey = await pairingMacKey(CODE);
-    const error: Omit<PairError, "mac"> = { v: 1, type: "tc-did-pair:error", nonce: request.nonce, code: "rejected", message: "no thanks" };
+    const error: Omit<PairError, "mac"> = { v: 2, type: "tc-did-pair:error", nonce: request.nonce, code: "rejected", message: "no thanks" };
     const mac = await computePairingMac(error, macKey);
     node.emit(EVENT_RAW, "mistl-peer", new TextEncoder().encode(JSON.stringify({ ...error, mac })));
 
@@ -216,7 +216,7 @@ describe("requestDelegation", () => {
   it("rejects with INVALID_PAIRING_CODE before ever touching the network", async () => {
     const { leaf, createNode, getNode } = await setup();
     await expect(
-      requestDelegation({ code: "too-short", leaf: leaf.did, app: "test-app", createNode }),
+      requestGrants({ code: "too-short", leaf: leaf.did, app: "test-app", createNode }),
     ).rejects.toMatchObject({ code: "INVALID_PAIRING_CODE" });
     expect(getNode()).toBeUndefined();
   });

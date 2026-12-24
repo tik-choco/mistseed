@@ -3,13 +3,14 @@
 // Mistlib-free: envelope + body validation only.
 import {
   canonicalJson, PEER_ENVELOPE_MAX_BYTES, signEnvelope, verifyEnvelope,
-  type DelegationV1, type DidIdentity, type DidSigner, type EnvelopeRejectReason, type JsonObject, type PeerEnvelopeV2,
-  type PeerVerifyContext, type RecordEnvelopeV2, type RecordVerifyContext, type VerifiedEnvelope, type VerifyEnvelopeContext,
+  type DidIdentity, type DidSigner, type EnvelopeGrantContext, type EnvelopeRejectReason, type GrantV1, type JsonObject, type PeerEnvelopeV2,
+  type PeerVerifyContext, type RecordEnvelopeV2, type RecordVerifyContext, type SignedEnvelopeV2, type VerifiedEnvelope,
 } from "../envelope/index.js";
 import {
   validateAvatarBody, validateProfileBody,
   type AvatarBody, type AvatarValidationReason, type ProfileBody, type ProfileValidationReason,
 } from "./body.js";
+import { encodeResourceSegment } from "../auth/grant.js";
 import { nextProfileRevision, type ProfileContent, type ProfileRevision } from "./revision.js";
 
 export const PROFILE_TYPE = "tc:profile";
@@ -41,9 +42,10 @@ const encoder = new TextEncoder();
 const utf8Length = (s: string) => encoder.encode(s).length;
 
 export type BuildProfileEnvelopeOptions = {
-  /** Defaults to delegation.root, or the signer's DID. Becomes the envelope's personId and recordId. */
+  /** Defaults to the grant's issuer, or the signer's DID. Becomes the envelope's personId and recordId. */
   personId?: string;
-  delegation?: DelegationV1;
+  /** The person's `profile` device grant for the signer, with `res: "*"` because a profile belongs to no room. */
+  grant?: GrantV1;
   /** The current winning revision (e.g. `{ rev: envelope.rev, body: envelope.body }`); omit for the first one. */
   previous?: ProfileRevision;
   /** Complete content snapshot; omitted optional fields clear. `updatedAt` is derived, not taken from here. */
@@ -57,16 +59,16 @@ export type BuildProfileEnvelopeOptions = {
  * Throws ProfileError (invalid body, or over 7,800 UTF-8 bytes once signed) or EnvelopeError.
  */
 export async function buildProfileEnvelope(signer: DidIdentity | DidSigner, options: BuildProfileEnvelopeOptions): Promise<RecordEnvelopeV2> {
-  const { delegation, previous, now } = options;
+  const { grant, previous, now } = options;
   const checked = validateProfileBody({ ...options.body, updatedAt: options.body.updatedAt ?? 0 });
   if (!checked.ok) throw new ProfileError(checked.reason);
   const next = nextProfileRevision(previous, checked.body, now);
   const valid = validateProfileBody(next.body);
   if (!valid.ok) throw new ProfileError(valid.reason);
-  const personId = options.personId ?? delegation?.root ?? signer.did;
+  const personId = options.personId ?? grant?.iss ?? signer.did;
   const envelope = await signEnvelope(signer, {
     kind: "record", type: PROFILE_TYPE, collection: PROFILE_TYPE, recordId: personId, rev: next.rev, op: "put",
-    ts: now, body: valid.body as unknown as JsonObject, personId, ...(delegation ? { delegation } : {}),
+    ts: now, body: valid.body as unknown as JsonObject, personId, ...(grant ? { grant } : {}),
   });
   if (utf8Length(canonicalJson(envelope)) > PROFILE_ENVELOPE_MAX_BYTES) {
     throw new ProfileError("profile-size", `A signed tc:profile may be at most ${PROFILE_ENVELOPE_MAX_BYTES} UTF-8 bytes`);
@@ -81,7 +83,8 @@ export type BuildAvatarMessageOptions = {
   /** Omit (null) to address the whole room. */
   toPeerId?: string | null;
   body: AvatarBody;
-  delegation?: DelegationV1;
+  /** The person's `profile` device grant for the signer, covering this room. */
+  grant?: GrantV1;
   /** Epoch ms used as the envelope ts. */
   now: number;
 };
@@ -90,10 +93,10 @@ export type BuildAvatarMessageOptions = {
 export async function buildAvatarMessage(signer: DidIdentity | DidSigner, options: BuildAvatarMessageOptions): Promise<PeerEnvelopeV2> {
   const checked = validateAvatarBody(options.body);
   if (!checked.ok) throw new ProfileError(checked.reason);
-  const { delegation } = options;
+  const { grant } = options;
   return signEnvelope(signer, {
     kind: "peer", type: AVATAR_TYPE, roomId: options.roomId, peerId: options.peerId, toPeerId: options.toPeerId ?? null,
-    ts: options.now, body: checked.body as unknown as JsonObject, ...(delegation ? { delegation } : {}),
+    ts: options.now, body: checked.body as unknown as JsonObject, ...(grant ? { grant } : {}),
   });
 }
 
@@ -104,7 +107,7 @@ const rejected = (reason: ProfileRuleReason): ProfileRejection => ({ ok: false, 
 function applyRules(verified: VerifiedEnvelope, receivedBytes: number): RuleResult {
   const e = verified.envelope;
   if (e.type === PROFILE_TYPE) {
-    if (!(e.kind === "record" && e.collection === PROFILE_TYPE && e.recordId === e.personId && e.op === "put")) return rejected("profile-authorisation");
+    if (!(e.kind === "record" && e.collection === PROFILE_TYPE && e.recordId === verified.person && e.op === "put")) return rejected("profile-authorisation");
     if (receivedBytes > PROFILE_ENVELOPE_MAX_BYTES) return rejected("profile-size");
     return validateProfileBody(e.body);
   }
@@ -115,8 +118,19 @@ function applyRules(verified: VerifiedEnvelope, receivedBytes: number): RuleResu
   return rejected("type");
 }
 
-async function accept(raw: string | Uint8Array, context: VerifyEnvelopeContext): Promise<AcceptedProfileEnvelope | ProfileRejection> {
-  const verified = await verifyEnvelope(raw, context);
+type NoRequest<T> = Omit<T, "grants"> & {
+  /** Where to check grants. Without it, envelopes with a grant are refused. */
+  grants?: EnvelopeGrantContext;
+};
+export type ProfileRecordContext = NoRequest<RecordVerifyContext>;
+export type AvatarMessageContext = NoRequest<PeerVerifyContext>;
+
+// A profile record belongs to no room, so only a grant for every room covers it.
+const profileRequest = (e: SignedEnvelopeV2) =>
+  ({ use: "profile" as const, act: "publish", res: e.kind === "peer" ? encodeResourceSegment(e.roomId) : "*" });
+
+async function accept(raw: string | Uint8Array, { grants, ...context }: ProfileRecordContext | AvatarMessageContext): Promise<AcceptedProfileEnvelope | ProfileRejection> {
+  const verified = await verifyEnvelope(raw, { ...context, grants: grants && { ...grants, request: profileRequest } });
   if (!verified.ok) return verified;
   const result = applyRules(verified, typeof raw === "string" ? utf8Length(raw) : raw.length);
   return result.ok ? { ...verified, body: result.body } : result;
@@ -127,15 +141,15 @@ async function accept(raw: string | Uint8Array, context: VerifyEnvelopeContext):
  * (unknown types reject as "type"). Use acceptProfileRecord / acceptAvatarMessage when the channel is known.
  * Peer messages: call `nonces.admit(envelope)` yourself after this succeeded.
  */
-export function acceptProfileEnvelope(raw: string | Uint8Array, context: VerifyEnvelopeContext): Promise<AcceptedProfileEnvelope | ProfileRejection> {
+export function acceptProfileEnvelope(raw: string | Uint8Array, context: ProfileRecordContext | AvatarMessageContext): Promise<AcceptedProfileEnvelope | ProfileRejection> {
   return accept(raw, context);
 }
 
 /**
- * verifyEnvelope on the record channel, then: type tc:profile, collection tc:profile, recordId === personId,
+ * verifyEnvelope on the record channel, then: type tc:profile, collection tc:profile, recordId === person,
  * op put, at most 7,800 bytes as received, valid body. Register the digest only after you applied the record.
  */
-export async function acceptProfileRecord(raw: string | Uint8Array, context: Omit<RecordVerifyContext, "channel"> = {}): Promise<AcceptedProfileRecord | ProfileRejection> {
+export async function acceptProfileRecord(raw: string | Uint8Array, context: Omit<ProfileRecordContext, "channel"> = {}): Promise<AcceptedProfileRecord | ProfileRejection> {
   const result = await accept(raw, { ...context, channel: "record" });
   return result.ok ? result as AcceptedProfileRecord : result;
 }
@@ -144,7 +158,7 @@ export async function acceptProfileRecord(raw: string | Uint8Array, context: Omi
  * verifyEnvelope on the peer channel (room, sender, recipient, freshness, replay), then: type tc:avatar,
  * kind peer, valid body. The nonce is only checked, not registered: call `nonces.admit(envelope)` afterwards.
  */
-export async function acceptAvatarMessage(raw: string | Uint8Array, context: Omit<PeerVerifyContext, "channel">): Promise<AcceptedAvatarMessage | ProfileRejection> {
+export async function acceptAvatarMessage(raw: string | Uint8Array, context: Omit<AvatarMessageContext, "channel">): Promise<AcceptedAvatarMessage | ProfileRejection> {
   const result = await accept(raw, { ...context, channel: "peer" });
   return result.ok ? result as AcceptedAvatarMessage : result;
 }

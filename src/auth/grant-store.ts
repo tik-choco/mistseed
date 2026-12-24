@@ -1,0 +1,50 @@
+// The grants this browser received from its root, shared by the apps of the origin.
+import { parseGrant, checkGrant, grantNeedsRenewal, resourceContains, type GrantPurpose, type GrantV1 } from "./grant.js";
+
+export const SHARED_GRANTS_KEY = "tc-shared-did-grants-v1";
+const MAX_SAVED = 64;
+
+function readAll(): GrantV1[] {
+  try {
+    const saved: unknown = JSON.parse(globalThis.localStorage?.getItem(SHARED_GRANTS_KEY) ?? "[]");
+    if (!Array.isArray(saved)) return [];
+    return saved.flatMap(item => { try { return [parseGrant(item as GrantV1)[0]!]; } catch { return []; } });
+  } catch { return []; }
+}
+
+/** Adds grants, replacing the ones with the same issuer, receiver, purpose, actions and resource. False when not saved. */
+export function saveGrants(grants: readonly GrantV1[], now = Date.now()): boolean {
+  const key = (g: GrantV1) => JSON.stringify([g.iss, g.aud, g.rel, g.use, g.act, g.res]);
+  const added = new Set(grants.map(key));
+  const kept = readAll().filter(g => g.exp > now && !added.has(key(g)));
+  try {
+    const storage = globalThis.localStorage;
+    if (!storage) return false;
+    storage.setItem(SHARED_GRANTS_KEY, JSON.stringify([...kept, ...grants].slice(-MAX_SAVED)));
+    return true;
+  } catch { return false; }
+}
+
+/** The grant for `leaf` that lasts longest, covers `res` and has valid signatures. `res` defaults to everything. */
+export async function loadGrantFor(leaf: string, use: GrantPurpose, { res = "*", now = Date.now() }: { res?: string; now?: number } = {}): Promise<GrantV1 | undefined> {
+  const usable = readAll().filter(g => g.aud === leaf && g.use === use && g.rel === "device" && g.exp > now && resourceContains(g.res, res));
+  for (const grant of usable.sort((a, b) => b.exp - a.exp)) {
+    if ((await checkGrant(grant)).signed.every(Boolean)) return grant;
+  }
+  return undefined;
+}
+
+/** Purposes of `leaf` whose grant has less than half its life left. */
+export const grantsToRenew = (leaf: string, now = Date.now()): GrantV1[] =>
+  readAll().filter(g => g.aud === leaf && g.exp > now && grantNeedsRenewal(g, now));
+
+export function clearGrants(): void {
+  try { globalThis.localStorage?.removeItem(SHARED_GRANTS_KEY); } catch { /* ignore */ }
+}
+
+/** Calls back when another tab changed the grants. */
+export function subscribeGrants(cb: () => void): () => void {
+  const onStorage = (event: StorageEvent) => { if (event.key === SHARED_GRANTS_KEY || event.key === null) cb(); };
+  window.addEventListener("storage", onStorage);
+  return () => window.removeEventListener("storage", onStorage);
+}

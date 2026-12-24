@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createDidIdentity, DEFAULT_LEGACY_KEYS, ensureSharedDidIdentity, getStoredDidIdentity, nodeStorageBackend, pairWithDevice, pairWithMistl, pairingError, requestDelegation, SHARED_DELEGATION_KEY, SHARED_IDENTITY_CID_KEY, signDelegation, signStringWithDidIdentity, verifyStringWithDid } from "../identity.js";
+import { issueGrant } from "../auth/index.js";
+import { createDidIdentity, DEFAULT_LEGACY_KEYS, ensureSharedDidIdentity, getStoredDidIdentity, nodeStorageBackend, pairWithDevice, pairWithMistl, pairingError, requestGrants, SHARED_IDENTITY_CID_KEY, signStringWithDidIdentity, verifyStringWithDid } from "../identity.js";
 import { ensureNode, networkEnabled } from "../node.js";
 import { createSharedMistaiNode } from "../mistai-node.js";
 import { storage_add, storage_get } from "@tik-choco/mistlib-web";
@@ -9,7 +10,7 @@ vi.mock("../node.js", () => ({ ensureNode: vi.fn(), networkEnabled: vi.fn(() => 
 vi.mock("../mistai-node.js", () => ({ createSharedMistaiNode: vi.fn() }));
 vi.mock("@tik-choco/mistlib-web", () => ({ storage_add: vi.fn(), storage_get: vi.fn() }));
 vi.mock("../identity/pairing.js", async importOriginal => ({
-  ...await importOriginal<typeof import("../identity/pairing.js")>(), requestDelegation: vi.fn(),
+  ...await importOriginal<typeof import("../identity/pairing.js")>(), requestGrants: vi.fn(),
 }));
 
 const app = "example", mirrorKey = "example-did-identity-v1", cidKey = "tc-shared-did-identity-cid-v1";
@@ -155,27 +156,26 @@ describe("node storage backend", () => {
 
 describe("device pairing", () => {
   it("uses a caller-supplied node factory and keeps pairWithMistl as an alias", async () => {
-    const root = await createDidIdentity(), leaf = await createDidIdentity(), delegation = await signDelegation(root, leaf.did);
-    vi.mocked(requestDelegation).mockResolvedValue(delegation);
+    const root = await createDidIdentity(), leaf = await createDidIdentity(), grants = [await issueGrant(root, { aud: leaf.did, rel: "device", use: "chat", res: "*" })];
+    vi.mocked(requestGrants).mockResolvedValue(grants);
     const createNode = vi.fn(), options = { code: "1234-5678-9ABC-DEFG", leaf: leaf.did, app, createNode };
     expect(pairWithMistl).toBe(pairWithDevice);
-    expect(await pairWithDevice(options)).toEqual(delegation);
-    expect(requestDelegation).toHaveBeenCalledExactlyOnceWith({ ...options, timeoutMs: undefined });
+    expect(await pairWithDevice(options)).toEqual(grants);
+    expect(requestGrants).toHaveBeenCalledExactlyOnceWith({ ...options, timeoutMs: undefined });
     await expect(pairWithDevice({ ...options, app: "" })).rejects.toThrow();
   });
 
   it("pairs through the shared-node factory by default and saves the result", async () => {
-    const root = await createDidIdentity(), leaf = await createDidIdentity(), delegation = await signDelegation(root, leaf.did);
-    vi.mocked(requestDelegation).mockResolvedValue(delegation);
+    const root = await createDidIdentity(), leaf = await createDidIdentity(), grants = [await issueGrant(root, { aud: leaf.did, rel: "device", use: "chat", res: "*" })];
+    vi.mocked(requestGrants).mockResolvedValue(grants);
     const options = { code: "1234-5678-9ABC-DEFG", leaf: leaf.did, app, timeoutMs: 5000 };
-    expect(await pairWithMistl(options)).toEqual(delegation);
-    expect(requestDelegation).toHaveBeenCalledExactlyOnceWith({ ...options, createNode: createSharedMistaiNode });
-    expect(SHARED_DELEGATION_KEY).toBe("tc-shared-did-delegation-v1");
-    expect(JSON.parse(localStorage.getItem(SHARED_DELEGATION_KEY)!)).toEqual(delegation);
+    expect(await pairWithMistl(options)).toEqual(grants);
+    expect(requestGrants).toHaveBeenCalledExactlyOnceWith({ ...options, createNode: createSharedMistaiNode });
+    expect(JSON.parse(localStorage.getItem("tc-shared-did-grants-v1")!)).toEqual(grants);
   });
 
   it("maps pairing errors to stable categories", () => {
-    for (const [code, expected] of [["INVALID_PAIRING_CODE", "code"], ["PAIRING_TIMEOUT", "timeout"], ["PAIRING_REJECTED", "rejected"], ["PAIRING_INVALID_DELEGATION", "rejected"], ["JOIN_FAILED", "network"], ["other", "failed"]]) {
+    for (const [code, expected] of [["INVALID_PAIRING_CODE", "code"], ["PAIRING_TIMEOUT", "timeout"], ["PAIRING_REJECTED", "rejected"], ["PAIRING_INVALID_GRANT", "rejected"], ["JOIN_FAILED", "network"], ["other", "failed"]]) {
       expect(pairingError({ code })).toBe(expected);
     }
     expect(pairingError(new Error("Networking is disabled"))).toBe("network"); expect(pairingError(null)).toBe("failed");

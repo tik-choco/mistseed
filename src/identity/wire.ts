@@ -1,16 +1,16 @@
-// Signed wire messages carrying an optional delegation inside the signed payload (did-delegation.md).
+// Signed wire messages (wireSign v1).
 import { isEd25519DidKey, signStringWithDidIdentity, verifyStringWithDid, type DidIdentity, type DidSigner } from "./didKey.js";
-import { verifyDelegation, type DelegationV1 } from "./delegation.js";
 import { stableStringify } from "./stableStringify.js";
 
 export type ResolvedSender = {
-  /** `root` when delegated, else `leaf`. */
+  /** The signer: always `wire.fromId`. */
   id: string;
-  /** Always `wire.fromId`. */
   leaf: string;
-  /** Present only when the attached delegation verified. */
-  root?: string;
-  delegated: boolean;
+  /**
+   * True when the message carries a delegation in the old format. It does not make the sender anyone else:
+   * show the message under the signer, marked as the old format.
+   */
+  legacyDelegation: boolean;
 };
 
 function signingPayload(wire: Record<string, unknown>): string {
@@ -18,12 +18,11 @@ function signingPayload(wire: Record<string, unknown>): string {
   return stableStringify(unsigned);
 }
 
-/** Signs every field, including `delegation` when given, so it cannot be stripped or swapped. */
-export async function signWireWithDelegation(fields: Record<string, unknown> & { fromId: string }, identity: DidIdentity | DidSigner, delegation?: DelegationV1): Promise<Record<string, unknown>> {
+/** Signs every field. */
+export async function signWire(fields: Record<string, unknown> & { fromId: string }, identity: DidIdentity | DidSigner): Promise<Record<string, unknown>> {
   if (identity.did !== fields.fromId) throw new Error("wire fromId does not match the local DID identity");
   const wire: Record<string, unknown> = { ...fields };
   delete wire.signature;
-  if (delegation) wire.delegation = delegation;
   const signature = await signStringWithDidIdentity(identity, signingPayload(wire));
   return { ...wire, signature };
 }
@@ -34,12 +33,9 @@ export async function verifyWire(wire: Record<string, unknown> & { fromId?: unkn
   try { return await verifyStringWithDid(wire.fromId, signingPayload(wire), wire.signature); } catch { return false; }
 }
 
-/** Null only when the wire signature fails; a bad delegation degrades to the leaf. */
-export async function resolveWireSender(wire: Record<string, unknown>, opts?: { now?: Date | number }): Promise<ResolvedSender | null> {
+/** Null only when the signature fails. */
+export async function resolveWireSender(wire: Record<string, unknown>): Promise<ResolvedSender | null> {
   if (!(await verifyWire(wire))) return null;
   const fromId = wire.fromId as string;
-  if (wire.delegation === undefined) return { id: fromId, leaf: fromId, delegated: false };
-  if (!(await verifyDelegation(wire.delegation, { now: opts?.now, leaf: fromId }))) return { id: fromId, leaf: fromId, delegated: false };
-  const root = (wire.delegation as DelegationV1).root;
-  return { id: root, leaf: fromId, root, delegated: true };
+  return { id: fromId, leaf: fromId, legacyDelegation: wire.delegation !== undefined };
 }

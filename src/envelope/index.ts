@@ -3,11 +3,15 @@
 import { base64ToBytes, fromBase64Url, hexLower, toArrayBuffer, toBase64Url, bytesToBase64 } from "../identity/bytes.js";
 import { isEd25519DidKey, signStringWithDidIdentity, verifyStringWithDid, type DidIdentity, type DidSigner } from "../identity/didKey.js";
 import { verifyDelegation, type DelegationV1 } from "../identity/delegation.js";
+import { checkGrant, evaluateGrant, type GrantPurpose, type GrantV1 } from "../auth/grant.js";
+import { AuthError } from "../auth/common.js";
+import type { StateStore } from "../auth/state.js";
 import { canonicalJson, parseStrictJson, StrictJsonError, type JsonObject, type StrictJsonReason } from "./json.js";
 
 export * from "./json.js";
 export type { DidIdentity, DidSigner } from "../identity/didKey.js";
 export type { DelegationV1 } from "../identity/delegation.js";
+export type { GrantV1 } from "../auth/grant.js";
 
 export const ENVELOPE_V2_DOMAIN = "tc-signed-envelope/v2\n";
 /** Whole peer envelope, as received (whitespace included). */
@@ -16,7 +20,9 @@ export const PEER_ENVELOPE_MAX_BYTES = 7_800;
 export const RECORD_ENVELOPE_MAX_BYTES = 56 * 1024;
 /** roomId / peerId / toPeerId / recordId / collection / type, in UTF-8 bytes. */
 export const ENVELOPE_ID_MAX_BYTES = 128;
-/** Canonical JSON of the embedded delegation. */
+/** Canonical JSON of the embedded grant. */
+export const ENVELOPE_GRANT_MAX_BYTES = 2_048;
+/** Canonical JSON of an old embedded delegation. */
 export const ENVELOPE_DELEGATION_MAX_BYTES = 1_024;
 /** Records may be at most this far ahead of the receiver's clock. */
 export const RECORD_FUTURE_SKEW_MS = 300_000;
@@ -29,11 +35,14 @@ type EnvelopeCommonV2 = {
   type: string;
   /** Ed25519 did:key of the signing (leaf) key. */
   fromId: string;
-  /** Ed25519 did:key of the person (root); equals fromId without delegation. */
+  /** The person the signer claims to act for; equals fromId without a grant. Use `person` of the result, not this. */
   personId: string;
   /** Unix epoch milliseconds. */
   ts: number;
   body: JsonObject;
+  /** The person's `device` grant for fromId. */
+  grant?: GrantV1;
+  /** Old format, read only: it no longer makes the signer act for personId. */
   delegation?: DelegationV1;
   /** 64-byte Ed25519 signature, unpadded base64url. */
   signature: string;
@@ -47,7 +56,7 @@ export type UnsignedEnvelopeV2 = DistributiveOmit<SignedEnvelopeV2, "signature">
 
 /** Fixture reason codes (signed-envelope-v2.json), in spec check order. */
 export type EnvelopeRejectReason = "size" | StrictJsonReason | "schema" | "future-ts" | "room" | "sender" | "recipient" |
-  "freshness" | "signature" | "delegation" | "person" | "nonce" | "duplicate-digest";
+  "freshness" | "signature" | "delegation" | "grant" | "person" | "nonce" | "duplicate-digest";
 
 export class EnvelopeError extends Error {
   readonly reason: EnvelopeRejectReason;
@@ -91,11 +100,13 @@ function checkSchema(e: unknown, channel: "record" | "peer", signed: boolean): a
   const env = e as Record<string, unknown>;
   if (!isDid(env.fromId) || !isDid(env.personId)) reject("schema");
   if (signed && !base64UrlBytes(env.signature, 64)) reject("schema");
-  if (own(env, "delegation")) {
-    if (!isObject(env.delegation)) reject("schema");
+  if (own(env, "delegation") && own(env, "grant")) reject("schema");
+  for (const [key, max] of [["delegation", ENVELOPE_DELEGATION_MAX_BYTES], ["grant", ENVELOPE_GRANT_MAX_BYTES]] as const) {
+    if (!own(env, key)) continue;
+    if (!isObject(env[key])) reject("schema");
     let size = Infinity;
-    try { size = utf8Length(canonicalJson(env.delegation)); } catch { /* unrepresentable */ }
-    if (size > ENVELOPE_DELEGATION_MAX_BYTES) reject("schema");
+    try { size = utf8Length(canonicalJson(env[key])); } catch { /* unrepresentable */ }
+    if (size > max) reject("schema");
   }
   if (channel === "record") {
     if (PEER_FIELDS.some(k => own(env, k)) || !idField(env.collection) || !idField(env.recordId) ||
@@ -135,10 +146,10 @@ type SignCommon = {
   body: JsonObject;
   /** Defaults to Date.now(). */
   ts?: number;
-  /** Defaults to delegation.root, or the signer's DID without delegation. */
+  /** Defaults to the grant's issuer, or the signer's DID without a grant. */
   personId?: string;
-  /** Embedded as-is; its leaf must be the signer and its root the personId. */
-  delegation?: DelegationV1;
+  /** A `device` grant issued directly by the personId to the signer. */
+  grant?: GrantV1;
 };
 export type SignRecordFields = SignCommon & { kind: "record"; collection: string; recordId: string; rev: number; op: "put" | "delete" };
 export type SignPeerFields = SignCommon & {
@@ -153,23 +164,25 @@ export function createEnvelopeNonce(): string {
 
 /**
  * Builds and signs a v2 envelope. Throws EnvelopeError ("schema", "person",
- * "delegation", "size") instead of signing anything a receiver would reject
- * for structure or size. The delegation's root signature/time is not checked here.
+ * "grant", "size") instead of signing anything a receiver would reject
+ * for structure or size. The grant's signature, time and purpose are not checked here.
  */
 export async function signEnvelope(signer: DidIdentity | DidSigner, fields: SignRecordFields): Promise<RecordEnvelopeV2>;
 export async function signEnvelope(signer: DidIdentity | DidSigner, fields: SignPeerFields): Promise<PeerEnvelopeV2>;
 export async function signEnvelope(signer: DidIdentity | DidSigner, fields: SignRecordFields | SignPeerFields): Promise<SignedEnvelopeV2>;
 export async function signEnvelope(signer: DidIdentity | DidSigner, fields: SignRecordFields | SignPeerFields): Promise<SignedEnvelopeV2> {
   const fromId = signer.did;
-  const { delegation } = fields;
-  const personId = fields.personId ?? delegation?.root ?? fromId;
-  const common = { v: 2 as const, type: fields.type, fromId, personId, ts: fields.ts ?? Date.now(), body: fields.body, ...(delegation ? { delegation } : {}) };
+  // A caller written for the old format would otherwise sign as the device without noticing.
+  if ("delegation" in fields && fields.delegation !== undefined) reject("delegation");
+  const { grant } = fields;
+  const personId = fields.personId ?? grant?.iss ?? fromId;
+  const common = { v: 2 as const, type: fields.type, fromId, personId, ts: fields.ts ?? Date.now(), body: fields.body, ...(grant ? { grant } : {}) };
   const unsigned: UnsignedEnvelopeV2 = fields.kind === "record"
     ? { ...common, kind: "record", collection: fields.collection, recordId: fields.recordId, rev: fields.rev, op: fields.op }
     : { ...common, kind: "peer", roomId: fields.roomId, peerId: fields.peerId, toPeerId: fields.toPeerId, nonce: fields.nonce ?? createEnvelopeNonce() };
   checkSchema(unsigned, fields.kind, false);
-  if (delegation) {
-    if (delegation.leaf !== fromId || delegation.root !== personId) reject("delegation");
+  if (grant) {
+    if (!isPersonGrant(grant, fromId, personId)) reject("grant");
   } else if (personId !== fromId) reject("person");
   // The signature is always 86 characters, so the final size is known up front.
   const max = fields.kind === "peer" ? PEER_ENVELOPE_MAX_BYTES : RECORD_ENVELOPE_MAX_BYTES;
@@ -177,6 +190,10 @@ export async function signEnvelope(signer: DidIdentity | DidSigner, fields: Sign
   const signature = await signStringWithDidIdentity(signer, envelopeSigningString(unsigned));
   return { ...unsigned, signature } as SignedEnvelopeV2;
 }
+
+/** Longer chains would only add ways to act for someone else: a device cannot appoint devices. */
+const isPersonGrant = (grant: GrantV1, fromId: string, personId: string) =>
+  grant.rel === "device" && grant.par === null && grant.aud === fromId && grant.iss === personId;
 
 /** Key of the replay cache: (roomId, peerId, fromId) scope plus the nonce. */
 export type NonceKey = { roomId: string; peerId: string; fromId: string; nonce: string };
@@ -226,14 +243,24 @@ export function createNonceCache({ capacity = 4096 }: { capacity?: number } = {}
   };
 }
 
-export type RecordVerifyContext = {
+/** What an envelope's grant must permit. Without it, envelopes with a grant are refused. */
+export type EnvelopeGrantContext = {
+  store: StateStore;
+  /** This device's own DID, for grants that name their verifiers. */
+  verifier?: string;
+};
+type WithGrants = {
+  /** `request` names the operation that this envelope stands for; undefined refuses it. */
+  grants?: EnvelopeGrantContext & { request(envelope: SignedEnvelopeV2): { use: GrantPurpose; act: string; res: string } | undefined };
+};
+export type RecordVerifyContext = WithGrants & {
   channel: "record";
   /** Receiver clock, epoch ms. Defaults to Date.now(). */
   now?: number;
   /** Digest de-duplication (step 7); register digests only after the record was applied. */
   isKnownDigest?: (digest: string) => boolean;
 };
-export type PeerVerifyContext = {
+export type PeerVerifyContext = WithGrants & {
   channel: "peer";
   /** The room the message actually arrived in. */
   roomId: string;
@@ -250,9 +277,15 @@ export type VerifyEnvelopeContext = RecordVerifyContext | PeerVerifyContext;
 export type VerifiedEnvelope<E extends SignedEnvelopeV2 = SignedEnvelopeV2> = {
   ok: true;
   leaf: string;
+  /** Who acts: the grant's issuer, or the signer itself. */
   person: string;
-  /** True only when a valid delegation was attached. */
+  /** True only when a valid grant was attached. */
   delegated: boolean;
+  /**
+   * True when it carries a delegation in the old format. That proves nothing about the person, so `person`
+   * is the device; show the message under the device's name, marked as the old format.
+   */
+  legacyDelegation: boolean;
   envelope: E;
   /** Record digest (for peers, informational only; peers de-duplicate by nonce). */
   digest: string;
@@ -261,7 +294,7 @@ export type EnvelopeRejection = { ok: false; reason: EnvelopeRejectReason };
 
 /**
  * Verifies a raw received envelope in the spec's order (size, strict parse,
- * schema, context/time, signature, delegation/person, replay/duplicate).
+ * schema, context/time, signature, grant/person, replay/duplicate).
  * Never throws for bad input. Identity is not authorisation: apply the
  * type's rules next, then register the nonce/digest.
  */
@@ -300,11 +333,23 @@ async function verifyOrThrow(input: string | Uint8Array, context: VerifyEnvelope
   let signed = false;
   try { signed = await verifyStringWithDid(e.fromId, envelopeSigningString(e), e.signature); } catch { /* invalid */ }
   if (!signed) reject("signature");
-  // 6. Delegation (at the signed ts for records, at now for peers) or direct person.
-  const delegated = own(e, "delegation");
+  // 6. Grant (at the signed ts for records, at now for peers) or direct person.
+  const at = e.kind === "record" ? e.ts : now;
+  const delegated = own(e, "grant"), legacyDelegation = own(e, "delegation");
   if (delegated) {
+    const { grants } = context, request = grants?.request(e);
+    if (!grants || !request) return reject("grant");
+    try {
+      const grant = await checkGrant(e.grant!);
+      if (!isPersonGrant(grant.chain[0]!, e.fromId, e.personId)) reject("grant");
+      evaluateGrant(grant, { holder: e.fromId, verifier: grants.verifier, ...request, at }, grants.store);
+    } catch (error) {
+      if (error instanceof AuthError) reject("grant");
+      throw error;
+    }
+  } else if (legacyDelegation) {
     const d = e.delegation as unknown as Record<string, unknown>;
-    const valid = d.root === e.personId && await verifyDelegation(d, { now: e.kind === "record" ? e.ts : now, leaf: e.fromId });
+    const valid = d.root === e.personId && await verifyDelegation(d, { now: at, leaf: e.fromId });
     if (!valid) reject("delegation");
   } else if (e.personId !== e.fromId) reject("person");
   // 7. Replay / duplicate (check only; the caller registers after authorisation).
@@ -312,7 +357,7 @@ async function verifyOrThrow(input: string | Uint8Array, context: VerifyEnvelope
   if (e.kind === "peer") {
     if (context.channel === "peer" && context.nonces?.has(e, now)) reject("nonce");
   } else if (context.channel === "record" && context.isKnownDigest?.(digest)) reject("duplicate-digest");
-  return { ok: true, leaf: e.fromId, person: e.personId, delegated, envelope: e, digest };
+  return { ok: true, leaf: e.fromId, person: legacyDelegation ? e.fromId : e.personId, delegated, legacyDelegation, envelope: e, digest };
 }
 
 export type RecordOrderInput = { envelope: Pick<RecordEnvelopeV2, "collection" | "type" | "recordId" | "rev" | "ts">; digest: string };

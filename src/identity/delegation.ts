@@ -1,5 +1,6 @@
-// DelegationV1 per did-delegation.md; must stay byte-compatible with mistl's delegation.rs.
-import { isEd25519DidKey, signStringWithDidIdentity, verifyStringWithDid, type DidIdentity, type DidSigner } from "./didKey.js";
+// DelegationV1 (did-delegation.md), for reading old data only. It has no purpose and no revocation, so it
+// proves nothing about who acts now; grants (../auth) replaced it.
+import { isEd25519DidKey, verifyStringWithDid } from "./didKey.js";
 import { stableStringify } from "./stableStringify.js";
 
 export type DelegationV1 = {
@@ -15,7 +16,6 @@ export type DelegationV1 = {
   sig: string;
 };
 
-const DEFAULT_TTL_MS = 60 * 24 * 60 * 60 * 1000;
 const MAX_TTL_MS = 400 * 24 * 60 * 60 * 1000;
 const CLOCK_SKEW_MS = 5 * 60 * 1000;
 
@@ -33,16 +33,7 @@ export function delegationSigningPayload(d: Omit<DelegationV1, "sig"> & { sig?: 
   return stableStringify(unsigned);
 }
 
-/** Default TTL is 60 days. */
-export async function signDelegation(rootIdentity: DidIdentity | DidSigner, leaf: string, opts?: { ttlMs?: number; now?: Date | number }): Promise<DelegationV1> {
-  const nowMs = resolveNow(opts?.now);
-  const ttlMs = opts?.ttlMs ?? DEFAULT_TTL_MS;
-  const unsigned: Omit<DelegationV1, "sig"> = { v: 1, root: rootIdentity.did, leaf, iat: new Date(nowMs).toISOString(), exp: new Date(nowMs + ttlMs).toISOString() };
-  const sig = await signStringWithDidIdentity(rootIdentity, delegationSigningPayload(unsigned));
-  return { ...unsigned, sig };
-}
-
-/** Applies the spec's 8 verification rules; the signature (rule 7) is checked last. */
+/** True when `root` did sign this old delegation. Never a reason to treat the leaf as the root. */
 export async function verifyDelegation(delegation: unknown, opts?: { now?: Date | number; leaf?: string }): Promise<boolean> {
   if (delegation === null || typeof delegation !== "object") return false;
   const d = delegation as Record<string, unknown>;

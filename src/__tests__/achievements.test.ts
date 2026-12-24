@@ -5,7 +5,8 @@ import {
   type AchievementRecordV1,
 } from "../achievements/index.js";
 import { signEnvelope, type JsonObject } from "../envelope/index.js";
-import { createDidIdentity, signDelegation } from "../identity/index.js";
+import { issueGrant, StateStore } from "../auth/index.js";
+import { createDidIdentity } from "../identity/index.js";
 import { memoryStorage } from "./fixtures.js";
 
 const T0 = Date.UTC(2026, 0, 1);
@@ -156,15 +157,16 @@ describe("signed achievements", () => {
     expect(await verifyAchievements(JSON.stringify(envelope))).toMatchObject({ ok: true, person: me.did, delegated: false, record });
   });
 
-  it("signs for a delegating root, at the maximum size", async () => {
+  it("signs for the person who granted it, at the maximum size", async () => {
     const root = await createDidIdentity(), leaf = await createDidIdentity();
-    const delegation = await signDelegation(root, leaf.did);
+    const grant = await issueGrant(root, { aud: leaf.did, rel: "device", use: "profile", res: "*" });
     const full: AchievementRecordV1 = {
       v: 1, app: "a".repeat(64), playMs: Number.MAX_SAFE_INTEGER, updatedAt: Number.MAX_SAFE_INTEGER,
       achievements: Array.from({ length: ACHIEVEMENTS_MAX_COUNT }, (_, i) => ({ id: `${i}`.padEnd(64, "x"), unlockedAt: Number.MAX_SAFE_INTEGER })),
     };
-    const raw = JSON.stringify(await signAchievements(leaf, full, { delegation }));
-    expect(await verifyAchievements(raw)).toMatchObject({ ok: true, person: root.did, leaf: leaf.did, delegated: true, record: full });
+    const raw = JSON.stringify(await signAchievements(leaf, full, { grant }));
+    expect(await verifyAchievements(raw)).toEqual({ ok: false, reason: "grant" });
+    expect(await verifyAchievements(raw, { grants: { store: new StateStore() } })).toMatchObject({ ok: true, person: root.did, leaf: leaf.did, delegated: true, record: full });
   });
 
   it("rejects tampering, other types, foreign record IDs and invalid bodies", async () => {

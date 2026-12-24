@@ -1,6 +1,8 @@
-import { createDidIdentity, parseStoredDidIdentity, requestDelegation, saveDelegation, type DidIdentity, type DelegationV1, type RequestDelegationOptions } from "./identity/index.js";
+import { createDidIdentity, parseStoredDidIdentity, requestGrants, type DidIdentity, type RequestGrantsOptions } from "./identity/index.js";
 import { assertAppName } from "./app-name.js";
 import { DEFAULT_LEGACY_KEYS, SHARED_IDENTITY_CID_KEY, mirrorKey, safeLocalStorage, type JsonStorage, type SharedStorageBackend } from "./identity-storage.js";
+import type { GrantV1 } from "./auth/grant.js";
+import { saveGrants } from "./auth/grant-store.js";
 import { createSharedMistaiNode } from "./mistai-node.js";
 import { ensureNode, networkEnabled } from "./node.js";
 
@@ -79,16 +81,18 @@ export async function nodeStorageBackend({ retrieve }: NodeStorageOptions = {}):
 
 export interface PairingOptions {
   code: string; leaf: string; app: string; timeoutMs?: number;
+  /** Defaults to chat, profile, ai and escrow. Add another purpose only when the person chose it. */
+  use?: RequestGrantsOptions["use"];
   /** Defaults to a shared-node handle (`createSharedMistaiNode`). */
-  createNode?: RequestDelegationOptions["createNode"];
+  createNode?: RequestGrantsOptions["createNode"];
 }
 
-/** Pairs with a device holding the root key (e.g. `mistl key pair`) and saves the verified delegation. */
-export async function pairWithDevice({ code, leaf, app, timeoutMs, createNode = createSharedMistaiNode }: PairingOptions): Promise<DelegationV1> {
+/** Pairs with a device holding the root key (e.g. `mistl key pair`) and saves the grants it gave this device. */
+export async function pairWithDevice({ code, leaf, app, timeoutMs, use, createNode = createSharedMistaiNode }: PairingOptions): Promise<GrantV1[]> {
   assertAppName(app);
-  const delegation = await requestDelegation({ code, leaf, app, timeoutMs, createNode });
-  saveDelegation(delegation);
-  return delegation;
+  const grants = await requestGrants({ code, leaf, app, use, timeoutMs, createNode });
+  saveGrants(grants);
+  return grants;
 }
 export const pairWithMistl = pairWithDevice;
 
@@ -96,6 +100,6 @@ export type PairingError = "code" | "timeout" | "rejected" | "network" | "failed
 export function pairingError(error: unknown): PairingError {
   const code = (error as { code?: unknown } | null)?.code;
   return code === "INVALID_PAIRING_CODE" ? "code" : code === "PAIRING_TIMEOUT" ? "timeout"
-    : code === "PAIRING_REJECTED" || code === "PAIRING_INVALID_DELEGATION" ? "rejected"
+    : code === "PAIRING_REJECTED" || code === "PAIRING_INVALID_GRANT" ? "rejected"
     : code === "JOIN_FAILED" || /network/i.test(String((error as Error | null)?.message ?? "")) ? "network" : "failed";
 }

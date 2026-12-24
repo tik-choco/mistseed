@@ -1,12 +1,13 @@
 import { describe, expect, it } from "vitest";
 import ts from "typescript";
 import { acceptAvatarMessage, acceptProfileEnvelope, acceptProfileRecord } from "../profile/index.js";
-import { createDidIdentity, didKeyFromEd25519PublicKey, didSignerFromCryptoKey, type DidSigner } from "../identity/didKey.js";
-import { signDelegation } from "../identity/delegation.js";
+import { createDidIdentity, didKeyFromEd25519PublicKey, didSignerFromCryptoKey, signStringWithDidIdentity, type DidSigner } from "../identity/didKey.js";
+import { issueGrant, issueState, StateStore, type IssueGrantOptions } from "../auth/index.js";
+import { signDelegation } from "./legacy-delegation.js";
 import {
-  canonicalJson, compareRecords, createNonceCache, envelopeSigningBytes, ENVELOPE_DELEGATION_MAX_BYTES, ENVELOPE_ID_MAX_BYTES,
+  canonicalJson, compareRecords, createNonceCache, envelopeSigningBytes, envelopeSigningString, ENVELOPE_DELEGATION_MAX_BYTES, ENVELOPE_ID_MAX_BYTES,
   EnvelopeError, parseStrictJson, PEER_ENVELOPE_MAX_BYTES, RECORD_ENVELOPE_MAX_BYTES, signEnvelope, StrictJsonError, verifyEnvelope,
-  type JsonObject, type PeerVerifyContext, type RecordVerifyContext, type SignedEnvelopeV2, type VerifiedEnvelope, type VerifyEnvelopeContext,
+  type DelegationV1, type JsonObject, type PeerVerifyContext, type RecordVerifyContext, type SignedEnvelopeV2, type VerifiedEnvelope, type VerifyEnvelopeContext,
 } from "../envelope/index.js";
 
 // Synced from protocol by scripts/sync-vectors.mjs; inputs are raw strings, never re-serialised.
@@ -103,10 +104,21 @@ async function run(c: EnvelopeCase) {
   };
 }
 
+/**
+ * The fixtures date from before grants: they resolve an attached DelegationV1 to the root. That was withdrawn,
+ * so the same envelopes must now verify as the device, and a profile kept under the root's ID is not the device's.
+ */
+function currentExpectation(c: EnvelopeCase) {
+  if (!c.expected.accepted || !c.expected.identity.delegated) return c.expected;
+  const { leaf } = c.expected.identity;
+  if (JSON.parse(c.input).type === "tc:profile") return { accepted: false, reason: "profile-authorisation" };
+  return { ...c.expected, identity: { leaf, person: leaf, delegated: false } };
+}
+
 describe("signed-envelope-v2.json", () => {
   it.each(envelopeVectors.cases.map(c => [c.id, c] as const))("%s", async (_id, c) => {
     const { result, actual } = await run(c);
-    expect(actual).toEqual(c.expected);
+    expect(actual).toEqual(currentExpectation(c));
     // The raw string form behaves identically to its UTF-8 bytes.
     expect(await verifyEnvelope(c.input, toContext(c.context))).toEqual(result);
   });
@@ -174,22 +186,32 @@ describe("sign → verify round trips", () => {
     expect((await verifyEnvelope(JSON.stringify(record, null, 2), { channel: "record", now })).ok).toBe(true);
   });
 
-  it("signs a delegated peer message with a non-extractable CryptoKey leaf and rejects its replay", async () => {
+  it("signs a granted peer message with a non-extractable CryptoKey leaf and rejects its replay", async () => {
     const root = await createDidIdentity();
     const leaf = await nonExtractableSigner();
-    const delegation = await signDelegation(root, leaf.did, { now });
-    const message = await signEnvelope(leaf, { kind: "peer", type: "app:chat", roomId: "room", peerId: "peer-a", toPeerId: null, ts: now, body: { text: "hi" }, delegation });
+    const grant = await issueGrant(root, { aud: leaf.did, rel: "device", use: "chat", res: "room", nbf: now });
+    const grants = { store: new StateStore([root.did]), request: () => ({ use: "chat" as const, act: "post", res: "room" }) };
+    const message = await signEnvelope(leaf, { kind: "peer", type: "app:chat", roomId: "room", peerId: "peer-a", toPeerId: null, ts: now, body: { text: "hi" }, grant });
     expect(message.nonce).toMatch(/^[A-Za-z0-9_-]{22}$/);
     expect(message.personId).toBe(root.did);
     const nonces = createNonceCache({ capacity: 8 });
-    const first = await verifyEnvelope(canonicalJson(message), { ...peerContext, nonces });
+    const first = await verifyEnvelope(canonicalJson(message), { ...peerContext, grants, nonces });
     expect(first).toMatchObject({ ok: true, leaf: leaf.did, person: root.did, delegated: true });
     expect(nonces.admit((first as VerifiedEnvelope<typeof message>).envelope, now)).toBe("admitted");
-    expect(await verifyEnvelope(canonicalJson(message), { ...peerContext, now: now + 1, nonces })).toEqual({ ok: false, reason: "nonce" });
+    expect(await verifyEnvelope(canonicalJson(message), { ...peerContext, grants, now: now + 1, nonces })).toEqual({ ok: false, reason: "nonce" });
     // A second, independently generated nonce is accepted.
-    const again = await signEnvelope(leaf, { kind: "peer", type: "app:chat", roomId: "room", peerId: "peer-a", toPeerId: null, ts: now, body: { text: "hi" }, delegation });
+    const again = await signEnvelope(leaf, { kind: "peer", type: "app:chat", roomId: "room", peerId: "peer-a", toPeerId: null, ts: now, body: { text: "hi" }, grant });
     expect(again.nonce).not.toBe(message.nonce);
-    expect((await verifyEnvelope(canonicalJson(again), { ...peerContext, nonces })).ok).toBe(true);
+    expect((await verifyEnvelope(canonicalJson(again), { ...peerContext, grants, nonces })).ok).toBe(true);
+
+    // Every way in which the grant does not cover the message refuses it, instead of falling back to the device.
+    const refused = { ok: false, reason: "grant" }, raw = canonicalJson(again);
+    expect(await verifyEnvelope(raw, peerContext)).toEqual(refused);
+    for (const request of [() => undefined, () => ({ use: "profile" as const, act: "publish", res: "room" }), () => ({ use: "chat" as const, act: "post", res: "other" })]) {
+      expect(await verifyEnvelope(raw, { ...peerContext, grants: { ...grants, request } })).toEqual(refused);
+    }
+    await grants.store.add(await issueState(root, undefined, { revokeDevices: [{ did: leaf.did }] }, now), now);
+    expect(await verifyEnvelope(raw, { ...peerContext, grants })).toEqual(refused);
   });
 
   it("works with an external (non-WebCrypto-wrapper) signer object", async () => {
@@ -199,12 +221,18 @@ describe("sign → verify round trips", () => {
     expect(await verifyEnvelope(canonicalJson(record), { channel: "record", now })).toMatchObject({ ok: true, delegated: false });
   });
 
-  it("does not fall back to the leaf when the delegation is invalid", async () => {
+  it("takes an old delegation as proof of nothing, and refuses a broken one", async () => {
     const root = await createDidIdentity();
     const leaf = await nonExtractableSigner();
-    const expired = await signDelegation(root, leaf.did, { now: now - 3 * 86_400_000, ttlMs: 86_400_000 });
-    const message = await signEnvelope(leaf, { kind: "peer", type: "app:chat", roomId: "room", peerId: "peer-a", toPeerId: "peer-b", ts: now, body: {}, delegation: expired });
-    expect(await verifyEnvelope(canonicalJson(message), peerContext)).toEqual({ ok: false, reason: "delegation" });
+    const old = async (delegation: DelegationV1) => {
+      const { signature: _signature, ...plain } = await signEnvelope(leaf, { kind: "peer", type: "app:chat", roomId: "room", peerId: "peer-a", toPeerId: "peer-b", ts: now, body: {} });
+      const unsigned = { ...plain, personId: root.did, delegation };
+      return canonicalJson({ ...unsigned, signature: await signStringWithDidIdentity(leaf, envelopeSigningString(unsigned)) });
+    };
+    expect(await verifyEnvelope(await old(await signDelegation(root, leaf.did, { now })), peerContext))
+      .toMatchObject({ ok: true, person: leaf.did, delegated: false, legacyDelegation: true });
+    expect(await verifyEnvelope(await old(await signDelegation(root, leaf.did, { now: now - 3 * 86_400_000, ttlMs: 86_400_000 })), peerContext))
+      .toEqual({ ok: false, reason: "delegation" });
   });
 
   it("refuses to sign inconsistent identity, bad schema or oversize envelopes", async () => {
@@ -213,7 +241,10 @@ describe("sign → verify round trips", () => {
     const base = { kind: "record" as const, type: "app:x", collection: "c", recordId: "r", rev: 1, op: "put" as const, ts: now, body: {} };
     const reason = (p: Promise<unknown>) => p.then(() => "signed", (e: unknown) => (e as EnvelopeError).reason);
     expect(await reason(signEnvelope(identity, { ...base, personId: other.did }))).toBe("person");
-    expect(await reason(signEnvelope(identity, { ...base, delegation: await signDelegation(other, (await createDidIdentity()).did) }))).toBe("delegation");
+    expect(await reason(signEnvelope(identity, { ...base, delegation: await signDelegation(other, identity.did) } as never))).toBe("delegation");
+    const grant = (aud: string, more: Partial<IssueGrantOptions> = {}) => issueGrant(other, { aud, rel: "device", use: "chat", res: "*", nbf: now, ...more });
+    expect(await reason(signEnvelope(identity, { ...base, grant: await grant((await createDidIdentity()).did) }))).toBe("grant");
+    expect(await reason(signEnvelope(identity, { ...base, grant: await grant(identity.did, { use: "ai", rel: "guest" }) }))).toBe("grant");
     expect(await reason(signEnvelope(identity, { ...base, type: "untyped" }))).toBe("schema");
     expect(await reason(signEnvelope(identity, { ...base, rev: 0 }))).toBe("schema");
     expect(await reason(signEnvelope(identity, { ...base, recordId: "x".repeat(129) }))).toBe("schema");

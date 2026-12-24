@@ -10,7 +10,9 @@ const coreEntry = normalize(resolve("dist/identity/index.js"));
 const coreTypes = normalize(resolve("dist/identity/index.d.ts"));
 const coreDir = normalize(resolve("dist/identity")) + "/";
 const transport = normalize(resolve("dist/mist-node.js"));
-const isCoreModule = (id: string) => normalize(id).startsWith(coreDir) || normalize(id) === transport;
+const isCoreModule = (id: string) => normalize(id).startsWith(coreDir) || normalize(id) === transport ||
+  // Pairing checks grants, which need the strict JSON of the envelope.
+  ["dist/auth/grant.js", "dist/auth/common.js", "dist/envelope/json.js"].some(path => normalize(id) === normalize(resolve(path)));
 const avatar = "@tik-choco/mistseed/avatar";
 const avatarEntry = normalize(resolve("dist/avatar.js"));
 const avatarCore = "@tik-choco/mistseed/avatar/core";
@@ -29,7 +31,9 @@ const envelopeEntry = normalize(resolve("dist/envelope/index.js"));
 const envelopeTypes = normalize(resolve("dist/envelope/index.d.ts"));
 const envelopeDir = normalize(resolve("dist/envelope")) + "/";
 const envelopeIdentityDeps = ["bytes", "didKey", "delegation", "stableStringify"].map(name => normalize(resolve(`dist/identity/${name}.js`)));
-const isEnvelopeModule = (id: string) => normalize(id).startsWith(envelopeDir) || envelopeIdentityDeps.includes(normalize(id));
+// Envelopes and pairing check grants; that code stays free of mistlib too.
+const authDir = normalize(resolve("dist/auth")) + "/";
+const isEnvelopeModule = (id: string) => normalize(id).startsWith(envelopeDir) || normalize(id).startsWith(authDir) || envelopeIdentityDeps.includes(normalize(id));
 const profile = "@tik-choco/mistseed/profile";
 const profileEntry = normalize(resolve("dist/profile/index.js"));
 const profileTypes = normalize(resolve("dist/profile/index.d.ts"));
@@ -282,4 +286,14 @@ it("bundles and loads the published achievements entry without mistlib-web", asy
   const moduleUrl = "data:text/javascript;charset=utf-8," + encodeURIComponent(chunk.code);
   const loaded = await import(/* @vite-ignore */ moduleUrl) as typeof import("../achievements/index.js");
   expect(loaded.openAchievements({ app: "game" }).read()).toMatchObject({ app: "game", playMs: 0 });
+});
+
+it("bundles and loads the published auth entry without mistlib-web", async () => {
+  const { output } = await bundleCore("@tik-choco/mistseed/auth", normalize(resolve("dist/auth/index.js")), isEnvelopeModule);
+  expect(output).toHaveLength(1);
+  const chunk = output[0];
+  if (chunk.type !== "chunk") throw new Error("Expected an ESM chunk");
+  expect([...chunk.imports, ...chunk.dynamicImports]).toEqual([]);
+  const loaded = await import(/* @vite-ignore */ "data:text/javascript;charset=utf-8," + encodeURIComponent(chunk.code)) as typeof import("../auth/index.js");
+  expect(loaded.grantResource("a/b", "c")).toBe("a%2Fb/c");
 });

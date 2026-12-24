@@ -1,4 +1,4 @@
-export type IdentityErrorCode = "JOIN_FAILED" | "INVALID_PAIRING_CODE" | "PAIRING_TIMEOUT" | "PAIRING_REJECTED" | "PAIRING_INVALID_DELEGATION";
+export type IdentityErrorCode = "JOIN_FAILED" | "INVALID_PAIRING_CODE" | "PAIRING_TIMEOUT" | "PAIRING_REJECTED" | "PAIRING_INVALID_GRANT";
 
 /** Same `code`/`message`/`details` contract as mistai's MistaiError for pairing failures. */
 export class IdentityError extends Error {

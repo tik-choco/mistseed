@@ -54,6 +54,6 @@ A [TC Signed Envelope v2](https://github.com/tik-choco-lab/protocol/blob/main/do
 | `ts` | Time of signing |
 | `body` | The record above |
 
-With a delegation, `personId` is the root DID and the leaf signs. A receiver verifies the envelope, then checks the type, the body and that `recordId` matches the `personId` and `body.app`. It must compare the verified person with the DID it expects.
+With a `profile` [grant](auth.md#grants-in-a-signed-envelope) for `*`, `personId` is the root DID and the device signs. A receiver verifies the envelope, then checks the type, the body and that `recordId` matches the verified person and `body.app`. It must compare the verified person with the DID it expects.
 
 Each signed form is a snapshot of one device. `rev` is always 1, so the envelope's ordering rule picks the latest `ts`. Records from two devices are not added together. The signed form reveals when and how long the person used the app, so ask before sending it to others.

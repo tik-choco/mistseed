@@ -1,6 +1,7 @@
 // Proves identity wire compatibility with the published @tik-choco/mistai.
 import { describe, expect, it, vi } from "vitest";
 import * as theirs from "@tik-choco/mistai/identity";
+import { issueGrant } from "../src/auth/index.js";
 import * as ours from "../src/identity/index.js";
 import { peerDidPayload, signPeerProof } from "../src/peer.js";
 import type { MistNodeLike as TheirNode } from "@tik-choco/mistai";
@@ -13,14 +14,17 @@ describe("compatibility with @tik-choco/mistai/identity", () => {
   // mistai-only layers built on the primitives (peer auth, capabilities, mistl signing) are not ported.
   const MISTAI_ONLY = /cap|hello|peer_?auth|mistl|nodeIdForDid|revokeApplies/i;
 
-  it("exports every mistai identity primitive name", () => {
-    const shared = Object.keys(theirs).filter(name => !MISTAI_ONLY.test(name));
-    expect(shared.length).toBeGreaterThan(30);
+  // Replaced by grants, which the bundled mistai does not have yet.
+  const WITHDRAWN = /^(signDelegation|saveDelegation|loadDelegationFor|subscribeDelegation|signWireWithDelegation|requestDelegation)$/;
+
+  it("exports every mistai identity primitive name except the withdrawn delegation", () => {
+    const shared = Object.keys(theirs).filter(name => !MISTAI_ONLY.test(name) && !WITHDRAWN.test(name));
+    expect(shared.length).toBeGreaterThanOrEqual(25);
     expect(Object.keys(ours)).toEqual(expect.arrayContaining(shared));
     expect(ours.SHARED_DELEGATION_KEY).toBe(theirs.SHARED_DELEGATION_KEY);
   });
 
-  it("accepts identities, signatures and delegations in both directions", async () => {
+  it("accepts identities and signatures in both directions, and reads old delegations", async () => {
     const a = await ours.createDidIdentity(), b = await theirs.createDidIdentity();
     expect(theirs.parseStoredDidIdentity(JSON.stringify(a))).toEqual(a);
     expect(ours.parseStoredDidIdentity(JSON.stringify(b))).toEqual(b);
@@ -29,48 +33,40 @@ describe("compatibility with @tik-choco/mistai/identity", () => {
     const raw = ours.ed25519PublicKeyFromDidKey(a.did)!;
     expect(theirs.didKeyFromEd25519PublicKey(raw)).toBe(ours.didKeyFromEd25519PublicKey(raw));
     const now = Date.now();
-    const mine = await ours.signDelegation(a, b.did, { now }), yours = await theirs.signDelegation(b, a.did, { now });
-    expect(await theirs.verifyDelegation(mine, { leaf: b.did })).toBe(true);
+    const yours = await theirs.signDelegation(b, a.did, { now });
     expect(await ours.verifyDelegation(yours, { leaf: a.did })).toBe(true);
-    expect(ours.delegationSigningPayload(mine)).toBe(theirs.delegationSigningPayload(mine));
+    expect(ours.delegationSigningPayload(yours)).toBe(theirs.delegationSigningPayload(yours));
     expect(ours.parseDelegation(JSON.stringify(yours))).toEqual(theirs.parseDelegation(JSON.stringify(yours)));
     // mistai still sorts with localeCompare, so compare keys that both orders agree on.
     const value = { z: [1, { y: undefined, b: "B", a: null }], a: "é" };
     expect(ours.stableStringify(value)).toBe(theirs.stableStringify(value));
   });
 
-  it("verifies signed wires and resolves delegated senders in both directions", async () => {
+  it("verifies signed wires in both directions, without taking an old delegation for the root", async () => {
     const root = await ours.createDidIdentity(), leaf = await theirs.createDidIdentity();
-    const delegation = await theirs.signDelegation(root, leaf.did);
-    const fromTheirs = await theirs.signWireWithDelegation({ type: "tc-chat:post", fromId: leaf.did, text: "hi" }, leaf, delegation);
-    const fromOurs = await ours.signWireWithDelegation({ type: "tc-chat:post", fromId: leaf.did, text: "hi" }, leaf, delegation);
-    const expected = { id: root.did, leaf: leaf.did, root: root.did, delegated: true };
-    expect(await ours.resolveWireSender(fromTheirs)).toEqual(expected);
-    expect(await theirs.resolveWireSender(fromOurs)).toEqual(expected);
+    const delegation = await theirs.signDelegation(root, leaf.did), fields = { type: "tc-chat:post", fromId: leaf.did, text: "hi" };
+    const fromTheirs = await theirs.signWireWithDelegation(fields, leaf, delegation), fromOurs = await ours.signWire(fields, leaf);
+    expect(await ours.resolveWireSender(fromTheirs)).toEqual({ id: leaf.did, leaf: leaf.did, legacyDelegation: true });
+    expect(await theirs.resolveWireSender(fromOurs)).toEqual({ id: leaf.did, leaf: leaf.did, delegated: false });
     expect(await ours.verifyWire({ ...fromTheirs, text: "x" })).toBe(false);
     expect(await theirs.verifyWire({ ...fromOurs, text: "x" })).toBe(false);
   });
 
   it("produces byte-identical signatures with legacy, external and CryptoKey signers", async () => {
-    const root = await theirs.createDidIdentity(), leaf = await theirs.createDidIdentity();
-    const rootSigner = await ours.didSignerFromIdentity(root);
+    const leaf = await theirs.createDidIdentity();
     const privateKey = await crypto.subtle.importKey("pkcs8", Uint8Array.from(atob(leaf.privateKeyPkcs8), ch => ch.charCodeAt(0)), "Ed25519", false, ["sign"]);
     const leafSigner = ours.didSignerFromCryptoKey(leaf.did, privateKey);
     const external: ours.PeerIdentitySigner = { did: leaf.did, sign: payload => leafSigner.sign(payload) };
-    const opts = { now: new Date("2026-01-01T00:00:00.000Z") };
-    const delegation = await theirs.signDelegation(root, leaf.did, opts);
-    expect(await ours.signDelegation(root, leaf.did, opts)).toEqual(delegation);
-    expect(await ours.signDelegation(rootSigner, leaf.did, opts)).toEqual(delegation);
     const fields = { fromId: leaf.did, text: "日本語 🌱", type: "example" };
-    const legacyWire = await theirs.signWireWithDelegation(fields, leaf, delegation);
-    const binding = { room: "room", peerId: "peer", delegation };
+    const legacyWire = await theirs.signWireWithDelegation(fields, leaf);
+    const binding = { room: "room", peerId: "peer" };
     const didSig = await theirs.signStringWithDidIdentity(leaf, peerDidPayload(binding.room, binding.peerId));
     for (const signer of [leaf, leafSigner, external, await ours.didSignerFromIdentity(leaf)]) {
       for (const payload of ["", "ASCII", "日本語 🌱\n"]) {
         expect(await ours.signStringWithDidIdentity(signer, payload)).toBe(await theirs.signStringWithDidIdentity(leaf, payload));
       }
-      expect(await ours.signWireWithDelegation(fields, signer, delegation)).toEqual(legacyWire);
-      expect(await signPeerProof(signer, binding)).toEqual({ did: leaf.did, didSig, delegation });
+      expect(await ours.signWire(fields, signer)).toEqual(legacyWire);
+      expect(await signPeerProof(signer, binding)).toEqual({ did: leaf.did, didSig });
     }
   });
 
@@ -88,8 +84,8 @@ describe("compatibility with @tik-choco/mistai/identity", () => {
     expect(ours.formatPairingCode(CODES[0])).toBe(theirs.formatPairingCode(CODES[0]));
   });
 
-  it("completes a pairing exchange driven by mistai's MAC helper, over a node handle of either type", async () => {
-    const root = await theirs.createDidIdentity(), leaf = await ours.createDidIdentity(), delegation = await theirs.signDelegation(root, leaf.did);
+  it("completes a grant pairing driven by mistai's MAC helper, over mistai's node handle", async () => {
+    const root = await theirs.createDidIdentity(), leaf = await ours.createDidIdentity(), grants = [await issueGrant(root, { aud: leaf.did, rel: "device", use: "chat", res: "*" })];
     const macKey = await theirs.pairingMacKey(CODES[0]);
     let handler: Parameters<OurNode["onEvent"]>[0] | undefined;
     const node: OurNode = {
@@ -98,13 +94,12 @@ describe("compatibility with @tik-choco/mistai/identity", () => {
         const req = JSON.parse(new TextDecoder().decode(payload)) as Record<string, unknown>;
         void (async () => {
           if (req.mac !== await theirs.computePairingMac(req, macKey)) return;
-          const response = { v: 1, type: "tc-did-pair:response", nonce: req.nonce, delegation };
+          const response = { v: 2, type: "tc-did-pair:response", nonce: req.nonce, grants };
           handler?.(0, "mistl", new TextEncoder().encode(JSON.stringify({ ...response, mac: await theirs.computePairingMac(response, macKey) })));
         })();
       },
     };
-    const theirNode: TheirNode = node, ourNode: OurNode = theirNode;
-    expect(await ours.requestDelegation({ code: CODES[0], leaf: leaf.did, app: "example", createNode: () => theirNode, resendIntervalMs: 60_000 })).toEqual(delegation);
-    expect(await theirs.requestDelegation({ code: CODES[0], leaf: leaf.did, app: "example", createNode: () => ourNode, resendIntervalMs: 60_000 })).toEqual(delegation);
+    const theirNode: TheirNode = node;
+    expect(await ours.requestGrants({ code: CODES[0], leaf: leaf.did, app: "example", createNode: () => theirNode, resendIntervalMs: 60_000 })).toEqual(grants);
   });
 });

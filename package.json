@@ -44,6 +44,10 @@
       "types": "./dist/identity/index.d.ts",
       "default": "./dist/identity/index.js"
     },
+    "./auth": {
+      "types": "./dist/auth/index.d.ts",
+      "default": "./dist/auth/index.js"
+    },
     "./peer": {
       "types": "./dist/peer.d.ts",
       "default": "./dist/peer.js"

@@ -22,7 +22,8 @@
 | **1 ページに 1 ノード** | アプリの各部で 1 つの MistNode を共有。ルームのリースとルームごとのイベント振り分けを提供 |
 | **発見の共有** | アプリ群のシグナリング設定を使うことで、同じアプリ群のアプリ同士が互いのピアを発見する |
 | **通知バス** | localStorage、BroadcastChannel、window イベントを使った同一オリジン内の publish/subscribe |
-| **DID アイデンティティ** | 1 つの Ed25519 `did:key` をアプリ間で共有し、デバイスへの委任とコードによるペアリングに対応 |
+| **DID アイデンティティ** | 1 つの Ed25519 `did:key` をアプリ間で共有し、コードによる端末のペアリングに対応 |
+| **権限** | 用途・資源・期限を限った権限（Grant）、サーバー不要の失効、`peer.person` / `peer.can` |
 | **ピア証明** | DID をルームとトランスポートのピア ID に紐づけ、トランスポートから報告された情報と照合して検証 |
 | **導入は 1 つだけ** | 組み合わせを検証した版の mistlib、mistai、mistvault、mistsign、mistlib-mcp が mistseed と一緒に入る |
 | **公開ロビー** | ゲームの公開部屋を一覧にし、参加者の席を確保する。ゲームサーバーは不要 |
@@ -149,23 +150,44 @@ const createNode = createSharedNodeScope(id => {
 
 `await nodeStorageBackend({ retrieve? })` は共有ノード経由で `storage_add`/`storage_get` を提供し、利用できなければ `undefined` を返す。独自の `retrieve(cid)` ではアプリのダウンロードキューを使ってもよい。永続化したアイデンティティには秘密鍵が含まれる。同一オリジンのストレージの信頼境界内に留め、その CID やレコードを通知バスや wire 上に決して流さないこと。
 
-`pairWithDevice({ code, leaf, app, timeoutMs?, createNode? })` はルート鍵を持つデバイス（例: `mistl key pair`）との did-delegation.md のペアリング交換を行い、`leaf` に対する委任を検証して保存し、返す。`createNode` の既定値は `createSharedMistaiNode`。`pairWithMistl` はエイリアスである。`pairingError(error)` は失敗を `"code" | "timeout" | "rejected" | "network" | "failed"` に対応づける。
+`pairWithDevice({ code, leaf, app, use?, timeoutMs?, createNode? })` はルート鍵を持つデバイス（例: `mistl key pair`）とペアリングし、`leaf` に対する [Grant](docs/auth.md) を検証して保存し、返す。`use` は求める用途で、既定は `chat`、`profile`、`ai`、`escrow`。`createNode` の既定値は `createSharedMistaiNode`。`pairWithMistl` はエイリアスである。`pairingError(error)` は失敗を `"code" | "timeout" | "rejected" | "network" | "failed"` に対応づける。
 
-`./identity` は `did-identity.md` と `did-delegation.md` の正規の TypeScript 実装である。`@tik-choco/mistai/identity`（双方向を互換性テストでカバーしている）および mistl の Rust 移植版と wire 互換である。同じ名前、シグネチャ、ストレージキー、エラーコードをエクスポートする:
+`./identity` は `did-identity.md` の正規の TypeScript 実装である。DID と署名の部品は、`@tik-choco/mistai/identity`（双方向を互換性テストでカバーしている）および mistl の Rust 移植版と wire 互換である:
 
 - did:key — `createDidIdentity`, `parseStoredDidIdentity`, `publicDidIdentity`, `signStringWithDidIdentity`, `verifyStringWithDid`, `publicKeyMultibaseFromEd25519`, `didKeyFromEd25519PublicKey`, `didKeyFromPublicKeyMultibase`, `ed25519PublicKeyFromDidKey`, `isEd25519DidKey`; 型 `DidIdentity`, `PublicDidIdentity`。
-- 委任 — `DelegationV1`, `delegationSigningPayload`, `signDelegation`, `verifyDelegation`, `parseDelegation`, `stableStringify`。
-- 共有ストア（localStorage `tc-shared-did-delegation-v1`） — `SHARED_DELEGATION_KEY`, `loadDelegation`, `saveDelegation`, `clearDelegation`, `loadDelegationFor`, `subscribeDelegation`。
-- 署名付き wire — `signWireWithDelegation`, `verifyWire`, `resolveWireSender`, `ResolvedSender`。
-- ペアリング — `normalizePairingCode`, `formatPairingCode`, `generatePairingCode`, `pairingRoomId`, `pairingMacKey`, `computePairingMac`, `requestDelegation`, `RequestDelegationOptions`, `PairRequest`, `PairResponse`, `PairError`。失敗は `IdentityError` で、`code` は `INVALID_PAIRING_CODE`、`PAIRING_TIMEOUT`、`PAIRING_REJECTED`（相手側のコードは `details.code`）、`PAIRING_INVALID_DELEGATION`、`JOIN_FAILED` のいずれか。
+- 旧形式の委任（読み取り専用） — `DelegationV1`, `delegationSigningPayload`, `verifyDelegation`, `parseDelegation`, `SHARED_DELEGATION_KEY`, `loadDelegation`, `clearDelegation`。端末を root 本人として扱う根拠にはならない。[変更点](docs/auth.md#delegationv1-is-not-accepted) を参照。
+- 正規の文字列化 — `stableStringify`。
+- 署名付き wire — `signWire`, `verifyWire`, `resolveWireSender`, `ResolvedSender`。
+- ペアリング — `normalizePairingCode`, `formatPairingCode`, `generatePairingCode`, `pairingRoomId`, `pairingMacKey`, `computePairingMac`, `requestGrants`, `RequestGrantsOptions`, `PairRequest`, `PairResponse`, `PairError`。失敗は `IdentityError` で、`code` は `INVALID_PAIRING_CODE`、`PAIRING_TIMEOUT`、`PAIRING_REJECTED`（相手側のコードは `details.code`）、`PAIRING_INVALID_GRANT`、`JOIN_FAILED` のいずれか。
 
-`stableStringify` はロケールに関係なく、キーを UTF-16 のコード単位順に並べる。0.4.1 までは `localeCompare` を使っていたため、同じ位置で大文字・小文字や記号が異なるキー（`updatedAt` と `updated_at`、`dataUrl` と `database` など）では順序が変わり、そのような wire の署名は新旧の版の間で検証に失敗する。委任とペアリングの形式は影響を受けない。`ed25519PublicKeyFromDidKey`、`isEd25519DidKey` と、それらを使う処理は、正規でない符号化の公開鍵と位数の小さい公開鍵を拒否する。
+`stableStringify` はロケールに関係なく、キーを UTF-16 のコード単位順に並べる。0.4.1 までは `localeCompare` を使っていたため、同じ位置で大文字・小文字や記号が異なるキー（`updatedAt` と `updated_at`、`dataUrl` と `database` など）では順序が変わり、そのような wire の署名は新旧の版の間で検証に失敗する。ペアリングの形式は影響を受けない。`ed25519PublicKeyFromDidKey`、`isEd25519DidKey` と、それらを使う処理は、正規でない符号化の公開鍵と位数の小さい公開鍵を拒否する。
 
 ## `./peer`
 
-`signPeerProof(identity, { room, peerId, context?, delegation? })` は紐づけに署名する。`verifyPeerProof(proof, { room, peerId, contexts? })` は `{ did, leaf }` または `null` を返す。メッセージ内で申告された ID ではなく、実際のルームとトランスポートから得た送信元 ID を使うこと。`parseWireDelegation` は制限内の委任フィールドを取り出す。`proofDid` はローカルで生成され、すでに検証済みの委任に使う。`attachProof(profile, proof, { maxBytes? })` は結合した JSON が既定の 7,800 バイトの上限を超えると、委任だけを落とす。[ピア証明の仕様](docs/peer-proof.md) を参照。
+`signPeerProof(identity, { room, peerId, context? })` は紐づけに署名する。`verifyPeerProof(proof, { room, peerId, contexts? })` は `{ did, leaf }` または `null` を返す。メッセージ内で申告された ID ではなく、実際のルームとトランスポートから得た送信元 ID を使うこと。どちらも署名した DID で、受け取った証明に付いた旧形式の委任は無視する。証明は、見た人なら誰でも再び提示できる。新しいコードでは、認証済みセッションと [`./auth`](#auth) を使うこと。`attachProof(profile, proof, { maxBytes? })` は結合した JSON が既定の 7,800 バイトの上限を超えると、旧形式の委任を落とす。[ピア証明の仕様](docs/peer-proof.md) を参照。
 
 移行時は従来のコンテキストで署名し、受け入れるコンテキストを明示的に列挙すること（例: `contexts: ["mistseed/peer-did/v1", "tc-linkai/peer-did/v1"]`）。ルートエントリ（`@tik-choco/mistseed`）は全サブパスを再エクスポートする。
+
+## `./auth`
+
+相手が誰で、何をしてよいかを判断する。形式、メッセージ、上限は [docs/auth.md](docs/auth.md) に書いてある。草案の段階で、mistl と mistai はまだ対応していない。
+
+```ts
+import { createPeer, issueGrant, loadGrantFor, StateStore } from "@tik-choco/mistseed/auth";
+
+const store = new StateStore([myDid]);
+const peer = createPeer(roomId, { did: purpose => sessions.get(peerId, purpose)?.did }, {
+  self: myDid, store, allow: person => friends.has(person),
+});
+if (peer.can("chat")) show(peer.person, text);
+```
+
+- `createPeer(room, sessions, policy)` は `person`、`holder`、`can(use, act?, res?)`、`present(grant)` を持つ。`sessions.did(purpose)` は、認証済みセッションで確かめた DID を返すこと。セッション自体は mistseed に含まれない。セッションが無ければ `person` は未定義、`can` は偽になる。
+- `issueGrant(signer, { aud, rel, use, act?, res, nbf?, ttlMs?, par?, to?, lim? })` は、自分の端末（`rel: "device"`）かほかの人（`"guest"`）への Grant に署名する。`verifyGrant(raw, request, store)` は検証し、通らなければ `AuthError` を投げる。資源は `grantResource(...segments)` で書く。操作と期限は `GRANT_PURPOSES` にある。期限は最長 14 日、`tunnel` と `agreement` は 24 時間。
+- `saveGrants`、`loadGrantFor(leaf, use, { res? })`、`grantsToRenew`、`subscribeGrants`、`clearGrants` は、このブラウザが受け取った Grant を扱う。
+- `StateStore` は、知っている root の状態記録（端末、失効、root の引き継ぎ）を保存する。作成には `issueState`、`issueSuccession`、`nextRootCommitment`、`mistsignRevocation` を使う。
+- `createAuthGossip` は確立済みのセッションで記録と Grant を交換し、`createStatePublisher` は自分の記録を新しく保つ。
+- `createSessionMemory()` は、セッションを使う相手を覚える。その相手を名乗る未認証のメッセージを捨てるために使う。
 
 ## `./avatar`
 
@@ -193,9 +215,9 @@ const createNode = createSharedNodeScope(id => {
 mistl などの tc アプリと共有する署名付き JSON の [TC Signed Envelope v2](https://github.com/tik-choco-lab/protocol/blob/main/docs/data-contracts/docs/signed-envelope-v2.md)。mistlib-web は不要。
 
 - `parseStrictJson(text | bytes)` は不正な UTF-8、BOM、重複キー、孤立サロゲート、安全な整数以外の数値を拒否する。`canonicalJson(value)` はキーを UTF-16 コード単位順に並べる。失敗は `reason` 付きの `StrictJsonError`。
-- `signEnvelope(signer, { kind: "record" | "peer", ... })` は `DidIdentity` / `DidSigner`、任意の `DelegationV1` を受け取り、peer の `nonce` を生成する。`envelopeSigningBytes(envelope)` は `tc-signed-envelope/v2\n` + `signature` を除いた正規 JSON。
-- `verifyEnvelope(raw, context)` はサイズ、厳密パース、スキーマ、ルーム/送信元/宛先/鮮度または record の未来時刻、署名、委譲（record は `ts`、peer は `now` で評価）、再送の順に検査し、`{ ok: true, leaf, person, delegated, envelope, digest }` か `{ ok: false, reason }` を返す。無効な委譲を leaf に縮退させない。`type` ごとの認可はアプリ側で行う。
-- `createNonceCache({ capacity })`: `admit(envelope, now)` は認可後にだけ呼ぶ。容量不足時は有効なエントリを捨てずに新規を拒否する。`recordDigest(envelope)` と `compareRecords(a, b)` は `(rev, ts, digest)` のマージ順序。サイズ上限は `PEER_ENVELOPE_MAX_BYTES`、`RECORD_ENVELOPE_MAX_BYTES`、`ENVELOPE_ID_MAX_BYTES`、`ENVELOPE_DELEGATION_MAX_BYTES`。
+- `signEnvelope(signer, { kind: "record" | "peer", ... })` は `DidIdentity` / `DidSigner`、任意の端末用 `grant` を受け取り、peer の `nonce` を生成する。`envelopeSigningBytes(envelope)` は `tc-signed-envelope/v2\n` + `signature` を除いた正規 JSON。
+- `verifyEnvelope(raw, context)` はサイズ、厳密パース、スキーマ、ルーム/送信元/宛先/鮮度または record の未来時刻、署名、Grant（record は `ts`、peer は `now` で評価）、再送の順に検査し、`{ ok: true, leaf, person, delegated, legacyDelegation, envelope, digest }` か `{ ok: false, reason }` を返す。無効な Grant を leaf に縮退させない。Grant 付きのエンベロープには `context.grants: { store, verifier?, request(envelope) }` が要る。`request` は、そのエンベロープが表す用途・操作・資源を返す。本人は `envelope.personId` ではなく `person` で見る。`type` ごとの認可はアプリ側で行う。
+- `createNonceCache({ capacity })`: `admit(envelope, now)` は認可後にだけ呼ぶ。容量不足時は有効なエントリを捨てずに新規を拒否する。`recordDigest(envelope)` と `compareRecords(a, b)` は `(rev, ts, digest)` のマージ順序。サイズ上限は `PEER_ENVELOPE_MAX_BYTES`、`RECORD_ENVELOPE_MAX_BYTES`、`ENVELOPE_ID_MAX_BYTES`、`ENVELOPE_GRANT_MAX_BYTES`、`ENVELOPE_DELEGATION_MAX_BYTES`。
 
 プロトコルの言語間テストベクターは `npm run sync-vectors`（比較のみは `-- --check`）でコピーし、`npm test` で実行する。v1 の wire と peer proof は変更しない。
 
@@ -209,9 +231,9 @@ mistl などの tc アプリと共有する署名付き JSON の [TC Signed Enve
 
 本文検証だけではエンベロープを認可できないため、署名付きメッセージ用ヘルパーを使う（いずれも mistlib-web 不要）。
 
-- `buildProfileEnvelope(signer, { personId?, delegation?, previous?, body, now })` は本文を検証し、次の `tc:profile` レコード（`recordId = personId`、`op: "put"`、`rev`/`updatedAt` は `nextProfileRevision`）に署名する。不正な本文や署名込み 7,800 UTF-8 バイト超は `ProfileError`（`reason` は本文の理由または `"profile-size"`）、構造上の問題は `EnvelopeError`。連続更新は `previous: { rev: envelope.rev, body: envelope.body }` を渡す。
-- `buildAvatarMessage(signer, { roomId, peerId, toPeerId?, body, delegation?, now })` は `validateAvatarBody` 後にルーム束縛の `tc:avatar` peer メッセージに署名する。
-- `acceptProfileRecord(raw, { now?, isKnownDigest? })` / `acceptAvatarMessage(raw, { roomId, senderPeerId, selfPeerId, now?, nonces? })` は `verifyEnvelope` の後にアプリ規則を適用し、`verifyEnvelope` の成功オブジェクトに検証済み `body` を加えて返す。失敗は `{ ok: false, reason }`（エンベロープの理由、`profile-authorisation` / `profile-size` / `avatar-authorisation` / `type`、または本文の理由）。`acceptProfileEnvelope(raw, context)` は `type` で両チャネルを扱う。nonce・digest の登録は適用後に呼び出し側が行う（`nonces.admit(envelope)`）。
+- `buildProfileEnvelope(signer, { personId?, grant?, previous?, body, now })` は本文を検証し、次の `tc:profile` レコード（`recordId = personId`、`op: "put"`、`rev`/`updatedAt` は `nextProfileRevision`）に署名する。不正な本文や署名込み 7,800 UTF-8 バイト超は `ProfileError`（`reason` は本文の理由または `"profile-size"`）、構造上の問題は `EnvelopeError`。連続更新は `previous: { rev: envelope.rev, body: envelope.body }` を渡す。
+- `buildAvatarMessage(signer, { roomId, peerId, toPeerId?, body, grant?, now })` は `validateAvatarBody` 後にルーム束縛の `tc:avatar` peer メッセージに署名する。
+- `acceptProfileRecord(raw, { now?, isKnownDigest?, grants? })` / `acceptAvatarMessage(raw, { roomId, senderPeerId, selfPeerId, now?, nonces?, grants? })` は `verifyEnvelope` の後にアプリ規則を適用し、`verifyEnvelope` の成功オブジェクトに検証済み `body` を加えて返す。失敗は `{ ok: false, reason }`（エンベロープの理由、`profile-authorisation` / `profile-size` / `avatar-authorisation` / `type`、または本文の理由）。`acceptProfileEnvelope(raw, context)` は `type` で両チャネルを扱う。nonce・digest の登録は適用後に呼び出し側が行う（`nonces.admit(envelope)`）。
 - `publishSharedProfile(cid)` / `readSharedProfile()` / `subscribeSharedProfile(callback)` は共有バスの `user-profile` トピック（localStorage キー `tc-shared-user-profile-v1`、`meta: {}`）を使う。CID は最新の署名済み `tc:profile` エンベロープ JSON のもので、保存と検証は呼び出し側が行う。バスの `from` / `updatedAt` は認証にならない。末尾に任意の `{ bus?, app? }` を取る。
 
 VRM ref はルームに束縛された peer メッセージでのみ送り、`user-profile` バスや中継レコードには載せない。
@@ -242,7 +264,7 @@ const result = await verifyAchievements(signed); // { ok: true, person, record, 
 - `trackPlayTime()` はページが表示されている間だけ計測し、計測を止める関数を返す。15 秒ごとと、ページが隠れたとき・閉じたときに保存する。
 - `unlock(id)` は `"unlocked"`、`"already-unlocked"`、`"not-saved"` のいずれかを返し、最初の解除時刻を保つ。保存するのは ID だけで、名前やアイコンはアプリが持つ。
 - `read()` は `{ v, app, playMs, updatedAt, achievements: [{ id, unlockedAt }] }` を返す。`listAchievementRecords()` は同一オリジンの全アプリの記録を返す。
-- `signAchievements(signer, record, { delegation?, now? })` は署名済みエンベロープを返す。`verifyAchievements(raw, { now? })` は受け取った JSON を検証する。`person` が想定した DID と一致するかは呼び出し側で比べる。
+- `signAchievements(signer, record, { grant?, now? })` は署名済みエンベロープを返す。`verifyAchievements(raw, { now?, grants? })` は受け取った JSON を検証する。`person` が想定した DID と一致するかは呼び出し側で比べる。
 
 ## `./lobby`
 
@@ -269,7 +291,7 @@ if (seat.ok) acquireRoom(seat.roomId); // 続けて signPeerProof(identity, { ro
 ```
 
 - ロビーを開くと見知らぬ相手と直接つながり、IP アドレスを知られうる。公開部屋を探すことを本人が選んだあとにだけ開くこと。`host()` を呼ぶまでは何も告知しない。
-- `openLobby({ app, version?, signer, delegation?, isBlocked?, onChange?, transport? })` は共有ノードでロビーに入る。`app`、`version`、MistLib エンジンの版が同じプレイヤーだけが出会う。`isBlocked(did)` が true を返した相手は、部屋を隠し、参加の申し込みを断る。
+- `openLobby({ app, version?, signer, grant?, store?, isBlocked?, onChange?, transport? })` は共有ノードでロビーに入る。`app`、`version`、MistLib エンジンの版が同じプレイヤーだけが出会う。`isBlocked(did)` が true を返した相手は、部屋を隠し、参加の申し込みを断る。
 - `rooms()` は他の人の部屋を `{ id, host, hostPeerId, mode, title, capacity, open, lastSeenAt }[]` で返す。`title` は信頼できない文字列である。最後の告知から 35 秒で一覧から消える。
 - `host({ capacity, mode?, title?, holdMs? })` は部屋を 1 つ告知する。`capacity`（2〜64）は立てた本人を含む。`{ id, roomId, seats(), claim(player), release(peerId), close() }` を返す。席は `claim()` で参加者を確定するまで、既定で 30 秒だけ確保される。参加者が抜けたら `release()`、試合を始めたら `close()` を呼ぶ。確保済みの席は `close()` のあとも確定できる。
 - `join(room, { timeoutMs? })` は `{ ok: true, roomId, host, hostPeerId, holdMs }` か `{ ok: false, reason }` を返す。`reason` は `"full"`、`"closed"`、`"refused"`、`"timeout"`、`"lobby-closed"` のいずれか。
@@ -288,10 +310,11 @@ if (seat.ok) acquireRoom(seat.roomId); // 続けて signPeerProof(identity, { ro
 | `./bus` | `SHARED_BUS.md` v1: localStorage `tc-shared-<topic>-v1`、BroadcastChannel `tc-shared-bus-v1`、window イベント `tc-shared-bus-local-update` |
 | `./manifest` | `app-manifest.md` v1: localStorage `tc-app-manifest:<app>` |
 | `./identity` | `did-identity.md`: localStorage `tc-shared-did-identity-cid-v1` と `${app}-did-identity-v1`。mistlib のレコードは `tc-shared` という名前で保存。移行時は下記 6 つの旧キーを読む。[`docs/identity-key-store.md`](docs/identity-key-store.md) v1（mistseed 独自の新規仕様）: IndexedDB `tc-shared-did-keys` v1、localStorage `${app}-did-public-v1` と `tc-shared-did-public-v1` |
-| `./identity` のペアリング | `did-delegation.md` v1: `tc-shared-did-delegation-v1`（localStorage）とコードから導出したペアリング用ルーム `tc-did-pair-…` |
-| `./peer` | `did-identity.md` のルームとトランスポートのピアに紐づく証明。コンテキストを一般化。委任 v1。ストレージなし |
+| `./identity` のペアリング | [`docs/auth.md`](docs/auth.md#pairing-version-2) のペアリング v2。コードから導出したルーム `tc-did-pair-…` を使う。旧形式の `tc-shared-did-delegation-v1`（localStorage）は読み取りと消去だけ |
+| `./peer` | `did-identity.md` のルームとトランスポートのピアに紐づく証明。コンテキストを一般化。ストレージなし |
+| `./auth` | protocol の Grant v1 と状態記録 v1（草案）、[`docs/auth.md`](docs/auth.md): localStorage `tc-shared-did-grants-v1`、`mistseed-auth-sessions-v1`。mistlib-web 不要 |
 | `./avatar/library` | `vrm-avatar-v1.md`: IndexedDB `tc-vrm-library` v1（`models`、`metadata`、`keys`、`aliases`）。mistlib-web 不要 |
-| `./envelope` | `signed-envelope-v2.md`: 署名ドメイン `tc-signed-envelope/v2`、正規 JSON、DelegationV1。ストレージなし、mistlib-web 不要 |
+| `./envelope` | `signed-envelope-v2.md`: 署名ドメイン `tc-signed-envelope/v2`、正規 JSON、フィールド `grant`。ストレージなし、mistlib-web 不要 |
 | `./profile` / `./profile/image` | `user-profile-v2.md`: `tc:profile` / `tc:avatar` 本文、CID 参照画像。新規ストレージキーなし |
 | `./achievements` | [`docs/achievements.md`](docs/achievements.md) v1（mistseed 独自の新しい仕様）: localStorage `tc-shared-achievements-v1:<app>`、エンベロープの type `mistseed:achievements`。mistlib-web 不要 |
 | `./lobby` | [`docs/lobby.md`](docs/lobby.md) v1（mistseed 独自の新しい仕様）: ルーム `mistseed/lobby/v1/…` と `mistseed/match/v1/…`、エンベロープの type `mistseed:lobby-*`。ストレージなし |

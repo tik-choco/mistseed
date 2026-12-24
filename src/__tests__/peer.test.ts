@@ -1,5 +1,6 @@
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import { createDidIdentity, signDelegation, verifyStringWithDid, type DidIdentity } from "../identity/index.js";
+import { signDelegation } from "./legacy-delegation.js";
+import { createDidIdentity, verifyStringWithDid, type DidIdentity } from "../identity/index.js";
 import { attachProof, DEFAULT_PROOF_MAX_BYTES, parseWireDelegation, PEER_DID_CONTEXT, peerDidPayload, proofDid, signPeerProof, verifyPeerProof, type PeerDidProof } from "../peer.js";
 
 const room = "test-room", peerId = "test-peer", binding = { room, peerId }, legacy = "tc-linkai/peer-did/v1";
@@ -83,24 +84,12 @@ describe("peer DID proof", () => {
   });
 });
 
-describe("peer delegation", () => {
-  it("resolves a valid delegation to the root and retains the leaf", async () => {
-    const delegation = await signDelegation(other, identity.did), signed = await signPeerProof(identity, { ...binding, delegation });
-    expect(signed.delegation).toEqual(delegation); expect(proofDid(signed)).toBe(other.did);
-    expect(await verifyPeerProof({ ...signed, label: "Example" }, binding)).toEqual({ did: other.did, leaf: identity.did });
-    expect(await verifyPeerProof(signed, { ...binding, peerId: "wrong" })).toBeNull();
-  });
-
-  it("degrades to the leaf for expired, foreign, tampered, oversized or malformed delegations", async () => {
-    const third = await createDidIdentity(), expired = await signDelegation(other, identity.did, { now: Date.now() - 90 * 864e5, ttlMs: 864e5 });
-    const foreign = await signDelegation(other, third.did), good = await signDelegation(other, identity.did);
-    const expected = { did: identity.did, leaf: identity.did };
-    for (const delegation of [expired, foreign, { ...good, root: third.did }, { ...good, sig: good.sig.slice(1) }, { ...good, root: "r".repeat(129) }, "x", [], { v: 2 }, null]) {
-      expect(await verifyPeerProof({ ...proof, delegation }, binding)).toEqual(expected);
-    }
-    const hostile = { ...proof, get delegation() { throw new Error("blocked"); } };
-    expect(await verifyPeerProof(hostile, binding)).toEqual(expected);
-    expect(proofDid(await signPeerProof(identity, { ...binding, delegation: foreign }))).toBe(identity.did);
+describe("old peer delegation", () => {
+  it("never makes the signer anyone else", async () => {
+    const good = await signDelegation(other, identity.did), expected = { did: identity.did, leaf: identity.did };
+    for (const delegation of [good, { ...good, sig: "x" }, "x", null]) expect(await verifyPeerProof({ ...proof, delegation }, binding)).toEqual(expected);
+    expect(proofDid({ ...proof, delegation: good })).toBe(identity.did);
+    expect(await signPeerProof(identity, binding)).not.toHaveProperty("delegation");
   });
 
   it("enforces the original bounded wire delegation shape and ignores extra fields", () => {
@@ -114,7 +103,7 @@ describe("peer delegation", () => {
 
 describe("attachProof", () => {
   it("preserves proofs under the size cap, dropping only delegation over it", async () => {
-    const delegation = await signDelegation(other, identity.did), signed = await signPeerProof(identity, { ...binding, delegation });
+    const delegation = await signDelegation(other, identity.did), signed = { ...await signPeerProof(identity, binding), delegation };
     expect(DEFAULT_PROOF_MAX_BYTES).toBe(7800);
     expect(attachProof({ name: "Example" }, signed)).toEqual({ name: "Example", ...signed });
     const big = attachProof({ portrait: "a".repeat(7600) }, signed);

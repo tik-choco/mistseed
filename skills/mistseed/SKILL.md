@@ -25,8 +25,9 @@ This is the only install. mistlib, mistai, mistvault, mistsign and mistlib-mcp a
 | --- | --- |
 | Shared node, rooms, messages | `@tik-choco/mistseed/node` |
 | Shared DID with storage and device pairing | `@tik-choco/mistseed/identity` |
-| DID, signing, delegation only | `@tik-choco/mistseed/identity/core` |
+| DID and signing only | `@tik-choco/mistseed/identity/core` |
 | Peer proofs, signed envelopes, profiles | `./peer`, `./envelope`, `./profile` |
+| Grants, revocation, `peer.person` / `peer.can` | `./auth` (read [docs/auth.md](../../docs/auth.md) first) |
 | VRM library and conditions of use | `./avatar/library` |
 | Play time and achievements (self-reported, not proof) | `./achievements` |
 | Public room list and seats for games | `./lobby` (read [docs/lobby.md](../../docs/lobby.md) first) |

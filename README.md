@@ -22,7 +22,8 @@ English · [日本語](README.ja.md) · [简体中文](README.zh.md)
 | **One node per page** | Every part of an app shares a single MistNode, with room leases and per-room event routing |
 | **Shared discovery** | The family's signaling settings, so apps in the family find each other's peers |
 | **Notification bus** | Same-origin publish/subscribe over localStorage, BroadcastChannel and window events |
-| **DID identity** | One Ed25519 `did:key` shared across apps, with device delegation and code-based pairing |
+| **DID identity** | One Ed25519 `did:key` shared across apps, with code-based pairing of devices |
+| **Permissions** | Grants limited by purpose, resource and time, revocation without a server, and `peer.person` / `peer.can` |
 | **Peer proofs** | Bind a DID to a room and transport peer ID, verified against what the transport reports |
 | **One install** | mistlib, mistai, mistvault, mistsign and mistlib-mcp come with mistseed at versions tested together |
 | **Public lobby** | List a game's public rooms and hold seats for guests, without a game server |
@@ -154,25 +155,46 @@ Choose the entry point according to your needs:
 
 `await nodeStorageBackend({ retrieve? })` supplies `storage_add`/`storage_get` through the shared node, returning `undefined` if unavailable. A custom `retrieve(cid)` can use an application's download queue. The persisted identity contains the private key: keep it within the same-origin storage trust boundary; never put its CID or record on the notification bus or on the wire.
 
-`pairWithDevice({ code, leaf, app, timeoutMs?, createNode? })` runs the did-delegation.md pairing exchange with a device holding the root key (for example `mistl key pair`), verifies the delegation for `leaf`, saves it and returns it. `createNode` defaults to `createSharedMistaiNode`. `pairWithMistl` is an alias. `pairingError(error)` maps failures to `"code" | "timeout" | "rejected" | "network" | "failed"`.
+`pairWithDevice({ code, leaf, app, use?, timeoutMs?, createNode? })` pairs with the device that holds the root key (for example `mistl key pair`), verifies the [grants](docs/auth.md) for `leaf`, saves them and returns them. `use` lists the purposes to ask for; the default is `chat`, `profile`, `ai` and `escrow`. `createNode` defaults to `createSharedMistaiNode`. `pairWithMistl` is an alias. `pairingError(error)` maps failures to `"code" | "timeout" | "rejected" | "network" | "failed"`.
 
-`./identity/core` contains the canonical TypeScript implementation of `did-identity.md` and `did-delegation.md`. Its DID identity, delegation and pairing primitives are wire-compatible with `@tik-choco/mistai/identity` (a compatibility test covers both directions) and with mistl's Rust port:
+`./identity/core` contains the canonical TypeScript implementation of `did-identity.md`. Its DID and signing primitives are wire-compatible with `@tik-choco/mistai/identity` (a compatibility test covers both directions) and with mistl's Rust port:
 
 - did:key — `createDidIdentity`, `parseStoredDidIdentity`, `publicDidIdentity`, `signStringWithDidIdentity`, `verifyStringWithDid`, `publicKeyMultibaseFromEd25519`, `didKeyFromEd25519PublicKey`, `didKeyFromPublicKeyMultibase`, `ed25519PublicKeyFromDidKey`, `isEd25519DidKey`; types `DidIdentity`, `PublicDidIdentity`.
-- Delegation — `DelegationV1`, `delegationSigningPayload`, `signDelegation`, `verifyDelegation`, `parseDelegation`, `stableStringify`.
-- Shared store (localStorage `tc-shared-did-delegation-v1`) — `SHARED_DELEGATION_KEY`, `loadDelegation`, `saveDelegation`, `clearDelegation`, `loadDelegationFor`, `subscribeDelegation`.
-- Signed wire — `signWireWithDelegation`, `verifyWire`, `resolveWireSender`, `ResolvedSender`.
-- Pairing — `normalizePairingCode`, `formatPairingCode`, `generatePairingCode`, `pairingRoomId`, `pairingMacKey`, `computePairingMac`, `requestDelegation`, `RequestDelegationOptions`, `PairRequest`, `PairResponse`, `PairError`. Failures are `IdentityError`s with `code` `INVALID_PAIRING_CODE`, `PAIRING_TIMEOUT`, `PAIRING_REJECTED` (remote code in `details.code`), `PAIRING_INVALID_DELEGATION` or `JOIN_FAILED`.
+- Old delegations, read only — `DelegationV1`, `delegationSigningPayload`, `verifyDelegation`, `parseDelegation`, `SHARED_DELEGATION_KEY`, `loadDelegation`, `clearDelegation`. They no longer make a device act for its root; see [what changed](docs/auth.md#delegationv1-is-not-accepted).
+- Canonical text — `stableStringify`.
+- Signed wire — `signWire`, `verifyWire`, `resolveWireSender`, `ResolvedSender`.
+- Pairing — `normalizePairingCode`, `formatPairingCode`, `generatePairingCode`, `pairingRoomId`, `pairingMacKey`, `computePairingMac`, `requestGrants`, `RequestGrantsOptions`, `PairRequest`, `PairResponse`, `PairError`. Failures are `IdentityError`s with `code` `INVALID_PAIRING_CODE`, `PAIRING_TIMEOUT`, `PAIRING_REJECTED` (remote code in `details.code`), `PAIRING_INVALID_GRANT` or `JOIN_FAILED`.
 
-`stableStringify` sorts keys by UTF-16 code unit, whatever the locale. Up to 0.4.1 it used `localeCompare`, which gives another order for keys that differ in case or punctuation at the same position (`updatedAt` and `updated_at`, `dataUrl` and `database`); signatures over such wires do not verify across the two versions. The delegation and pairing formats are not affected. `ed25519PublicKeyFromDidKey`, `isEd25519DidKey` and everything built on them reject non-canonical and small-order public keys.
+`stableStringify` sorts keys by UTF-16 code unit, whatever the locale. Up to 0.4.1 it used `localeCompare`, which gives another order for keys that differ in case or punctuation at the same position (`updatedAt` and `updated_at`, `dataUrl` and `database`); signatures over such wires do not verify across the two versions. The pairing format is not affected. `ed25519PublicKeyFromDidKey`, `isEd25519DidKey` and everything built on them reject non-canonical and small-order public keys.
 
-`signStringWithDidIdentity`, `signDelegation`, `signWireWithDelegation` and `./peer`'s `signPeerProof` accept either a `DidIdentity` or a `DidSigner` (also exported as `PeerIdentitySigner`). A signer has a `did` and an async `sign(payload: Uint8Array): Promise<Uint8Array>` method returning a raw 64-byte Ed25519 signature. String payloads are encoded as UTF-8 and signatures remain unpadded base64url. Use `await didSignerFromIdentity(identity)` to reuse a cached, non-extractable private key imported from PKCS8, or `didSignerFromCryptoKey(did, privateKey)` to wrap an existing Ed25519 `CryptoKey` without exporting it. The caller must supply the DID corresponding to the signing key.
+`signStringWithDidIdentity`, `signWire`, `./auth`'s `issueGrant` and `./peer`'s `signPeerProof` accept either a `DidIdentity` or a `DidSigner` (also exported as `PeerIdentitySigner`). A signer has a `did` and an async `sign(payload: Uint8Array): Promise<Uint8Array>` method returning a raw 64-byte Ed25519 signature. String payloads are encoded as UTF-8 and signatures remain unpadded base64url. Use `await didSignerFromIdentity(identity)` to reuse a cached, non-extractable private key imported from PKCS8, or `didSignerFromCryptoKey(did, privateKey)` to wrap an existing Ed25519 `CryptoKey` without exporting it. The caller must supply the DID corresponding to the signing key.
 
 ## `./peer`
 
-`signPeerProof(identity, { room, peerId, context?, delegation? })` signs the binding. `verifyPeerProof(proof, { room, peerId, contexts? })` yields `{ did, leaf }` or `null`; use the real room and transport-supplied sender ID, not IDs claimed in the message. `parseWireDelegation` extracts bounded delegation fields; `proofDid` is for locally produced, previously verified delegations. `attachProof(profile, proof, { maxBytes? })` drops only the delegation when the combined JSON exceeds the default 7,800-byte budget. See [the peer-proof contract](docs/peer-proof.md).
+`signPeerProof(identity, { room, peerId, context? })` signs the binding. `verifyPeerProof(proof, { room, peerId, contexts? })` yields `{ did, leaf }` or `null`; use the real room and transport-supplied sender ID, not IDs claimed in the message. Both are the DID that signed; an old delegation in a received proof is ignored. A proof can be shown again by anyone who saw it, so prefer an authenticated session with [`./auth`](#auth) for new code. `attachProof(profile, proof, { maxBytes? })` drops an old delegation when the combined JSON exceeds the default 7,800-byte budget. See [the peer-proof contract](docs/peer-proof.md).
 
 For migration, sign using your legacy context and list the contexts you accept explicitly (for example `contexts: ["mistseed/peer-did/v1", "tc-linkai/peer-did/v1"]`). The root entry (`@tik-choco/mistseed`) re-exports every subpath.
+
+## `./auth`
+
+Who a peer is and what it may do. Formats, messages and limits are in [docs/auth.md](docs/auth.md). This is a draft: mistl and mistai do not speak it yet.
+
+```ts
+import { createPeer, issueGrant, loadGrantFor, StateStore } from "@tik-choco/mistseed/auth";
+
+const store = new StateStore([myDid]);
+const peer = createPeer(roomId, { did: purpose => sessions.get(peerId, purpose)?.did }, {
+  self: myDid, store, allow: person => friends.has(person),
+});
+if (peer.can("chat")) show(peer.person, text);
+```
+
+- `createPeer(room, sessions, policy)` gives `person`, `holder`, `can(use, act?, res?)` and `present(grant)`. `sessions.did(purpose)` must return the DID proved in an authenticated session, which mistseed does not provide. Without one, `person` is undefined and `can` is false.
+- `issueGrant(signer, { aud, rel, use, act?, res, nbf?, ttlMs?, par?, to?, lim? })` signs a grant for your own device (`rel: "device"`) or another person (`"guest"`). `verifyGrant(raw, request, store)` checks one and throws `AuthError`. `grantResource(...segments)` writes a resource. `GRANT_PURPOSES` lists actions and lifetimes: at most 14 days, 24 hours for `tunnel` and `agreement`.
+- `saveGrants`, `loadGrantFor(leaf, use, { res? })`, `grantsToRenew`, `subscribeGrants` and `clearGrants` handle the grants this browser received.
+- `StateStore` keeps the state records of roots you know: devices, revocations and root succession. `issueState`, `issueSuccession`, `nextRootCommitment` and `mistsignRevocation` create them.
+- `createAuthGossip` exchanges records and grants over sessions you established, and `createStatePublisher` keeps your own record current.
+- `createSessionMemory()` remembers who uses sessions, so that you can drop their unauthenticated messages.
 
 ## `./avatar`
 
@@ -200,9 +222,9 @@ Same-origin IndexedDB library (`tc-vrm-library` v1) for [VRM avatar v1](https://
 [TC Signed Envelope v2](https://github.com/tik-choco-lab/protocol/blob/main/docs/data-contracts/docs/signed-envelope-v2.md) for signed JSON shared with mistl and other tc apps. No mistlib-web dependency.
 
 - `parseStrictJson(text | bytes)` rejects invalid UTF-8, BOMs, duplicate keys, lone surrogates and non-safe-integer numbers; `canonicalJson(value)` sorts keys by UTF-16 code units. Failures are `StrictJsonError`s with a `reason`.
-- `signEnvelope(signer, { kind: "record" | "peer", ... })` accepts a `DidIdentity` or `DidSigner`, an optional `DelegationV1` and generates the peer `nonce`. `envelopeSigningBytes(envelope)` is `tc-signed-envelope/v2\n` + canonical JSON without `signature`.
-- `verifyEnvelope(raw, context)` checks size, strict parse, schema, room/sender/recipient/freshness or the record's future limit, signature, delegation (at the record's `ts` or the peer's `now`) and replay, in that order. It returns `{ ok: true, leaf, person, delegated, envelope, digest }` or `{ ok: false, reason }`; a bad delegation never falls back to the leaf. Authorisation of the `type` is up to the app.
-- `createNonceCache({ capacity })`: call `admit(envelope, now)` only after authorisation; it refuses new entries rather than evicting live ones. `recordDigest(envelope)` and `compareRecords(a, b)` implement the `(rev, ts, digest)` merge order. Size limits are exported as `PEER_ENVELOPE_MAX_BYTES`, `RECORD_ENVELOPE_MAX_BYTES`, `ENVELOPE_ID_MAX_BYTES` and `ENVELOPE_DELEGATION_MAX_BYTES`.
+- `signEnvelope(signer, { kind: "record" | "peer", ... })` accepts a `DidIdentity` or `DidSigner`, an optional device `grant` and generates the peer `nonce`. `envelopeSigningBytes(envelope)` is `tc-signed-envelope/v2\n` + canonical JSON without `signature`.
+- `verifyEnvelope(raw, context)` checks size, strict parse, schema, room/sender/recipient/freshness or the record's future limit, signature, grant (at the record's `ts` or the peer's `now`) and replay, in that order. It returns `{ ok: true, leaf, person, delegated, legacyDelegation, envelope, digest }` or `{ ok: false, reason }`; a bad grant never falls back to the leaf. Envelopes with a grant need `context.grants: { store, verifier?, request(envelope) }`, where `request` returns the purpose, action and resource the envelope stands for. Use `person`, not `envelope.personId`. Authorisation of the `type` is up to the app.
+- `createNonceCache({ capacity })`: call `admit(envelope, now)` only after authorisation; it refuses new entries rather than evicting live ones. `recordDigest(envelope)` and `compareRecords(a, b)` implement the `(rev, ts, digest)` merge order. Size limits are exported as `PEER_ENVELOPE_MAX_BYTES`, `RECORD_ENVELOPE_MAX_BYTES`, `ENVELOPE_ID_MAX_BYTES`, `ENVELOPE_GRANT_MAX_BYTES` and `ENVELOPE_DELEGATION_MAX_BYTES`.
 
 The protocol's cross-language test vectors are copied by `npm run sync-vectors` (`-- --check` to compare) and run by `npm test`. v1 wire and peer proofs are unchanged.
 
@@ -216,9 +238,9 @@ The protocol's cross-language test vectors are copied by `npm run sync-vectors` 
 
 Body validation alone does not authorise an envelope, so use the signed-message helpers (all still without mistlib-web):
 
-- `buildProfileEnvelope(signer, { personId?, delegation?, previous?, body, now })` validates the body and signs the next `tc:profile` record (`recordId = personId`, `op: "put"`, `rev`/`updatedAt` from `nextProfileRevision`). It throws `ProfileError` (`reason` = a body reason or `"profile-size"` for more than 7,800 UTF-8 bytes) or `EnvelopeError`. To chain, pass `previous: { rev: envelope.rev, body: envelope.body }`.
-- `buildAvatarMessage(signer, { roomId, peerId, toPeerId?, body, delegation?, now })` signs a room-bound `tc:avatar` peer message after `validateAvatarBody`.
-- `acceptProfileRecord(raw, { now?, isKnownDigest? })` and `acceptAvatarMessage(raw, { roomId, senderPeerId, selfPeerId, now?, nonces? })` run `verifyEnvelope` and then the application rules, returning the `verifyEnvelope` success object plus the validated `body`, or `{ ok: false, reason }` with an envelope reason or one of `profile-authorisation`, `profile-size`, `avatar-authorisation`, `type`, or a body reason (`ref`, `displayName`, …). `acceptProfileEnvelope(raw, context)` does the same for either channel by `type`. Replay state stays yours: call `nonces.admit(envelope)` / register the digest only after you applied the message.
+- `buildProfileEnvelope(signer, { personId?, grant?, previous?, body, now })` validates the body and signs the next `tc:profile` record (`recordId = personId`, `op: "put"`, `rev`/`updatedAt` from `nextProfileRevision`). It throws `ProfileError` (`reason` = a body reason or `"profile-size"` for more than 7,800 UTF-8 bytes) or `EnvelopeError`. To chain, pass `previous: { rev: envelope.rev, body: envelope.body }`.
+- `buildAvatarMessage(signer, { roomId, peerId, toPeerId?, body, grant?, now })` signs a room-bound `tc:avatar` peer message after `validateAvatarBody`.
+- `acceptProfileRecord(raw, { now?, isKnownDigest?, grants? })` and `acceptAvatarMessage(raw, { roomId, senderPeerId, selfPeerId, now?, nonces?, grants? })` run `verifyEnvelope` and then the application rules, returning the `verifyEnvelope` success object plus the validated `body`, or `{ ok: false, reason }` with an envelope reason or one of `profile-authorisation`, `profile-size`, `avatar-authorisation`, `type`, or a body reason (`ref`, `displayName`, …). `acceptProfileEnvelope(raw, context)` does the same for either channel by `type`. Replay state stays yours: call `nonces.admit(envelope)` / register the digest only after you applied the message.
 - `publishSharedProfile(cid)`, `readSharedProfile()` and `subscribeSharedProfile(callback)` use the `user-profile` topic of the shared bus (localStorage key `tc-shared-user-profile-v1`, `meta: {}`). The CID is that of the latest signed `tc:profile` envelope JSON, which you store and verify yourself; the bus `from`/`updatedAt` prove nothing. Each takes optional `{ bus?, app? }` last.
 
 Keep VRM refs in room-bound peer messages, not the `user-profile` bus topic or relayed records.
@@ -249,7 +271,7 @@ const result = await verifyAchievements(signed); // { ok: true, person, record, 
 - `trackPlayTime()` counts only while the page is visible and returns a function that stops it. It saves every 15 seconds and when the page is hidden or closed.
 - `unlock(id)` returns `"unlocked"`, `"already-unlocked"` or `"not-saved"`, and keeps the first unlock time. Only IDs are stored; titles and icons stay in your app.
 - `read()` returns `{ v, app, playMs, updatedAt, achievements: [{ id, unlockedAt }] }`. `listAchievementRecords()` returns the records of every app on the same origin.
-- `signAchievements(signer, record, { delegation?, now? })` returns a signed envelope. `verifyAchievements(raw, { now? })` checks the received JSON; compare `person` with the DID you expect.
+- `signAchievements(signer, record, { grant?, now? })` returns a signed envelope. `verifyAchievements(raw, { now?, grants? })` checks the received JSON; compare `person` with the DID you expect.
 
 ## `./lobby`
 
@@ -276,7 +298,7 @@ if (seat.ok) acquireRoom(seat.roomId); // then send signPeerProof(identity, { ro
 ```
 
 - Opening a lobby connects to strangers, who can learn the person's IP address. Open it only after the person chose to look for public rooms. Nothing is announced until `host()` is called.
-- `openLobby({ app, version?, signer, delegation?, isBlocked?, onChange?, transport? })` joins the lobby on the shared node. Only players with the same `app`, `version` and MistLib engine meet. `isBlocked(did)` hides that person's rooms and refuses their requests.
+- `openLobby({ app, version?, signer, grant?, store?, isBlocked?, onChange?, transport? })` joins the lobby on the shared node. Only players with the same `app`, `version` and MistLib engine meet. `isBlocked(did)` hides that person's rooms and refuses their requests.
 - `rooms()` returns `{ id, host, hostPeerId, mode, title, capacity, open, lastSeenAt }[]` for other people's rooms. `title` is untrusted text. Rooms leave the list 35 seconds after the last announcement.
 - `host({ capacity, mode?, title?, holdMs? })` announces one room; `capacity` (2–64) includes the host. It returns `{ id, roomId, seats(), claim(player), release(peerId), close() }`. A seat is held for 30 seconds by default until `claim()` confirms the guest. Call `release()` when a guest leaves, and `close()` when the match starts; held seats can still be claimed after that.
 - `join(room, { timeoutMs? })` returns `{ ok: true, roomId, host, hostPeerId, holdMs }` or `{ ok: false, reason }`, where `reason` is `"full"`, `"closed"`, `"refused"`, `"timeout"` or `"lobby-closed"`.
@@ -295,11 +317,12 @@ These modules implement the tik-choco protocol's existing data contracts; no wir
 | `./bus` | `SHARED_BUS.md` v1: localStorage `tc-shared-<topic>-v1`, BroadcastChannel `tc-shared-bus-v1`, window event `tc-shared-bus-local-update` |
 | `./manifest` | `app-manifest.md` v1: localStorage `tc-app-manifest:<app>` |
 | `./identity` | `did-identity.md`: localStorage `tc-shared-did-identity-cid-v1` and `${app}-did-identity-v1`; mistlib record stored under name `tc-shared`. Migration reads the eight legacy keys listed below. [`docs/identity-key-store.md`](docs/identity-key-store.md) v1 (new, specific to mistseed): IndexedDB `tc-shared-did-keys` v1, localStorage `${app}-did-public-v1` and `tc-shared-did-public-v1` |
-| `./identity/core` | `did-identity.md` and `did-delegation.md` v1 primitives: `tc-shared-did-delegation-v1` (localStorage) and the code-derived `tc-did-pair-…` pairing room; no mistlib-web dependency |
-| `./peer` | Room/transport-peer proof from `did-identity.md`, generalized context; delegation v1; no storage |
+| `./identity/core` | `did-identity.md` primitives, pairing v2 of [`docs/auth.md`](docs/auth.md#pairing-version-2) in the code-derived `tc-did-pair-…` pairing room, reading and clearing an old `tc-shared-did-delegation-v1` (localStorage); no mistlib-web dependency |
+| `./peer` | Room/transport-peer proof from `did-identity.md`, generalized context; no storage |
+| `./auth` | Grant v1 and state record v1 of the protocol (drafts), [`docs/auth.md`](docs/auth.md): localStorage `tc-shared-did-grants-v1`, `mistseed-auth-sessions-v1`; no mistlib-web dependency |
 | `./avatar` / `./avatar/core` | TCAV v1: five-byte header as AAD, 12-byte IV, AES-256-GCM ciphertext + tag; unpadded base64url key |
 | `./avatar/library` | `vrm-avatar-v1.md`: IndexedDB `tc-vrm-library` v1 (`models`, `metadata`, `keys`, `aliases`); no mistlib-web dependency |
-| `./envelope` | `signed-envelope-v2.md`: signing domain `tc-signed-envelope/v2`, canonical JSON, DelegationV1; no storage, no mistlib-web dependency |
+| `./envelope` | `signed-envelope-v2.md`: signing domain `tc-signed-envelope/v2`, canonical JSON, field `grant`; no storage, no mistlib-web dependency |
 | `./profile` / `./profile/image` | `user-profile-v2.md`: `tc:profile` and `tc:avatar` bodies, signed record/peer helpers, CID-addressed profile images; storage key only via the `user-profile` bus topic |
 | `./achievements` | [`docs/achievements.md`](docs/achievements.md) v1 (new, specific to mistseed): localStorage `tc-shared-achievements-v1:<app>`, envelope type `mistseed:achievements`; no mistlib-web dependency |
 | `./lobby` | [`docs/lobby.md`](docs/lobby.md) v1 (new, specific to mistseed): rooms `mistseed/lobby/v1/…` and `mistseed/match/v1/…`, envelope types `mistseed:lobby-*`; no storage |
