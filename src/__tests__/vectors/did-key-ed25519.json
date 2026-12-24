@@ -1,0 +1,453 @@
+{
+  "spec": "did:key Ed25519 public key validation v1",
+  "cases": [
+    {
+      "id": "base-point",
+      "publicKeyHex": "5866666666666666666666666666666666666666666666666666666666666666",
+      "input": "did:key:z6MkkQLV92bJ9Frad3fq3yWJzQqc6dpbE4rJWVaRjKCC2wRf",
+      "expected": {
+        "accepted": true
+      }
+    },
+    {
+      "id": "rfc8032-test-1",
+      "publicKeyHex": "d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a",
+      "input": "did:key:z6MktwupdmLXVVqTzCw4i46r4uGyosGXRnR3XjN4Zq7oMMsw",
+      "expected": {
+        "accepted": true
+      }
+    },
+    {
+      "id": "small-order-1-0100-pos",
+      "publicKeyHex": "0100000000000000000000000000000000000000000000000000000000000000",
+      "input": "did:key:z6MkeXATEjyXENzBXBxgC5EHk2JE5aqd7qMGGtDpLUH1e2Sj",
+      "expected": {
+        "accepted": false,
+        "reason": "small-order"
+      }
+    },
+    {
+      "id": "small-order-2-ecff-pos",
+      "publicKeyHex": "ecffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f",
+      "input": "did:key:z6MkvQQfodDS9hpfvSLcFA5f2iCB9tBXk3PE5b1P8VVsjtRt",
+      "expected": {
+        "accepted": false,
+        "reason": "small-order"
+      }
+    },
+    {
+      "id": "small-order-4-0000-pos",
+      "publicKeyHex": "0000000000000000000000000000000000000000000000000000000000000000",
+      "input": "did:key:z6MkeTG3bFFSLYVU7VqhgZxqr6YzpaGrQtFMh1uvqGy1vDnP",
+      "expected": {
+        "accepted": false,
+        "reason": "small-order"
+      }
+    },
+    {
+      "id": "small-order-4-0000-neg",
+      "publicKeyHex": "0000000000000000000000000000000000000000000000000000000000000080",
+      "input": "did:key:z6MkeTG3bFFSLYVU7VqhgZxqr6YzpaGrQtFMh1uvqGy1vDpb",
+      "expected": {
+        "accepted": false,
+        "reason": "small-order"
+      }
+    },
+    {
+      "id": "small-order-8-26e8-pos",
+      "publicKeyHex": "26e8958fc2b227b045c3f489f2ef98f0d5dfac05d3c63339b13802886d53fc05",
+      "input": "did:key:z6Mkh59EgPEuBMugWwYWVMbZFQmHm8V1tcgLejJJTx6d8KB2",
+      "expected": {
+        "accepted": false,
+        "reason": "small-order"
+      }
+    },
+    {
+      "id": "small-order-8-26e8-neg",
+      "publicKeyHex": "26e8958fc2b227b045c3f489f2ef98f0d5dfac05d3c63339b13802886d53fc85",
+      "input": "did:key:z6Mkh59EgPEuBMugWwYWVMbZFQmHm8V1tcgLejJJTx6d8KDE",
+      "expected": {
+        "accepted": false,
+        "reason": "small-order"
+      }
+    },
+    {
+      "id": "small-order-8-c717-pos",
+      "publicKeyHex": "c7176a703d4dd84fba3c0b760d10670f2a2053fa2c39ccc64ec7fd7792ac037a",
+      "input": "did:key:z6MksrRtMyx4CiuAvgkmwsiPXKj7ULY8yG49hjvu11gGFbhb",
+      "expected": {
+        "accepted": false,
+        "reason": "small-order"
+      }
+    },
+    {
+      "id": "small-order-8-c717-neg",
+      "publicKeyHex": "c7176a703d4dd84fba3c0b760d10670f2a2053fa2c39ccc64ec7fd7792ac03fa",
+      "input": "did:key:z6MksrRtMyx4CiuAvgkmwsiPXKj7ULY8yG49hjvu11gGFbjo",
+      "expected": {
+        "accepted": false,
+        "reason": "small-order"
+      }
+    },
+    {
+      "id": "zero-x-with-sign-y-1",
+      "publicKeyHex": "0100000000000000000000000000000000000000000000000000000000000080",
+      "input": "did:key:z6MkeXATEjyXENzBXBxgC5EHk2JE5aqd7qMGGtDpLUH1e2Uw",
+      "expected": {
+        "accepted": false,
+        "reason": "non-canonical"
+      }
+    },
+    {
+      "id": "zero-x-with-sign-y-minus-1",
+      "publicKeyHex": "ecffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+      "input": "did:key:z6MkvQQfodDS9hpfvSLcFA5f2iCB9tBXk3PE5b1P8VVsjtU6",
+      "expected": {
+        "accepted": false,
+        "reason": "non-canonical"
+      }
+    },
+    {
+      "id": "y-p-plus-0-sign-0",
+      "publicKeyHex": "edffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f",
+      "input": "did:key:z6MkvUK5T7wX3YKPL8TakfM6vdwQQtkJSzV8fTKGdgosTh6E",
+      "expected": {
+        "accepted": false,
+        "reason": "non-canonical"
+      }
+    },
+    {
+      "id": "y-p-plus-0-sign-1",
+      "publicKeyHex": "edffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+      "input": "did:key:z6MkvUK5T7wX3YKPL8TakfM6vdwQQtkJSzV8fTKGdgosTh8S",
+      "expected": {
+        "accepted": false,
+        "reason": "non-canonical"
+      }
+    },
+    {
+      "id": "y-p-plus-1-sign-0",
+      "publicKeyHex": "eeffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f",
+      "input": "did:key:z6MkvYDV6cfbwNp6jpaZGAcYpZgdfuK59wb3FKdA8t7sBVka",
+      "expected": {
+        "accepted": false,
+        "reason": "non-canonical"
+      }
+    },
+    {
+      "id": "y-p-plus-1-sign-1",
+      "publicKeyHex": "eeffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+      "input": "did:key:z6MkvYDV6cfbwNp6jpaZGAcYpZgdfuK59wb3FKdA8t7sBVnn",
+      "expected": {
+        "accepted": false,
+        "reason": "non-canonical"
+      }
+    },
+    {
+      "id": "y-p-plus-2-sign-0",
+      "publicKeyHex": "efffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f",
+      "input": "did:key:z6Mkvc7tk7PgqDJp9WhXmfsziVRrvusqrtgwqBw3e5RruJQv",
+      "expected": {
+        "accepted": false,
+        "reason": "non-canonical"
+      }
+    },
+    {
+      "id": "y-p-plus-2-sign-1",
+      "publicKeyHex": "efffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+      "input": "did:key:z6Mkvc7tk7PgqDJp9WhXmfsziVRrvusqrtgwqBw3e5RruJT8",
+      "expected": {
+        "accepted": false,
+        "reason": "non-canonical"
+      }
+    },
+    {
+      "id": "y-p-plus-3-sign-0",
+      "publicKeyHex": "f0ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f",
+      "input": "did:key:z6Mkvg2JPc7mj3oXZCpWHB9ScRB6BvScZqnrR4Ew9Gjrd75G",
+      "expected": {
+        "accepted": false,
+        "reason": "non-canonical"
+      }
+    },
+    {
+      "id": "y-p-plus-3-sign-1",
+      "publicKeyHex": "f0ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+      "input": "did:key:z6Mkvg2JPc7mj3oXZCpWHB9ScRB6BvScZqnrR4Ew9Gjrd77U",
+      "expected": {
+        "accepted": false,
+        "reason": "non-canonical"
+      }
+    },
+    {
+      "id": "y-p-plus-4-sign-0",
+      "publicKeyHex": "f1ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f",
+      "input": "did:key:z6Mkvjvi36qrctJExtwUngQtWLvKSw1PGntkzvYpeU3rLujc",
+      "expected": {
+        "accepted": false,
+        "reason": "non-canonical"
+      }
+    },
+    {
+      "id": "y-p-plus-4-sign-1",
+      "publicKeyHex": "f1ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+      "input": "did:key:z6Mkvjvi36qrctJExtwUngQtWLvKSw1PGntkzvYpeU3rLump",
+      "expected": {
+        "accepted": false,
+        "reason": "non-canonical"
+      }
+    },
+    {
+      "id": "y-p-plus-5-sign-0",
+      "publicKeyHex": "f2ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f",
+      "input": "did:key:z6Mkvoq7gbZwWinxNb4TJBgLQGfYhwa9yjzfanri9fMr4iPx",
+      "expected": {
+        "accepted": false,
+        "reason": "non-canonical"
+      }
+    },
+    {
+      "id": "y-p-plus-5-sign-1",
+      "publicKeyHex": "f2ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+      "input": "did:key:z6Mkvoq7gbZwWinxNb4TJBgLQGfYhwa9yjzfanri9fMr4iSA",
+      "expected": {
+        "accepted": false,
+        "reason": "non-canonical"
+      }
+    },
+    {
+      "id": "y-p-plus-6-sign-0",
+      "publicKeyHex": "f3ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f",
+      "input": "did:key:z6MkvsjXL6J2QZHfnHBRogwnJCQmxx8vgh6aAfAberfqnX4J",
+      "expected": {
+        "accepted": false,
+        "reason": "non-canonical"
+      }
+    },
+    {
+      "id": "y-p-plus-6-sign-1",
+      "publicKeyHex": "f3ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+      "input": "did:key:z6MkvsjXL6J2QZHfnHBRogwnJCQmxx8vgh6aAfAberfqnX6W",
+      "expected": {
+        "accepted": false,
+        "reason": "non-canonical"
+      }
+    },
+    {
+      "id": "y-p-plus-7-sign-0",
+      "publicKeyHex": "f4ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f",
+      "input": "did:key:z6Mkvwdvyb27JPnPByJQKCDEC8A1DxhhPeCUkXUVA3yqWKie",
+      "expected": {
+        "accepted": false,
+        "reason": "non-canonical"
+      }
+    },
+    {
+      "id": "y-p-plus-7-sign-1",
+      "publicKeyHex": "f4ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+      "input": "did:key:z6Mkvwdvyb27JPnPByJQKCDEC8A1DxhhPeCUkXUVA3yqWKkr",
+      "expected": {
+        "accepted": false,
+        "reason": "non-canonical"
+      }
+    },
+    {
+      "id": "y-p-plus-8-sign-0",
+      "publicKeyHex": "f5ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f",
+      "input": "did:key:z6Mkw1YLd5kCCEH6bfRNphUg63uEUyGU6bJPLPnNfFHqE8Nz",
+      "expected": {
+        "accepted": false,
+        "reason": "non-canonical"
+      }
+    },
+    {
+      "id": "y-p-plus-8-sign-1",
+      "publicKeyHex": "f5ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+      "input": "did:key:z6Mkw1YLd5kCCEH6bfRNphUg63uEUyGU6bJPLPnNfFHqE8RC",
+      "expected": {
+        "accepted": false,
+        "reason": "non-canonical"
+      }
+    },
+    {
+      "id": "y-p-plus-9-sign-0",
+      "publicKeyHex": "f6ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f",
+      "input": "did:key:z6Mkw5SkGaUH64mp1MYMLCk7yyeTjyqEoYQHvG6GASbpww3L",
+      "expected": {
+        "accepted": false,
+        "reason": "non-canonical"
+      }
+    },
+    {
+      "id": "y-p-plus-9-sign-1",
+      "publicKeyHex": "f6ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+      "input": "did:key:z6Mkw5SkGaUH64mp1MYMLCk7yyeTjyqEoYQHvG6GASbpww5Y",
+      "expected": {
+        "accepted": false,
+        "reason": "non-canonical"
+      }
+    },
+    {
+      "id": "y-p-plus-10-sign-0",
+      "publicKeyHex": "f7ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f",
+      "input": "did:key:z6Mkw9M9v5CMyuGXR3fKqi1ZsuPgzzQ1WVWCW8Q9fdupfjhg",
+      "expected": {
+        "accepted": false,
+        "reason": "non-canonical"
+      }
+    },
+    {
+      "id": "y-p-plus-10-sign-1",
+      "publicKeyHex": "f7ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+      "input": "did:key:z6Mkw9M9v5CMyuGXR3fKqi1ZsuPgzzQ1WVWCW8Q9fdupfjjt",
+      "expected": {
+        "accepted": false,
+        "reason": "non-canonical"
+      }
+    },
+    {
+      "id": "y-p-plus-11-sign-0",
+      "publicKeyHex": "f8ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f",
+      "input": "did:key:z6MkwDFZZZvSsjmEpjnJMDH1mq8vFzxnDSc75zi3AqDpPYN2",
+      "expected": {
+        "accepted": false,
+        "reason": "non-canonical"
+      }
+    },
+    {
+      "id": "y-p-plus-11-sign-1",
+      "publicKeyHex": "f8ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+      "input": "did:key:z6MkwDFZZZvSsjmEpjnJMDH1mq8vFzxnDSc75zi3AqDpPYQE",
+      "expected": {
+        "accepted": false,
+        "reason": "non-canonical"
+      }
+    },
+    {
+      "id": "y-p-plus-12-sign-0",
+      "publicKeyHex": "f9ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f",
+      "input": "did:key:z6MkwH9yD4eXmaFxERuGriYTfkt9X1XYvPi1fs1vg2Xp7M2N",
+      "expected": {
+        "accepted": false,
+        "reason": "non-canonical"
+      }
+    },
+    {
+      "id": "y-p-plus-12-sign-1",
+      "publicKeyHex": "f9ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+      "input": "did:key:z6MkwH9yD4eXmaFxERuGriYTfkt9X1XYvPi1fs1vg2Xp7M4a",
+      "expected": {
+        "accepted": false,
+        "reason": "non-canonical"
+      }
+    },
+    {
+      "id": "y-p-plus-13-sign-0",
+      "publicKeyHex": "faffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f",
+      "input": "did:key:z6MkwM4NrZNcfQkfe82FNDouZgdNn26KdLovFjKpBDqoq9gi",
+      "expected": {
+        "accepted": false,
+        "reason": "non-canonical"
+      }
+    },
+    {
+      "id": "y-p-plus-13-sign-1",
+      "publicKeyHex": "faffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+      "input": "did:key:z6MkwM4NrZNcfQkfe82FNDouZgdNn26KdLovFjKpBDqoq9iv",
+      "expected": {
+        "accepted": false,
+        "reason": "non-canonical"
+      }
+    },
+    {
+      "id": "y-p-plus-14-sign-0",
+      "publicKeyHex": "fbffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f",
+      "input": "did:key:z6MkwQxnW46hZFFP3p9Dsj5MTcNc32f6LHupqbdhgR9oYxM4",
+      "expected": {
+        "accepted": false,
+        "reason": "non-canonical"
+      }
+    },
+    {
+      "id": "y-p-plus-14-sign-1",
+      "publicKeyHex": "fbffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+      "input": "did:key:z6MkwQxnW46hZFFP3p9Dsj5MTcNc32f6LHupqbdhgR9oYxPG",
+      "expected": {
+        "accepted": false,
+        "reason": "non-canonical"
+      }
+    },
+    {
+      "id": "y-p-plus-15-sign-0",
+      "publicKeyHex": "fcffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f",
+      "input": "did:key:z6MkwUsC9YpnT5k6TWGCPELoMY7qJ3Ds3F1jRTwbBcToGm1Q",
+      "expected": {
+        "accepted": false,
+        "reason": "non-canonical"
+      }
+    },
+    {
+      "id": "y-p-plus-15-sign-1",
+      "publicKeyHex": "fcffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+      "input": "did:key:z6MkwUsC9YpnT5k6TWGCPELoMY7qJ3Ds3F1jRTwbBcToGm3c",
+      "expected": {
+        "accepted": false,
+        "reason": "non-canonical"
+      }
+    },
+    {
+      "id": "y-p-plus-16-sign-0",
+      "publicKeyHex": "fdffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f",
+      "input": "did:key:z6MkwYmbo3YsLvEosCPAtjcFFTs4Z3ndkC7e1LFUgomnzZfk",
+      "expected": {
+        "accepted": false,
+        "reason": "non-canonical"
+      }
+    },
+    {
+      "id": "y-p-plus-16-sign-1",
+      "publicKeyHex": "fdffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+      "input": "did:key:z6MkwYmbo3YsLvEosCPAtjcFFTs4Z3ndkC7e1LFUgomnzZhx",
+      "expected": {
+        "accepted": false,
+        "reason": "non-canonical"
+      }
+    },
+    {
+      "id": "y-p-plus-17-sign-0",
+      "publicKeyHex": "feffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f",
+      "input": "did:key:z6Mkwcg1SYGxEkjXGtW9QEsh9PcHp4MQT9DYbCZNC15niNL6",
+      "expected": {
+        "accepted": false,
+        "reason": "non-canonical"
+      }
+    },
+    {
+      "id": "y-p-plus-17-sign-1",
+      "publicKeyHex": "feffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+      "input": "did:key:z6Mkwcg1SYGxEkjXGtW9QEsh9PcHp4MQT9DYbCZNC15niNNJ",
+      "expected": {
+        "accepted": false,
+        "reason": "non-canonical"
+      }
+    },
+    {
+      "id": "y-p-plus-18-sign-0",
+      "publicKeyHex": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f",
+      "input": "did:key:z6MkwgaR63138bEEgad7uk993KMX54vBA6KTB4sFhCPnSAzS",
+      "expected": {
+        "accepted": false,
+        "reason": "non-canonical"
+      }
+    },
+    {
+      "id": "y-p-plus-18-sign-1",
+      "publicKeyHex": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+      "input": "did:key:z6MkwgaR63138bEEgad7uk993KMX54vBA6KTB4sFhCPnSB2e",
+      "expected": {
+        "accepted": false,
+        "reason": "non-canonical"
+      }
+    }
+  ]
+}

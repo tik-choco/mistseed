@@ -1,5 +1,5 @@
 // Ed25519 did:key per did-identity.md; byte-compatible with tc-storage, mistai and mistl.
-import { base64ToBytes, bytesToBase64, fromBase64Url, toArrayBuffer, toBase64Url } from "./bytes.js";
+import { base64ToBytes, bytesToBase64, fromBase64Url, hexLower, toArrayBuffer, toBase64Url } from "./bytes.js";
 
 export type PublicDidIdentity = {
   did: string;
@@ -157,7 +157,28 @@ function ed25519PublicKeyFromMultibase(publicKeyMultibase: string): Uint8Array {
   if (bytes.length !== 34 || bytes[0] !== ed25519PublicKeyMulticodec[0] || bytes[1] !== ed25519PublicKeyMulticodec[1]) {
     throw new Error("DID key is not an Ed25519 public key");
   }
-  return bytes.slice(2);
+  const publicKeyRaw = bytes.slice(2);
+  assertStrongEd25519PublicKey(publicKeyRaw);
+  return publicKeyRaw;
+}
+
+// Little-endian y coordinates of the points whose order divides 8, sign bit cleared.
+const smallOrderY = new Set([
+  "0000000000000000000000000000000000000000000000000000000000000000",
+  "0100000000000000000000000000000000000000000000000000000000000000",
+  "26e8958fc2b227b045c3f489f2ef98f0d5dfac05d3c63339b13802886d53fc05",
+  "c7176a703d4dd84fba3c0b760d10670f2a2053fa2c39ccc64ec7fd7792ac037a",
+  "ecffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f",
+]);
+
+/** Rejects y >= 2^255-19 and small-order points, for either sign bit (which also covers x = 0 with the sign set). */
+function assertStrongEd25519PublicKey(publicKeyRaw: Uint8Array): void {
+  const y = publicKeyRaw.slice();
+  y[31] &= 0x7f;
+  if (y[0] >= 0xed && y[31] === 0x7f && y.subarray(1, 31).every(byte => byte === 0xff)) {
+    throw new Error("Ed25519 public key is not canonically encoded");
+  }
+  if (smallOrderY.has(hexLower(y))) throw new Error("Ed25519 public key has a small order");
 }
 
 function encodeBase58(bytes: Uint8Array): string {

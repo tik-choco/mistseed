@@ -1,22 +1,13 @@
 import { createDidIdentity, parseStoredDidIdentity, requestDelegation, saveDelegation, type DidIdentity, type DelegationV1, type RequestDelegationOptions } from "./identity/index.js";
 import { assertAppName } from "./app-name.js";
+import { DEFAULT_LEGACY_KEYS, SHARED_IDENTITY_CID_KEY, mirrorKey, safeLocalStorage, type JsonStorage, type SharedStorageBackend } from "./identity-storage.js";
 import { createSharedMistaiNode } from "./mistai-node.js";
 import { ensureNode, networkEnabled } from "./node.js";
 
 export * from "./identity/index.js";
 
-export type JsonStorage = Pick<Storage, "getItem" | "setItem">;
-export interface SharedStorageBackend {
-  store(bytes: Uint8Array): Promise<string>;
-  retrieve(cid: string): Promise<Uint8Array | undefined>;
-}
-
-export const SHARED_IDENTITY_CID_KEY = "tc-shared-did-identity-cid-v1";
-export const DEFAULT_LEGACY_KEYS = Object.freeze([
-  "tc-linkai-did-identity-v1", "tc-storage-did-identity-v1", "tc-chat-did-identity-v1",
-  "tc-vrm-viewer-did-identity-v1", "tc-news-did-identity-v1", "tc-vrsns2-did-identity-v1",
-  "tc-town-did-identity-v1", "tc-lingo-did-identity-v1",
-]);
+export { DEFAULT_LEGACY_KEYS, SHARED_IDENTITY_CID_KEY, type JsonStorage, type SharedStorageBackend } from "./identity-storage.js";
+export * from "./identity-signer.js";
 
 export interface StoredIdentityOptions { app: string; storage?: JsonStorage }
 export interface SharedIdentityOptions extends StoredIdentityOptions {
@@ -25,12 +16,7 @@ export interface SharedIdentityOptions extends StoredIdentityOptions {
   legacyKeys?: readonly string[];
 }
 
-const mirrorKey = (app: string) => `${app}-did-identity-v1`;
 const encoder = new TextEncoder(), decoder = new TextDecoder();
-
-function safeLocalStorage(): JsonStorage | undefined {
-  try { return globalThis.localStorage; } catch { return undefined; }
-}
 
 function readIdentity(storage: JsonStorage | undefined, key: string): DidIdentity | undefined {
   try { return parseStoredDidIdentity(storage?.getItem(key)); } catch { return undefined; }

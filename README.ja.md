@@ -145,6 +145,8 @@ const createNode = createSharedNodeScope(id => {
 
 `ensureSharedDidIdentity({ app, backend?, storage?, legacyKeys? })` はバックエンドが指定されていれば共有 CID のレコードを解決し、次にアプリ自身のミラーと旧キーを調べ、それでもなければ DID を生成する。結果の永続化とミラーへの書き込みはベストエフォートで行う。バックエンドがなければローカルだけで解決する。`legacyKeys` は既定の移行対象リストを置き換えるものであり、アプリ自身のミラーは置き換えない。`getStoredDidIdentity({ app, storage? })` はそのミラーを同期的に読む。オプションの storage は `getItem`/`setItem` の実装である。
 
+`ensureSharedDidSigner({ app, shareWithLegacyApps, backend?, ... })` は同じ DID を解決するが、秘密鍵を取り出し不可の鍵として IndexedDB に置き、`{ identity, signer, persisted }` を返す。`signer` は `DidSigner` を受け取る関数にそのまま渡せる。同一オリジンの全アプリがこの関数に移るまでは `shareWithLegacyApps: true` にする。`false` では IndexedDB の外に秘密鍵を書かない。別の DID を黙って作ることはなく、代わりに `DidKeyStoreError`（`KEY_STORE_UNAVAILABLE`、`KEY_MISSING`）を投げる。`getStoredPublicDid({ app, storage? })` は公開情報を同期的に読む。[鍵ストアと移行手順](docs/identity-key-store.md) を参照。
+
 `await nodeStorageBackend({ retrieve? })` は共有ノード経由で `storage_add`/`storage_get` を提供し、利用できなければ `undefined` を返す。独自の `retrieve(cid)` ではアプリのダウンロードキューを使ってもよい。永続化したアイデンティティには秘密鍵が含まれる。同一オリジンのストレージの信頼境界内に留め、その CID やレコードを通知バスや wire 上に決して流さないこと。
 
 `pairWithDevice({ code, leaf, app, timeoutMs?, createNode? })` はルート鍵を持つデバイス（例: `mistl key pair`）との did-delegation.md のペアリング交換を行い、`leaf` に対する委任を検証して保存し、返す。`createNode` の既定値は `createSharedMistaiNode`。`pairWithMistl` はエイリアスである。`pairingError(error)` は失敗を `"code" | "timeout" | "rejected" | "network" | "failed"` に対応づける。
@@ -156,6 +158,8 @@ const createNode = createSharedNodeScope(id => {
 - 共有ストア（localStorage `tc-shared-did-delegation-v1`） — `SHARED_DELEGATION_KEY`, `loadDelegation`, `saveDelegation`, `clearDelegation`, `loadDelegationFor`, `subscribeDelegation`。
 - 署名付き wire — `signWireWithDelegation`, `verifyWire`, `resolveWireSender`, `ResolvedSender`。
 - ペアリング — `normalizePairingCode`, `formatPairingCode`, `generatePairingCode`, `pairingRoomId`, `pairingMacKey`, `computePairingMac`, `requestDelegation`, `RequestDelegationOptions`, `PairRequest`, `PairResponse`, `PairError`。失敗は `IdentityError` で、`code` は `INVALID_PAIRING_CODE`、`PAIRING_TIMEOUT`、`PAIRING_REJECTED`（相手側のコードは `details.code`）、`PAIRING_INVALID_DELEGATION`、`JOIN_FAILED` のいずれか。
+
+`stableStringify` はロケールに関係なく、キーを UTF-16 のコード単位順に並べる。0.4.1 までは `localeCompare` を使っていたため、同じ位置で大文字・小文字や記号が異なるキー（`updatedAt` と `updated_at`、`dataUrl` と `database` など）では順序が変わり、そのような wire の署名は新旧の版の間で検証に失敗する。委任とペアリングの形式は影響を受けない。`ed25519PublicKeyFromDidKey`、`isEd25519DidKey` と、それらを使う処理は、正規でない符号化の公開鍵と位数の小さい公開鍵を拒否する。
 
 ## `./peer`
 
@@ -283,7 +287,7 @@ if (seat.ok) acquireRoom(seat.roomId); // 続けて signPeerProof(identity, { ro
 | `./mistlib`、`./mistvault`、`./mistsign`、`./mistlib-mcp` | そのままの再公開。仕様とストレージは各ライブラリに従う |
 | `./bus` | `SHARED_BUS.md` v1: localStorage `tc-shared-<topic>-v1`、BroadcastChannel `tc-shared-bus-v1`、window イベント `tc-shared-bus-local-update` |
 | `./manifest` | `app-manifest.md` v1: localStorage `tc-app-manifest:<app>` |
-| `./identity` | `did-identity.md`: localStorage `tc-shared-did-identity-cid-v1` と `${app}-did-identity-v1`。mistlib のレコードは `tc-shared` という名前で保存。移行時は下記 6 つの旧キーを読む |
+| `./identity` | `did-identity.md`: localStorage `tc-shared-did-identity-cid-v1` と `${app}-did-identity-v1`。mistlib のレコードは `tc-shared` という名前で保存。移行時は下記 6 つの旧キーを読む。[`docs/identity-key-store.md`](docs/identity-key-store.md) v1（mistseed 独自の新規仕様）: IndexedDB `tc-shared-did-keys` v1、localStorage `${app}-did-public-v1` と `tc-shared-did-public-v1` |
 | `./identity` のペアリング | `did-delegation.md` v1: `tc-shared-did-delegation-v1`（localStorage）とコードから導出したペアリング用ルーム `tc-did-pair-…` |
 | `./peer` | `did-identity.md` のルームとトランスポートのピアに紐づく証明。コンテキストを一般化。委任 v1。ストレージなし |
 | `./avatar/library` | `vrm-avatar-v1.md`: IndexedDB `tc-vrm-library` v1（`models`、`metadata`、`keys`、`aliases`）。mistlib-web 不要 |

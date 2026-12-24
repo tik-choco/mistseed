@@ -145,6 +145,8 @@ const createNode = createSharedNodeScope(id => {
 
 `ensureSharedDidIdentity({ app, backend?, storage?, legacyKeys? })` 在提供后端时先解析共享 CID 记录，再查找应用自身的镜像和旧版键，最后才生成 DID。它会尽力持久化结果，并写入镜像。没有后端时，仅在本地解析。`legacyKeys` 替换默认迁移列表，而非应用自身的镜像。`getStoredDidIdentity({ app, storage? })` 同步读取该镜像；可选的 storage 是实现 `getItem`/`setItem` 的对象。
 
+`ensureSharedDidSigner({ app, shareWithLegacyApps, backend?, ... })` 解析同一个 DID，但将私钥作为不可导出的密钥保存在 IndexedDB 中，并返回 `{ identity, signer, persisted }`。凡是接受 `DidSigner` 的地方都可以传入 `signer`。在同源的所有应用都改用此函数之前，请设置 `shareWithLegacyApps: true`；设为 `false` 时，绝不会在 IndexedDB 之外写入私钥。它不会悄悄创建另一个 DID，而是抛出 `DidKeyStoreError`（`KEY_STORE_UNAVAILABLE`、`KEY_MISSING`）。`getStoredPublicDid({ app, storage? })` 同步读取公开身份信息。详见[密钥存储与迁移步骤](docs/identity-key-store.md)。
+
 `await nodeStorageBackend({ retrieve? })` 通过共享节点提供 `storage_add`/`storage_get`，不可用时返回 `undefined`。自定义的 `retrieve(cid)` 可以使用应用的下载队列。持久化的身份包含私钥：请将其保留在同源存储的信任边界内，绝不要将其 CID 或记录放到通知总线上或通过 wire 传输。
 
 `pairWithDevice({ code, leaf, app, timeoutMs?, createNode? })` 与持有根密钥的设备进行 did-delegation.md 规定的配对交换（例如 `mistl key pair`），验证 `leaf` 的委托，保存并返回该委托。`createNode` 默认为 `createSharedMistaiNode`。`pairWithMistl` 是别名。`pairingError(error)` 将失败映射为 `"code" | "timeout" | "rejected" | "network" | "failed"`。
@@ -156,6 +158,8 @@ const createNode = createSharedNodeScope(id => {
 - 共享存储（localStorage `tc-shared-did-delegation-v1`）—— `SHARED_DELEGATION_KEY`、`loadDelegation`、`saveDelegation`、`clearDelegation`、`loadDelegationFor`、`subscribeDelegation`。
 - wire 签名 —— `signWireWithDelegation`、`verifyWire`、`resolveWireSender`、`ResolvedSender`。
 - 配对 —— `normalizePairingCode`、`formatPairingCode`、`generatePairingCode`、`pairingRoomId`、`pairingMacKey`、`computePairingMac`、`requestDelegation`、`RequestDelegationOptions`、`PairRequest`、`PairResponse`、`PairError`。失败时产生 `IdentityError`，其 `code` 为 `INVALID_PAIRING_CODE`、`PAIRING_TIMEOUT`、`PAIRING_REJECTED`（远端错误码在 `details.code` 中）、`PAIRING_INVALID_DELEGATION` 或 `JOIN_FAILED`。
+
+`stableStringify` 按 UTF-16 代码单元对键排序，与区域设置无关。0.4.1 及更早版本使用 `localeCompare`；如果键在同一位置上大小写或标点不同（如 `updatedAt` 与 `updated_at`、`dataUrl` 与 `database`），排序结果会改变，此类 wire 的签名无法在新旧版本之间通过验证。委托和配对格式不受影响。`ed25519PublicKeyFromDidKey`、`isEd25519DidKey` 以及基于它们的功能会拒绝非规范编码的公钥和小阶公钥。
 
 ## `./peer`
 
@@ -283,7 +287,7 @@ if (seat.ok) acquireRoom(seat.roomId); // 然后将 signPeerProof(identity, { ro
 | `./mistlib`、`./mistvault`、`./mistsign`、`./mistlib-mcp` | 原样重新导出；契约和存储以各库为准 |
 | `./bus` | `SHARED_BUS.md` v1：localStorage `tc-shared-<topic>-v1`、BroadcastChannel `tc-shared-bus-v1`、window 事件 `tc-shared-bus-local-update` |
 | `./manifest` | `app-manifest.md` v1：localStorage `tc-app-manifest:<app>` |
-| `./identity` | `did-identity.md`：localStorage `tc-shared-did-identity-cid-v1` 和 `${app}-did-identity-v1`；mistlib 记录以 `tc-shared` 为名存储。迁移会读取下方列出的六个旧版键。 |
+| `./identity` | `did-identity.md`：localStorage `tc-shared-did-identity-cid-v1` 和 `${app}-did-identity-v1`；mistlib 记录以 `tc-shared` 为名存储。迁移会读取下方列出的六个旧版键。[`docs/identity-key-store.md`](docs/identity-key-store.md) v1（mistseed 专有的新规范）：IndexedDB `tc-shared-did-keys` v1，localStorage `${app}-did-public-v1` 和 `tc-shared-did-public-v1` |
 | `./identity` 配对 | `did-delegation.md` v1：`tc-shared-did-delegation-v1`（localStorage）和由配对码派生的 `tc-did-pair-…` 配对房间 |
 | `./peer` | `did-identity.md` 中的房间/传输层节点证明，支持通用上下文；委托 v1；无存储 |
 | `./avatar/library` | `vrm-avatar-v1.md`：IndexedDB `tc-vrm-library` v1（`models`、`metadata`、`keys`、`aliases`）；无需 mistlib-web |

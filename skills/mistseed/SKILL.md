@@ -53,7 +53,9 @@ Rules:
   once before anything else, `await ensureNode()`, `subscribeRoom` before `acquireRoom`, and
   `await lease.ready` before sending. On leaving, call the unsubscribe and `lease.release()`.
 - Do not replace the node's `onEvent` / `onRawMessage` yourself; use `subscribeRoom`.
-- Identity: `ensureSharedDidIdentity({ app, backend: await nodeStorageBackend() })`. App names are
+- Identity: `ensureSharedDidIdentity({ app, backend: await nodeStorageBackend() })`, or
+  `ensureSharedDidSigner` to keep the private key non-extractable (read the
+  [migration steps](../../docs/identity-key-store.md) first). App names are
   1–128 ASCII letters, digits, `.`, `_` or `-`.
 - Signed data: `signEnvelope` / `verifyEnvelope`, `buildProfileEnvelope` / `acceptProfileRecord`,
   `buildAvatarMessage` / `acceptAvatarMessage`. Keep the original signed JSON for relay.

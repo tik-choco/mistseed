@@ -111,8 +111,8 @@ describe("did:key", () => {
 });
 
 describe("stableStringify", () => {
-  it("sorts keys with localeCompare, drops undefined object fields and recurses", () => {
-    expect(stableStringify({ b: 1, a: [{ d: undefined, c: "x" }, null], B: 2 })).toBe('{"a":[{"c":"x"},null],"b":1,"B":2}');
+  it("sorts keys by UTF-16 code unit, drops undefined object fields and recurses", () => {
+    expect(stableStringify({ b: 1, a: [{ d: undefined, c: "x" }, null], B: 2 })).toBe('{"B":2,"a":[{"c":"x"},null],"b":1}');
     expect(stableStringify("s")).toBe('"s"');
     expect(stableStringify(null)).toBe("null");
   });
