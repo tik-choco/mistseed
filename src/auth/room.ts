@@ -85,6 +85,8 @@ const TICK_MS = 60_000;
 const RECONNECT_MS = 15_000;
 /** Messages waiting for the checks of earlier ones, per peer. */
 const MAX_WAITING = 1_024;
+/** Grants kept until the record of their issuer arrives, per peer. */
+const MAX_EARLY = 16;
 /** For a peer that sets up no `capability` session. */
 const PRESENT_WAIT_MS = 5_000;
 
@@ -103,6 +105,8 @@ export function createAuthRoom(options: AuthRoomOptions): AuthRoom {
     peer: Peer; roots: Set<string>; link?: AuthLink; linked?: string; queue: Promise<void>; waiting: number;
     /** Messages held back until the own grants were presented. Undefined before the first one and once `ready`. */
     held?: (() => void)[]; ready: boolean;
+    /** Checked grants for this device from a DID whose state record is not here yet. It may be the successor of the own root. */
+    early: GrantV1[];
   };
   /** Checked grants for this device from the message at hand, saved together so that peers are told once. */
   const granted: GrantV1[] = [];
@@ -114,7 +118,7 @@ export function createAuthRoom(options: AuthRoomOptions): AuthRoom {
   const newPeer = (node: string): Peer => createPeer(room, { did: use => closed ? undefined : sessions.did(node, use) }, policy);
   function nodeOf(id: string): Node {
     let node = nodes.get(id);
-    if (!node) nodes.set(id, node = { peer: newPeer(id), roots: new Set(), queue: Promise.resolve(), waiting: 0, ready: false });
+    if (!node) nodes.set(id, node = { peer: newPeer(id), roots: new Set(), queue: Promise.resolve(), waiting: 0, ready: false, early: [] });
     return node;
   }
 
@@ -128,11 +132,27 @@ export function createAuthRoom(options: AuthRoomOptions): AuthRoom {
     relevantRoots: did => new Set([self, did, ...ownRoots(), ...[...nodes.values()].filter(n => n.linked === did).flatMap(n => [...n.roots])]),
     async save() {
       persons.forgetRevoked(store);
-      try { await state.save(); } finally { emit(); }
+      try { await state.save(); } finally { takeEarly(); emit(); }
     },
     onConflict: root => options.onConflict?.(root),
     onGrant: takeGrant,
   });
+
+  /** Whether `did` may name this device as its own: a root it was paired with, or the proven successor of one. */
+  function isRoot(did: string): boolean {
+    const removed = (root: string) => !!store.get(root)?.revokedDevices.has(self), roots = [...ownRoots()];
+    return !removed(did) && store.succession(did).retiredAt === null &&
+      (roots.includes(did) || roots.some(old => !removed(old) && store.isSoleSuccessor(did, old)));
+  }
+  /** The record that proves a succession can arrive after the grant, which the root sends only once. */
+  function takeEarly(): void {
+    for (const node of nodes.values()) {
+      if (!node.early.length || !node.linked || !store.get(node.linked)) continue;
+      const early = node.early.splice(0);
+      if (isRoot(node.linked)) granted.push(...early.filter(g => g.exp > now()));
+    }
+    saveGranted();
+  }
 
   async function takeGrant(did: string, raw: string): Promise<void> {
     const { chain, signed } = await checkGrant(raw), first = chain[0]!;
@@ -152,10 +172,11 @@ export function createAuthRoom(options: AuthRoomOptions): AuthRoom {
     check(signed.every(Boolean), "signature");
     check(first.exp > now(), "time");
     if (first.rel === "guest") { options.onGuestGrant?.(first); return; }
-    // Anyone can name this device as theirs. Only a pairing decides whose it is.
-    check(chain.length === 1 && ownRoots().has(did), "untrusted-root");
-    check(!store.get(did)?.revokedDevices.has(self) && store.succession(did).retiredAt === null, "revoked");
-    granted.push(first);
+    // Anyone can name this device as theirs. Only a pairing, or the spare key of that root, decides whose it is.
+    check(chain.length === 1, "untrusted-root");
+    if (isRoot(did)) { granted.push(first); return; }
+    if (!store.get(did)) for (const node of nodes.values()) if (node.linked === did) node.early = [...node.early, first].slice(-MAX_EARLY);
+    throw new AuthError("untrusted-root");
   }
   function saveGranted(): void {
     if (granted.length) saveGrants(granted.splice(0), now()); // tells grantsChanged
@@ -181,7 +202,7 @@ export function createAuthRoom(options: AuthRoomOptions): AuthRoom {
   function connect(id: string, did: string): void {
     const node = nodeOf(id);
     node.link?.close();
-    if (node.linked !== did) node.roots.clear();
+    if (node.linked !== did) { node.roots.clear(); node.early = []; }
     node.linked = did;
     node.link = gossip.connect({ did, send: data => sessions.send(id, "capability", data) });
     node.link.presentGrants(ownGrants());

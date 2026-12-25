@@ -1,7 +1,7 @@
 import { indexedDB as globalFactory, IDBFactory } from "fake-indexeddb";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
-  createAuthRoom, createPersonMemory, issueGrant, issueState, openAuthState, readSavedGrants, saveGrants, StateStore, STATE_DB_NAME,
+  createAuthRoom, createPersonMemory, issueGrant, issueState, issueSuccession, nextRootCommitment, openAuthState, readSavedGrants, saveGrants, StateStore, STATE_DB_NAME,
   type AuthRoom, type AuthRoomOptions, type GrantPurpose, type GrantV1, type RoomSessions, type StateV1,
 } from "../auth/index.js";
 import type { DidSigner } from "../identity/didKey.js";
@@ -118,6 +118,51 @@ describe("createAuthRoom", () => {
     expect(readSavedGrants().every(g => g.exp <= now)).toBe(true);
     expect(a.room.status().state).toBe("revoked");
     expect(await a.room.reconnect({ timeoutMs: 50 })).toBe(false);
+  });
+
+  describe("when the root key was replaced by its spare key", () => {
+    const spare = laptop;
+    const commit = async (more: object = {}) =>
+      issueState(alice, undefined, { addDevices: [{ did: phone.did, kind: "browser" }], next: await nextRootCommitment(spare.did), ...more }, start);
+    const succeed = () => issueSuccession(spare, { predecessor: alice.did, at: start + 1 }, start + 1);
+
+    it.each(["record first", "grant first"])("becomes the device of the new root, %s, and moves no permission", async order => {
+      saveGrants([await device(phone.did)], now);
+      const watcher = await join(bob, { allow: person => person === alice.did }), a = await join(phone), root = await mistl(spare);
+      for (const { store } of [watcher, a]) await store.add(await commit(), now);
+      root.enter();
+      await net.settle();
+      const steps = [() => root.tell(a.node, record), () => root.give(a.node, grant)];
+      const record = await succeed(), grant = await device(phone.did, "chat", now + 1, spare);
+      now += 1;
+      for (const step of order === "record first" ? steps : steps.reverse()) { step(); await net.settle(); }
+      expect(a.room.status()).toMatchObject({ state: "active", root: spare.did });
+      root.tell(watcher.node, record);
+      a.room.send(watcher.node, "chat", bytes("x"));
+      await net.settle();
+      const peer = watcher.room.peer(a.node);
+      expect([peer.person, peer.can("chat")]).toEqual([spare.did, false]); // the person confirms the new key first
+      expect(net.sent.some(m => m.from === phone.did && m.to === spare.did && m.text.includes('"type":"state"') && m.text.includes(phone.did))).toBe(true);
+    });
+
+    it.each(["conflict", "two successors", "removed", "no commitment"])("stays without a root: %s", async why => {
+      saveGrants([await device(phone.did)], now);
+      const a = await join(phone), root = await mistl(spare);
+      root.enter();
+      if (why !== "no commitment") await a.store.add(await commit(), now);
+      if (why === "conflict") await a.store.add(await commit({ addDevices: [] }), now);
+      if (why === "two successors") {
+        await a.store.add(await commit({ next: await nextRootCommitment(mallory.did) }), now);
+        await a.store.add(await issueSuccession(mallory, { predecessor: alice.did, at: now }, now), now);
+        const evidence = a.store.get(alice.did)!.evidence!;
+        a.store.clearConflict(alice.did, evidence[0].digest); // only the second successor stands in the way
+      }
+      if (why === "removed") await a.store.add(await issueState(alice, await commit(), { revokeDevices: [{ did: phone.did }] }, now), now);
+      root.tell(a.node, await succeed());
+      root.give(a.node, await device(phone.did, "chat", now, spare));
+      await net.settle();
+      expect(readSavedGrants().map(g => g.iss)).toEqual([alice.did]);
+    });
   });
 
   it("does not become the device of a stranger who hands it a grant", async () => {

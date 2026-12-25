@@ -35,6 +35,7 @@ JSON ファイル自体は UTF-8 / LF / BOM なしで、末尾に LF 1つ。
 | [auth-state-v1.json](auth-state-v1.json) | **草案**。同上 |
 | [auth-pairing-v2.json](auth-pairing-v2.json) | **草案**。同上 |
 | [auth-message-v1.json](auth-message-v1.json) | **草案**。同上 |
+| [auth-vault-v1.json](auth-vault-v1.json) | **草案**。同上 |
 | [vrm-ref.json](vrm-ref.json) | `input` は参照文字列または型不正の値。正例の `expected.ref` はパース結果 (`cid`, optional `key`) |
 
 `canonical-json.json` / `signed-envelope-v2.json` の `input` は外側の fixture JSON をパースして
@@ -129,6 +130,20 @@ RESET の受信は、ベクタに含めない。
 | `kind` | 入力と結果 |
 |---|---|
 | `parse` | メッセージの形。`padTo` があれば、末尾に空白を足してその byte 数にしてから読む。`count` は要素の数。要素の中の記録や Grant は検証しない |
+| `takeover` | `knownRoots` の下で `records` を時刻 `now` で順に取り込んだ状態で、DID が `peer` の相手に、[引き継いだ前の root の記録](../../plans/auth/state.md#前の-root-の記録を取り寄せる)として送るもの。`sends` は `exchange` と同じ形 |
+| `reopen` | [再開の依頼](../../plans/auth/grant.md#再開の依頼)の形。`padTo` は `parse` と同じ。結果は `type` と、`result` なら `state` |
 | `exchange` | `knownRoots` の下で `records` を時刻 `now` で順に取り込んだ状態で、`sharedRoots` を共有する相手とやりとりする。`message` が `null` なら、セッションの確立時に送る `have` と `want`。あれば、それを受けた結果の `want`(昇順)と、root ごとに送る記録の digest `sends`(昇順) |
 
 `conflict` の 2 つの digest は昇順に並べて比べる。流量の上限と、保存・ほかの相手への転送は含めない。
+
+**auth-vault-v1.json** — [保管庫コードの配布](../../plans/auth/vault.md)。コードは同じ文字を並べたダミーで、誰の保管庫も開かない。
+`set` はコードの組(`at`、`code`、`previous`)で、まだ無ければ `null`。`newCode` は、新しく作る乱数のコードの代わり。
+
+| `kind` | 入力と結果 |
+|---|---|
+| `parse` | メッセージの形。`padTo` は auth-message と同じ |
+| `hello` | root が、送る条件を満たす端末から `hello` を受けた結果。`clean` は、失効した端末も `pred` も無いこと。結果は新しい `set` と、`codes` を返すか(`reply`) |
+| `remove` | 端末を外した後の `set` |
+| `codes` | 端末が `codes` を受けた結果。`root` は自分の root(無ければ `null`)、`peer` はセッションの DID、`held` は最後に受け取った組の root と `at` |
+
+`hello` と `codes` で、`message` の `type` が違えば `schema` とする。端末の資格、部屋の預かり、前の保管庫の読み取りは含めない。

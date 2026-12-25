@@ -53,6 +53,9 @@ A grant with `lim` is refused unless `withinLimits` is given, because mistseed d
 - `onMessage` runs after the grants and records that the same peer sent earlier were checked.
 - It saves a renewed grant only from a root that this device was paired with. Any peer can sign a `device` grant for this device;
   accepting it would make the device speak for a stranger. `guest` grants go to `onGuestGrant`.
+- It also saves a grant from the root that took over from its own by the spare key, so a device that the person restores needs no pairing. This
+  takes proof: one successor only, committed to by the old root, no contradicting records of either, and this device not removed by either. The
+  records may arrive after the grant.
 - A revocation that is known wins over a grant that arrives later.
 - Pass the people in your allow rules as `contacts`. Their revocations are then remembered while they are away.
 - Call `close()` when leaving the room. `createPeer`, `createAuthGossip` and the stores are its parts, for other setups.
@@ -114,13 +117,13 @@ DIDs and keys do not change. Until the root issues grants, a paired device appea
 | `active` | Valid | Nothing |
 | `expiring` | Less than half of the time left and no session with the root | The date |
 | `expired` | Others no longer see this device as the person | "Reconnection needed" and its button |
-| `replaced` | The root key was replaced by another | The same |
+| `replaced` | The root key was replaced by another, which has not given this device a grant yet | The same |
 | `revoked` | The root removed this device | "This device was removed", no button |
 
 - The button calls `reconnect()`, which opens a session with the root in this room and waits 15 seconds for new grants. If that fails, pairing opens.
   Grants that come later still count, and close it again.
 - `restore` says what an expired purpose needs within 30 days of its end: `auto` for `chat` and `profile`, `confirm` for `tunnel`, otherwise `pair`.
-  The root decides. The message by which a device asks for `tunnel` again is not specified yet, so for now `confirm` also ends in pairing.
+  The root decides. mistseed does not send the [request to reopen](https://github.com/tik-choco-lab/protocol/blob/develop/docs/plans/auth/grant.md#再開の依頼) `tunnel` yet, so for now `confirm` also ends in pairing.
 - **A revoked device cannot be paired again with the same key**, because a revocation is never taken back. It needs a new DID first, which the person must agree to.
 - Expired grants stay in storage for 30 days for this status only. `loadGrantFor` and every check ignore them.
 
@@ -164,6 +167,8 @@ established `capability` session.
   check it with `checkGrant`. Keep `chain[0]` with `saveGrants` only if every entry of `signed` is true, the chain has one link, and this
   device was paired with that issuer. Drop any other. `createAuthRoom` does all of this.
 - `relevantRoots(did)` decides which roots a peer hears about. A `have` or `want` for another root is not answered, so that nobody can find out which roots you know. Do not return your contact list.
+- A peer that took over from a root is sent the records of that root, whatever `relevantRoots` says: a new machine has no other way to list the
+  devices to restore. A browser that takes over must call `addKnownRoot` with the old root's DID and return it from `relevantRoots` to receive them.
 - Records beyond 10 a minute per peer, or 1 a minute per root after a burst of 5, are dropped and asked for again by `tick()`.
 
 ## State records
@@ -183,6 +188,6 @@ while nobody has received the last one.
   stops `tunnel`, `file-sign` and `agreement`.
 - One key issues in one place. Tabs take turns through Web Locks; elsewhere pass your own `lock`.
 - Warn when `needsNextRoot()` is true: without a prepared key, a lost or stolen root key cannot be replaced.
-- After a succession, do not move permissions to the new root. Let the person confirm it.
+- After a succession, do not move permissions to the new root. Let the person confirm it. Their devices then appear under the new root's DID.
 
 A browser root can renew its records only while a page is open, so it is a poor choice for `tunnel` and `agreement`.

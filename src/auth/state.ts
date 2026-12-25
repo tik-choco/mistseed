@@ -220,6 +220,21 @@ export class StateStore {
     return { successors: successors.sort(), retiredAt };
   }
 
+  /** The roots that `did` took over from: those whose `succession` names it. */
+  predecessors(did: string): string[] {
+    const state = this.#roots.get(did);
+    return state ? [...state.seenPred.keys()].filter(root => this.#roots.get(root)?.seenNext.has(state.commitment)) : [];
+  }
+
+  /**
+   * Whether `did` is beyond doubt the one that took over from `root`: the only successor, without contradicting
+   * records on either side. Enough for a device of `root` to follow it, not to move a permission given to `root`.
+   */
+  isSoleSuccessor(did: string, root: string): boolean {
+    const { successors } = this.succession(root);
+    return successors.length === 1 && successors[0] === did && !this.#roots.get(root)?.evidence && !this.#roots.get(did)?.evidence;
+  }
+
   #admits(record: StateV1, commitment: string): void {
     if (this.isKnown(record.root)) return;
     const before = record.pred && this.#roots.get(record.pred.root);

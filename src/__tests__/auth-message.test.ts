@@ -10,7 +10,10 @@ type ExchangeCase = {
   id: string; kind: "exchange"; expected: unknown;
   input: { knownRoots: string[]; sharedRoots: string[]; now: number; records: string[]; message: string | null };
 };
-const { cases } = loadVectors<{ cases: (ParseCase | ExchangeCase)[] }>("auth-message-v1.json");
+type TakeoverCase = { id: string; kind: "takeover"; expected: unknown; input: { knownRoots: string[]; now: number; records: string[]; peer: string } };
+/** The request to reopen `tunnel`, which mistseed does not send or answer yet. */
+type ReopenCase = { id: string; kind: "reopen" };
+const { cases } = loadVectors<{ cases: (ParseCase | ExchangeCase | TakeoverCase | ReopenCase)[] }>("auth-message-v1.json");
 const PEER = "did:key:z6Mko9hTggMwjSTEaJaPUfE6tqcy2xvU6BnNq3e3o8qVBiyH";
 
 function parse(message: string | Uint8Array): unknown {
@@ -40,13 +43,35 @@ async function exchange({ knownRoots, sharedRoots, now, records, message }: Exch
     expect(sent.filter(m => m.type === "have")).toHaveLength(1);
     return { accepted: true, have, want };
   }
+  return { accepted: true, want, sends: await digestsOf(sent) };
+}
+
+async function digestsOf(sent: AuthMessage[]): Promise<Record<string, string[]>> {
   const sends: Record<string, string[]> = {};
   for (const raw of sent.flatMap(m => m.type === "state" ? m.records : [])) {
     const record = JSON.parse(raw) as StateV1;
     (sends[record.root] ??= []).push(await stateDigest(record));
   }
   for (const digests of Object.values(sends)) digests.sort();
-  return { accepted: true, want, sends };
+  return sends;
+}
+
+/** What the peer is sent when it connects, or when its own record arrives while it is connected. */
+async function takeover({ knownRoots, now, records, peer }: TakeoverCase["input"], connected: boolean): Promise<unknown> {
+  const store = new StateStore(knownRoots), sent: AuthMessage[] = [];
+  const gossip = createAuthGossip({ store, relevantRoots: () => [], save: () => {}, now: () => now });
+  const connect = () => gossip.connect({ did: peer, send: bytes => { sent.push(parseAuthMessage(bytes)); } });
+  const own = records.findIndex(r => (JSON.parse(r) as StateV1).root === peer), split = connected && own >= 0 ? own : records.length;
+  for (const record of records.slice(0, split)) await store.add(record, now);
+  const later = records.slice(split);
+  const link = connect();
+  if (later.length) await link.receive(new TextEncoder().encode(JSON.stringify({ t: "mist-auth", v: 1, type: "state", records: later })));
+  const sends = await digestsOf(sent);
+  // Asking for every root afterwards gets the same answer.
+  sent.length = 0;
+  await link.receive(new TextEncoder().encode(JSON.stringify({ t: "mist-auth", v: 1, type: "want", roots: store.roots() })));
+  expect(await digestsOf(sent)).toEqual(sends);
+  return { accepted: true, sends };
 }
 
 describe("auth-message-v1.json", () => {
@@ -62,7 +87,12 @@ describe("auth-message-v1.json", () => {
     expect(await exchange(input)).toEqual(expected);
   });
 
-  it("runs every case", () => expect(cases.every(c => c.kind === "parse" || c.kind === "exchange")).toBe(true));
+  it.each(cases.filter(c => c.kind === "takeover"))("takeover $id", async ({ input, expected }) => {
+    expect(await takeover(input, false)).toEqual(expected);
+    expect(await takeover(input, true)).toEqual(expected);
+  });
+
+  it("runs every case but `reopen`", () => expect(cases.every(c => ["parse", "exchange", "takeover", "reopen"].includes(c.kind))).toBe(true));
 
   it("counts bytes, not characters, and takes only a string as type", () => {
     const text = JSON.stringify({ t: "mist-auth", v: 1, type: "grant", grants: ["あ".repeat(200_000)] });

@@ -86,7 +86,8 @@ export function createAuthGossip(options: AuthGossipOptions): AuthGossip {
       if (run) pace(did); else repeats.delete(did);
     }, GRANT_GAP_MS);
   }
-  const relevant = (did: string) => new Set(options.relevantRoots(did));
+  // A successor may not have the records of the root it took over from. Only the session's DID counts, since anyone can relay its record.
+  const relevant = (did: string) => new Set([...options.relevantRoots(did), ...store.predecessors(did)]);
 
   function sendState(link: Link, root: string): boolean {
     let sent = false;
@@ -126,7 +127,10 @@ export function createAuthGossip(options: AuthGossipOptions): AuthGossip {
     if (store.has(root, checked.digest)) return;
     // Counted after the signature, so that others cannot use up a root's allowance.
     if (!bucket(rootBuckets, root, 5, MINUTE).take(now())) { link.retry.add(root); return; }
+    const before = new Set(store.predecessors(root));
     if ((await merge(checked)).news) spread(root, link);
+    const taken = store.predecessors(root).filter(old => !before.has(old));
+    for (const other of links) if (other.did === root) for (const old of taken) sendState(other, old);
   }
   /** Remembers whose record was dropped, since it may have held a revocation. */
   function dropped(link: Link, raw: string): void {
@@ -175,6 +179,7 @@ export function createAuthGossip(options: AuthGossipOptions): AuthGossip {
         },
       };
       links.add(link);
+      for (const old of store.predecessors(did)) sendState(link, old); // before `have`, so that it is not asked for again
       sendHave(link);
       let queue = Promise.resolve();
       return {
