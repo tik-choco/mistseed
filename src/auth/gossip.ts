@@ -8,6 +8,8 @@ import { issueState, type StateChanges } from "./state-issue.js";
 import type { CheckedState, StateOutcome, StateStore, StateV1 } from "./state.js";
 
 const MINUTE = 60_000;
+/** mistl drops a grant message that comes within a second of the last one from the same DID, without telling. */
+const GRANT_GAP_MS = 1_100;
 
 /** `burst` at once, then one per `intervalMs`. */
 class Bucket {
@@ -44,6 +46,7 @@ export interface AuthGossipOptions {
 export interface AuthLink {
   /** A decrypted message of this session. Never rejects because of what the peer sent. */
   receive(bytes: string | Uint8Array): Promise<void>;
+  /** Sends all of `grants` at once, and again a second later what the peer may have dropped for coming too fast. */
   presentGrants(grants: readonly GrantV1[]): void;
   /** Says again what we have and lack. Call when `relevantRoots` of this peer grew. */
   refresh(): void;
@@ -72,6 +75,16 @@ export function createAuthGossip(options: AuthGossipOptions): AuthGossip {
       map.set(key, found = new Bucket(burst, intervalMs, now()));
     }
     return found;
+  }
+  /** Grant messages to repeat per DID, while its last second lasts. Kept across reconnects, as the peer's limit is. */
+  const repeats = new Map<string, (() => boolean)[]>();
+  function pace(did: string): void {
+    setTimeout(() => {
+      const waiting = repeats.get(did)!;
+      let run = waiting.shift();
+      while (run && !run()) run = waiting.shift();
+      if (run) pace(did); else repeats.delete(did);
+    }, GRANT_GAP_MS);
   }
   const relevant = (did: string) => new Set(options.relevantRoots(did));
 
@@ -177,7 +190,14 @@ export function createAuthGossip(options: AuthGossipOptions): AuthGossip {
           return done;
         },
         presentGrants(grants) {
-          for (let i = 0; i < grants.length; i += MAX_ITEMS) link.send({ type: "grant", grants: grants.slice(i, i + MAX_ITEMS).map(g => canonicalJson(g)) });
+          const runs: (() => boolean)[] = [];
+          for (let i = 0; i < grants.length; i += MAX_ITEMS) {
+            const batch = grants.slice(i, i + MAX_ITEMS).map(g => canonicalJson(g));
+            runs.push(() => links.has(link) && link.send({ type: "grant", grants: batch }));
+          }
+          for (const run of runs) run();
+          if (repeats.has(did)) repeats.set(did, runs);
+          else if (runs.length) { repeats.set(did, runs.slice(1)); pace(did); }
         },
         refresh() { if (links.has(link)) sendHave(link); },
         close: () => { links.delete(link); },

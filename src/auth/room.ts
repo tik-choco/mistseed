@@ -62,6 +62,10 @@ export interface AuthRoomOptions extends Pick<PeerPolicy, "allow" | "deny" | "tr
 export interface AuthRoom {
   /** Who is at a transport ID and what they may do. Look it up again after the peer left and came back. */
   peer(node: string): Peer;
+  /**
+   * Sends in a session for `purpose`. The first messages to a peer wait until this device's grants were presented to it,
+   * at most 5 seconds; otherwise the peer would take them for a stranger's.
+   */
   send(node: string, purpose: Exclude<SessionPurpose, "capability">, data: Uint8Array): void;
   /** True when unauthenticated messages in the name of `node` must be dropped. */
   requiresSession(node: string, purpose: SessionPurpose): boolean;
@@ -81,6 +85,8 @@ const TICK_MS = 60_000;
 const RECONNECT_MS = 15_000;
 /** Messages waiting for the checks of earlier ones, per peer. */
 const MAX_WAITING = 1_024;
+/** For a peer that sets up no `capability` session. */
+const PRESENT_WAIT_MS = 5_000;
 
 export function createAuthRoom(options: AuthRoomOptions): AuthRoom {
   const { room, self, sessions, state, uses } = options;
@@ -93,7 +99,13 @@ export function createAuthRoom(options: AuthRoomOptions): AuthRoom {
   };
   const contacts = [...options.contacts ?? []];
   /** `roots` are the issuers this peer presented, whose records both sides need. */
-  type Node = { peer: Peer; roots: Set<string>; link?: AuthLink; linked?: string; queue: Promise<void>; waiting: number };
+  type Node = {
+    peer: Peer; roots: Set<string>; link?: AuthLink; linked?: string; queue: Promise<void>; waiting: number;
+    /** Messages held back until the own grants were presented. Undefined before the first one and once `ready`. */
+    held?: (() => void)[]; ready: boolean;
+  };
+  /** Checked grants for this device from the message at hand, saved together so that peers are told once. */
+  const granted: GrantV1[] = [];
   const nodes = new Map<string, Node>(), listeners = new Set<() => void>();
   let closed = false;
 
@@ -102,7 +114,7 @@ export function createAuthRoom(options: AuthRoomOptions): AuthRoom {
   const newPeer = (node: string): Peer => createPeer(room, { did: use => closed ? undefined : sessions.did(node, use) }, policy);
   function nodeOf(id: string): Node {
     let node = nodes.get(id);
-    if (!node) nodes.set(id, node = { peer: newPeer(id), roots: new Set(), queue: Promise.resolve(), waiting: 0 });
+    if (!node) nodes.set(id, node = { peer: newPeer(id), roots: new Set(), queue: Promise.resolve(), waiting: 0, ready: false });
     return node;
   }
 
@@ -143,7 +155,27 @@ export function createAuthRoom(options: AuthRoomOptions): AuthRoom {
     // Anyone can name this device as theirs. Only a pairing decides whose it is.
     check(chain.length === 1 && ownRoots().has(did), "untrusted-root");
     check(!store.get(did)?.revokedDevices.has(self) && store.succession(did).retiredAt === null, "revoked");
-    saveGrants([first], now()); // tells grantsChanged
+    granted.push(first);
+  }
+  function saveGranted(): void {
+    if (granted.length) saveGrants(granted.splice(0), now()); // tells grantsChanged
+  }
+
+  function release(node: Node): void {
+    if (node.ready) return;
+    node.ready = true;
+    for (const run of node.held?.splice(0) ?? []) try { run(); } catch (error) { failed(error); }
+    node.held = undefined;
+  }
+  function send(id: string, purpose: Exclude<SessionPurpose, "capability">, data: Uint8Array): void {
+    if (closed) return;
+    const node = nodeOf(id), run = () => sessions.send(id, purpose, data);
+    if (node.ready || (!node.held && !ownGrants().length)) { run(); return; }
+    if (node.held) { if (node.held.length < MAX_WAITING) node.held.push(run); else failed(new Error("too many messages are waiting")); return; }
+    node.held = [run];
+    const timer = setTimeout(() => release(node), PRESENT_WAIT_MS);
+    // Usually `connect` releases them. This is for a peer that has no such sessions.
+    void sessions.open(id, "capability").catch(() => undefined).then(() => { clearTimeout(timer); release(node); });
   }
 
   function connect(id: string, did: string): void {
@@ -153,6 +185,7 @@ export function createAuthRoom(options: AuthRoomOptions): AuthRoom {
     node.linked = did;
     node.link = gossip.connect({ did, send: data => sessions.send(id, "capability", data) });
     node.link.presentGrants(ownGrants());
+    release(node);
   }
   function grantsChanged(): void {
     if (closed) return;
@@ -169,7 +202,7 @@ export function createAuthRoom(options: AuthRoomOptions): AuthRoom {
     // In order, because a message may rely on the grant sent right before it.
     node.queue = node.queue.then(async () => {
       if (closed || nodes.get(id) !== node || sessions.did(id, purpose) !== did) return;
-      if (purpose === "capability") await node.link?.receive(data);
+      if (purpose === "capability") try { await node.link?.receive(data); } finally { saveGranted(); }
       else options.onMessage?.(node.peer, id, purpose, data);
     }).catch(failed).finally(() => { node.waiting--; });
   }
@@ -203,7 +236,7 @@ export function createAuthRoom(options: AuthRoomOptions): AuthRoom {
 
   return {
     peer: id => nodeOf(id).peer,
-    send: (id, purpose, data) => sessions.send(id, purpose, data),
+    send,
     requiresSession: (id, purpose) => memory.requires(id, purpose),
     status, subscribe,
     async reconnect({ timeoutMs = RECONNECT_MS } = {}) {
@@ -228,7 +261,7 @@ export function createAuthRoom(options: AuthRoomOptions): AuthRoom {
       closed = true;
       clearInterval(timer);
       for (const stop of stops) stop();
-      for (const node of nodes.values()) node.link?.close();
+      for (const node of nodes.values()) { node.link?.close(); node.held = undefined; }
       nodes.clear();
       listeners.clear();
     },

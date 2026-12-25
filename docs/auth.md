@@ -47,6 +47,9 @@ A grant with `lim` is refused unless `withinLimits` is given, because mistseed d
 ### What `createAuthRoom` does
 
 - It opens a `capability` session with each peer, presents this device's grants there and exchanges state records.
+- The first messages that `send` gets for a peer wait until this device's grants were presented there, at most 5 seconds. Without that, the peer
+  would judge them as coming from the bare device. A device without grants does not wait.
+- Grants that change soon after they were presented are presented again a second later, because mistl reads one grant message a second from each DID.
 - `onMessage` runs after the grants and records that the same peer sent earlier were checked.
 - It saves a renewed grant only from a root that this device was paired with. Any peer can sign a `device` grant for this device;
   accepting it would make the device speak for a stranger. `guest` grants go to `onGuestGrant`.
@@ -65,7 +68,17 @@ mistseed does not contain the session. `sessions` implements `RoomSessions` for 
 | `send(node, purpose, data)` | Send inside that session, never in plain text |
 | `subscribe(listener)` | Report `joined`, `left`, `established` and `message` (decrypted data, in order) |
 
-`chat`, `profile`, `ai`, `escrow`, `tunnel` and `capability` are the purposes. The npm version of mistai that mistseed bundles has no such sessions yet.
+`chat`, `profile`, `ai`, `escrow`, `tunnel` and `capability` are the purposes.
+
+mistai's `network.roomSessions()` returns this shape. It is on mistai's develop branch; the npm version that mistseed bundles (0.11.0) does not have it yet.
+Name `capability` and the purposes of your app in `peerAuth.purposes`, and leave `peerAuth.grants` unset: `createAuthRoom` presents the grants, and both
+would share the one message a second that mistl reads.
+
+```ts
+const network = new Network({ createNode, peerAuth: { identity, purposes: ["chat", "profile", "capability"] } });
+const auth = createAuthRoom({ room: roomId, self: identity.did, sessions: network.roomSessions(), state, allow });
+await network.join(roomId);
+```
 
 ### After a grant has expired
 

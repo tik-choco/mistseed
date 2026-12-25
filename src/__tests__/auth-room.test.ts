@@ -2,7 +2,7 @@ import { indexedDB as globalFactory, IDBFactory } from "fake-indexeddb";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   createAuthRoom, createPersonMemory, issueGrant, issueState, openAuthState, readSavedGrants, saveGrants, StateStore, STATE_DB_NAME,
-  type AuthRoom, type AuthRoomOptions, type GrantPurpose, type GrantV1, type StateV1,
+  type AuthRoom, type AuthRoomOptions, type GrantPurpose, type GrantV1, type RoomSessions, type StateV1,
 } from "../auth/index.js";
 import type { DidSigner } from "../identity/didKey.js";
 import { dummySigner } from "./auth-vectors.js";
@@ -138,6 +138,82 @@ describe("createAuthRoom", () => {
     a.room.send(watcher.node, "chat", bytes("hi"));
     await net.settle();
     expect(watcher.heard).toEqual(["alice:true:hi"]);
+  });
+});
+
+describe("timing with real sessions", () => {
+  /** A set-up that takes a while, as handshakes do. */
+  const slow = (sessions: RoomSessions, ms = 30): RoomSessions => ({
+    ...sessions, open: async (node, use) => { await new Promise(resolve => setTimeout(resolve, ms)); return sessions.open(node, use); },
+  });
+
+  it("presents its grants before the first messages", async () => {
+    saveGrants([await device(phone.did)], now);
+    const watcher = await join(bob, { allow: person => person === alice.did });
+    const add = net.add.bind(net);
+    net.add = async did => { const at = await add(did); return { ...at, sessions: slow(at.sessions) }; };
+    const a = await join(phone);
+    for (const text of ["1", "2", "3"]) a.room.send(watcher.node, "chat", bytes(text));
+    await vi.waitFor(() => expect(watcher.heard).toEqual(["alice:true:1", "alice:true:2", "alice:true:3"]));
+  });
+
+  it("still sends to a peer that sets up no session for grants, in order", async () => {
+    saveGrants([await device(phone.did)], now);
+    const sent: string[] = [], opened: string[] = [];
+    const sessions: RoomSessions = {
+      subscribe: () => () => undefined, did: () => undefined,
+      open: async (node, use) => { opened.push(`${node}:${use}`); throw new Error("no answer"); },
+      send: (_node, _use, data) => { sent.push(new TextDecoder().decode(data)); },
+    };
+    const { room } = await join(phone, { sessions });
+    room.send("old", "chat", bytes("1"));
+    room.send("old", "chat", bytes("2"));
+    expect(sent).toEqual([]);
+    await vi.waitFor(() => expect(sent).toEqual(["1", "2"]));
+    room.send("old", "chat", bytes("3"));
+    expect([sent, opened]).toEqual([["1", "2", "3"], ["old:capability"]]);
+  });
+
+  it("does not wait for ever, and sends nothing after close", async () => {
+    saveGrants([await device(phone.did)], now);
+    vi.useFakeTimers();
+    try {
+      const sent: string[] = [];
+      const sessions: RoomSessions = {
+        subscribe: () => () => undefined, did: () => undefined, open: () => new Promise(() => undefined),
+        send: node => { sent.push(node); },
+      };
+      const { room } = await join(phone, { sessions });
+      room.send("silent", "chat", bytes("1"));
+      vi.advanceTimersByTime(5_000);
+      expect(sent).toEqual(["silent"]);
+      room.send("other", "chat", bytes("2"));
+      room.close();
+      vi.advanceTimersByTime(5_000);
+      expect(sent).toEqual(["silent"]);
+    } finally { vi.useRealTimers(); }
+  });
+
+  it("gets every renewed grant to a peer that takes one grant message a second", async () => {
+    // mistl's rule. What comes earlier is lost without a word.
+    const uses = ["chat", "profile", "ai", "escrow"] as const;
+    saveGrants(await Promise.all(uses.map(use => device(phone.did, use))), now);
+    const root = await mistl(), relay = await net.add(bob.did), a = await join(phone), taken: string[][] = [];
+    let last = -Infinity;
+    relay.sessions.subscribe({ message: (session, data) => {
+      const message = JSON.parse(new TextDecoder().decode(data));
+      if (session.did !== phone.did || message.type !== "grant" || performance.now() - last < 1_000) return;
+      last = performance.now();
+      taken.push(message.grants.map((raw: string) => { const { use, nbf } = JSON.parse(raw); return `${use}@${nbf - start}`; }));
+    } });
+    relay.enter();
+    root.enter();
+    await net.settle();
+    now += 1_000;
+    // Several messages, right after the first presentation.
+    for (const use of uses) root.give(a.node, await device(phone.did, use, now));
+    await vi.waitFor(() => expect(taken.flat()).toEqual(expect.arrayContaining(uses.map(use => `${use}@1000`))), 3_000);
+    expect(taken).toHaveLength(2);
   });
 });
 
