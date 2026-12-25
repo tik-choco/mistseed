@@ -45,6 +45,22 @@ it.concurrent("reports the leaving player to the one who stays", async () => {
   await checkRoom({ ...options(), left: page => page.evaluate(() => window.app.peers().length === 0) });
 });
 
+it.concurrent("gives a peer's track to every subscriber of the rooms shared with it", async () => {
+  await checkRoom({
+    ...options(),
+    async join(page, { room }) {
+      await page.goto(url);
+      await page.waitForFunction(() => window.app);
+      await page.evaluate(room => window.app.joinWithMedia(room), room);
+    },
+    ready: page => page.evaluate(() => {
+      const { tracks: { main1, main2, side, nobody }, peers } = window.app, [peer] = peers();
+      if (nobody!.length) throw new Error("a room without the peer got its track");
+      return peers().length === 1 && [main1, main2, side].every(seen => seen!.includes(peer!));
+    }),
+  });
+});
+
 it.concurrent("fails when a player does not really leave", async () => {
   await expect(checkRoom({ ...options(), leave: () => {}, timeoutMs: 5_000 })).rejects.toThrow(/failed at "leave"[^]*a: \[.*connected/);
 });

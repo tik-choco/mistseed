@@ -16,7 +16,7 @@ Use mistseed when a browser app should join the tik-choco app family (same disco
 | Import | Use | loads mistlib |
 | --- | --- | --- |
 | `@tik-choco/mistseed` | mistseed's own API (not the bundled libraries) | yes |
-| `./node` | One MistNode per page, room leases, per-room events | yes |
+| `./node` | One MistNode per page, room leases, per-room events and media tracks, choice of node ID (per tab, per page load, or from a DID) | yes |
 | `./mistai` | All of `@tik-choco/mistai`, plus `createSharedMistaiNode` to run it on the shared node (implements `requireNodeId`; mistai's `createSharedNodeScope` is the per-scope alternative) | yes |
 | `./signaling` | Canonical family discovery settings | no |
 | `./bus` | Same-origin publish/subscribe (localStorage, BroadcastChannel) | no |

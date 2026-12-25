@@ -93,9 +93,16 @@ const transport = fromMistseed(node); // mistlib-mcp を共有ノードで使う
 
 ## `./node`
 
-- `configureNode({ app, nodeIdKey?, config?, onReady?, onError? })` — ノードやノード ID を取得する前に呼ぶこと。設定は最初の利用時に固定される。`config` は `mistSignalingConfig()` の上に浅くマージされる。`onReady(node)` は非同期でもよく、初期化が成功するたびに呼ばれる。フック内で `ensureNode()` を await してはならない。`onError(error)` は現在の有効化世代での初期化失敗（キャンセルを除く）を受け取るが、元の Promise の拒否を置き換えるものではない。
-- `ensureNode()` は唯一の実ノードを遅延ロードして初期化する。同時に呼び出された場合は同じ初期化の完了を待つ。`currentNodeId()` は sessionStorage に保持されたタブごとの ID を返す（ストレージが使えない場合はメモリ内に保持）。
+- `configureNode({ app, nodeId?, nodeIdKey?, config?, onReady?, onError? })` — ノードやノード ID を取得する前に呼ぶこと。設定は最初の利用時に固定される。`config` は `mistSignalingConfig()` の上に浅くマージされる。`onReady(node)` は非同期でもよく、初期化が成功するたびに呼ばれる。フック内で `ensureNode()` を await してはならない。`onError(error)` は現在の有効化世代での初期化失敗（キャンセルを除く）を受け取るが、元の Promise の拒否を置き換えるものではない。
+- `nodeId` でノード ID の決め方を選ぶ。ID はページを開いている間は変わらず、`setNetworkEnabled` で切り替えても同じである。
+  - `"tab"`（既定）: 乱数の ID を `sessionStorage` の `nodeIdKey`（既定は `<app>:node-id`）に保存する。再読み込みしても変わらない。ストレージが使えない場合はメモリ内に保持する。
+  - `"page"`: ページを読み込むたびに新しい乱数の ID にし、何も保存しない。再読み込みしたページを、相手に以前のページと同じノードとして扱わせたくないアプリ向け。
+  - `{ did }`: Ed25519 の `did:key` から導く。mistai の `nodeIdForDid(did)` と同じ ID になる。DID は `configureNode` の前に、ノードを必要としない保存先から読み込むこと。別のタブも含め、同時に開いている 2 つのページで同じ DID を使ってはならない。ノード ID が衝突する。
+- `ensureNode()` は唯一の実ノードを遅延ロードして初期化する。同時に呼び出された場合は同じ初期化の完了を待つ。`currentNodeId()` は初期化の前でも後でもノード ID を返す。
 - `subscribeRoom(roomId, handler)` は購読解除関数を返す。そのルームのタグが付いたイベントだけが届く。ルームに紐づかないトポロジーのヒントはデータではなく `(4, "", null)` の更新通知になる。ノードの `onEvent`/`onRawMessage` スロットを自分で置き換えてはならない。
+- `subscribeRoomMedia(roomId, handler)` は購読解除関数を返す。購読者は何人でもよく、それぞれがそのルームで接続中のピアのトラックについて `(eventType, payload)` を受け取る。`100` は追加、`101` は削除（`./mistlib` の `MEDIA_EVENT_TRACK_ADDED` / `_REMOVED`）、`payload` は mistlib の `MediaEventPayload` である。`acquireRoom()` の前に呼ぶこと。ページで最初に呼ぶより前に届いたトラックは失われる。2 人目以降の購読者には、有効なトラックが呼び出しの直後に届く。ノードの `onMediaEvent`/`onRemoteTrack` と併用してはならない。
+  - mistlib はトラックがどのルームから届いたかを知らせず、ローカルトラックを参加中のすべてのルームに公開する。そのため、このページと複数のルームを共有するピアのトラックは、そのすべてのルームに届く。同じ `trackId` が、共有するルームごとに別の `track` オブジェクトで届くこともある。ルームを権限の判断に使わず、トラックを受け取る相手は `node.setLocalTrackAudience()` で制限すること。
+  - ピアが切断しても、mistlib は通常 `101` を通知しない。`subscribeRoom` で `EVENT_PEER_DISCONNECTED` を受けたら、そのピアのトラックを片付けること。再接続すると、改めて追加として届く。
 - `ensureNode()` の後に `acquireRoom(roomId)` を呼ぶと、リース `{ ready: Promise<void> | null, release(): void }` が返る。送信前に `ready` を await すること。解放は冪等であり、最後のリースを解放すると所有しているルームから退出するが、ノードがすでに独自に参加していたルームからは決して退出しない。第 2 引数に `{ timeoutMs }` を渡すと非同期の参加に期限を設けられる。期限までに参加が完了しなければ、そのリースの `ready` は `RoomJoinTimeoutError` で reject され、リースは自動的に解放される。待っているリースがなくなると、止まった参加から退出し、次の取得では参加をやり直す。`timeoutMs` を省くと、リースは mistlib の参加処理が終わるまで待つ。`acquireExtraRoom(node, roomId, options?)` は下位レベルの構造的なヘルパーである。
 - ネットワークは初期状態で有効。`setNetworkEnabled(false)` は `onNetworkDisabled(callback)` で登録したリスナーを登録順の逆順で呼び、保留中の初期化とリースを無効にし、`leaveAllRooms()` でノードを破棄する。再び `ensureNode()` を呼ぶ前に有効化すること。通知が不要になったら `onNetworkDisabled` が返した購読解除関数を呼ぶこと。
 - `toBytes(payload)` は型付きビュー、ArrayBuffer、有効なバイト配列を正規化するか、`null` を返す。
@@ -108,7 +115,7 @@ const transport = fromMistseed(node); // mistlib-mcp を共有ノードで使う
 
 `MistNodeLike` は構造的なトランスポートインターフェースであり、`@tik-choco/mistai` のものと同じ形なので、ハンドルはどちらのパッケージでも使える。`EVENT_RAW`、`EVENT_PEER_CONNECTED`、`EVENT_PEER_DISCONNECTED`、`DELIVERY_*` は mistlib-web と同じ値を持つ。`createSharedMistaiNode` を `createNode` ファクトリとして渡す（mistai の `Network` または `pairWithDevice`）。呼び出すたびに共有ノードに対する新しい `MistNodeLike` ハンドルが返り、別のエンジンが作られるわけではない。要求した ID は無視し、`currentNodeId()` を使う。ハンドルはルームのリースを共有し、イベントと送信をルームごとに振り分け、非同期の参加処理中はルームごとに最大 32 件の送信メッセージをバッファする。第 2 引数に `joinTimeoutMs` を渡すと各ルームの参加に期限を設けられる。期限切れのルームはバッファした送信を破棄し、次の `joinRoom()` で参加し直す。ハンドルから退出しても他の利用側が破棄されることはない。
 
-ハンドルは mistai の任意メソッド `requireNodeId(nodeId)` を実装している。`peerAuth` を使う `Network` は DID 由来のノード ID を渡してこれを呼び、それが `currentNodeId()` でなければ例外を投げる。これにより、すべてのリモートピアが DID hello を拒否する（`node_mismatch`）事態を防ぐ。`peerAuth` を使うには、ページ ID（`sessionStorage` の `<app>:node-id`、または指定した `nodeIdKey`）を `nodeIdForDid(did)` に事前設定する。`peerAuth` なしでは、要求した ID はこれまでどおり無視される。
+ハンドルは mistai の任意メソッド `requireNodeId(nodeId)` を実装している。`peerAuth` を使う `Network` は DID 由来のノード ID を渡してこれを呼び、それが `currentNodeId()` でなければ例外を投げる。これにより、すべてのリモートピアが DID hello を拒否する（`node_mismatch`）事態を防ぐ。`peerAuth` を使うには、`configureNode` に `nodeId: { did }` を渡す。`peerAuth` なしでは、要求した ID はこれまでどおり無視される。
 
 mistai は mistseed なしでも使える。mistai 自身の `createSharedNodeScope(createRealNode)` は別の問題を解く:
 
@@ -334,7 +341,7 @@ if (seat.ok) acquireRoom(seat.roomId); // 続けて signPeerProof(identity, { ro
 
 | モジュール | 仕様 / ストレージ |
 | --- | --- |
-| `./node` | ページ全体で 1 つの MistNode。sessionStorage `${app}:node-id`（または `nodeIdKey`） |
+| `./node` | ページ全体で 1 つの MistNode。`nodeId: "tab"` のときだけ sessionStorage `${app}:node-id`（または `nodeIdKey`） |
 | `./signaling` | `reference/mistSignaling.ts`: `nostr_auto` モード（`nostr` のピアとも発見し合える。プロトコルのリファレンスはまだ `nostr` と記載）、公開の invite ペア `tik-choco-v1` / `tik-choco-public-v1`。ストレージなし |
 | `./mistai` | `MistNodeLike` アダプタ（mistai と互換性のある形）と `@tik-choco/mistai`。アダプタによる追加のストレージキーなし |
 | `./mistlib`、`./mistvault`、`./mistsign`、`./mistlib-mcp` | そのままの再公開。仕様とストレージは各ライブラリに従う |

@@ -55,7 +55,10 @@ Rules:
 - Networking: copy the README [quick start](../../README.md#quick-start). Call `configureNode({ app })`
   once before anything else, `await ensureNode()`, `subscribeRoom` before `acquireRoom`, and
   `await lease.ready` before sending. On leaving, call the unsubscribe and `lease.release()`.
-- Do not replace the node's `onEvent` / `onRawMessage` yourself; use `subscribeRoom`.
+- Do not replace the node's `onEvent` / `onRawMessage` / `onMediaEvent` yourself; use `subscribeRoom` and
+  `subscribeRoomMedia`.
+- The node ID is per tab by default. `configureNode({ app, nodeId })` also takes `"page"` (new on every load)
+  or `{ did }` (needed for mistai's `peerAuth`; never the same DID in two open tabs).
 - Identity: `ensureSharedDidIdentity({ app, backend: await nodeStorageBackend() })`, or
   `ensureSharedDidSigner` to keep the private key non-extractable (read the
   [migration steps](../../docs/identity-key-store.md) first). App names are

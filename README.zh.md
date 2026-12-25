@@ -93,9 +93,16 @@ const transport = fromMistseed(node); // 在共享节点上使用 mistlib-mcp
 
 ## `./node`
 
-- `configureNode({ app, nodeIdKey?, config?, onReady?, onError? })` —— 请在获取节点或节点 ID 之前调用。首次使用时配置即锁定。`config` 浅合并至 `mistSignalingConfig()`，并覆盖相应的项；`onReady(node)` 可以是异步函数，每次初始化成功时都会运行。不要在该钩子内等待 `ensureNode()`。`onError(error)` 用于观察当前启用周期内的初始化失败（不包括取消），不会替代原有的 Promise 拒绝结果。
-- `ensureNode()` 延迟加载并初始化唯一的实际节点；并发调用会等待同一次初始化。`currentNodeId()` 返回存储在 sessionStorage 中、各标签页独立的节点 ID（存储受阻时回退到内存）。
+- `configureNode({ app, nodeId?, nodeIdKey?, config?, onReady?, onError? })` —— 请在获取节点或节点 ID 之前调用。首次使用时配置即锁定。`config` 浅合并至 `mistSignalingConfig()`，并覆盖相应的项；`onReady(node)` 可以是异步函数，每次初始化成功时都会运行。不要在该钩子内等待 `ensureNode()`。`onError(error)` 用于观察当前启用周期内的初始化失败（不包括取消），不会替代原有的 Promise 拒绝结果。
+- `nodeId` 选择节点 ID 的生成方式。页面打开期间 ID 保持不变，切换 `setNetworkEnabled` 也不会改变。
+  - `"tab"`（默认）：随机 ID，保存在 `sessionStorage` 的 `nodeIdKey`（默认 `<app>:node-id`）中，刷新后保持不变。存储受阻时保存在内存中。
+  - `"page"`：每次加载页面都生成新的随机 ID，不保存任何内容。适用于不希望对等方把刷新后的页面当作先前节点的应用。
+  - `{ did }`：由 Ed25519 `did:key` 派生，与 mistai 的 `nodeIdForDid(did)` 相同。请在调用 `configureNode` 之前，从不依赖节点的存储中读取 DID。同时打开的两个页面（包括不同标签页）不得使用同一个 DID，否则节点 ID 会冲突。
+- `ensureNode()` 延迟加载并初始化唯一的实际节点；并发调用会等待同一次初始化。`currentNodeId()` 在初始化前后均可返回节点 ID。
 - `subscribeRoom(roomId, handler)` 返回取消订阅函数。仅带有该房间标记的事件会传给它；未注明归属房间的拓扑提示转为 `(4, "", null)` 刷新事件，而非数据。不要自行替换节点的 `onEvent`/`onRawMessage` 回调槽位。
+- `subscribeRoomMedia(roomId, handler)` 返回取消订阅函数。订阅者数量不限，每个订阅者都会收到该房间内已连接对等方的轨道事件 `(eventType, payload)`：`100` 为添加，`101` 为移除（即 `./mistlib` 的 `MEDIA_EVENT_TRACK_ADDED` / `_REMOVED`），`payload` 为 mistlib 的 `MediaEventPayload`。请在 `acquireRoom()` 之前调用；页面首次调用之前到达的轨道会丢失，之后的订阅者会在调用返回后立即收到仍然有效的轨道。不要与节点的 `onMediaEvent`/`onRemoteTrack` 同时使用。
+  - mistlib 不说明轨道来自哪个房间，并且会把本地轨道发布到所有已加入的房间。因此，与本页面共享多个房间的对等方，其轨道会出现在每个共享房间中；同一 `trackId` 也可能按共享房间各到达一次，且 `track` 对象不同。不要把房间当作权限依据；请用 `node.setLocalTrackAudience()` 限制轨道的接收者。
+  - 对等方断开时，mistlib 通常不会发出 `101`。请在 `subscribeRoom` 收到 `EVENT_PEER_DISCONNECTED` 时清理其轨道。重新连接后，轨道会再次以添加事件送达。
 - 调用 `ensureNode()` 后，`acquireRoom(roomId)` 返回租约 `{ ready: Promise<void> | null, release(): void }`。发送前请等待 `ready`。释放租约是幂等的；最后一份租约释放时会离开由租约管理的房间，但绝不会离开节点已自行加入的房间。第二个参数可传入 `{ timeoutMs }` 为异步加入设置期限：若到期仍未完成，该租约的 `ready` 会以 `RoomJoinTimeoutError` 拒绝，租约自动释放；当不再有租约等待时，会离开卡住的加入，之后的获取将重新加入。不传 `timeoutMs` 时，租约会一直等待 mistlib 的加入结果。`acquireExtraRoom(node, roomId, options?)` 是更底层的结构类型辅助函数。
 - 网络默认启用。`setNetworkEnabled(false)` 按注册顺序的逆序调用 `onNetworkDisabled(callback)` 监听器，使尚未完成的初始化和租约失效，并通过 `leaveAllRooms()` 拆除节点。再次调用 `ensureNode()` 前请重新启用网络。不再需要监听时，请调用 `onNetworkDisabled` 返回的取消订阅函数。
 - `toBytes(payload)` 将类型化视图、ArrayBuffer 和有效的字节数组转换为统一的字节表示，否则返回 `null`。
@@ -108,7 +115,7 @@ const transport = fromMistseed(node); // 在共享节点上使用 mistlib-mcp
 
 `MistNodeLike` 是基于结构类型的传输接口，与 `@tik-choco/mistai` 的接口结构相同，因此句柄可用于两个包。`EVENT_RAW`、`EVENT_PEER_CONNECTED`、`EVENT_PEER_DISCONNECTED` 和 `DELIVERY_*` 与 mistlib-web 的值一致。将 `createSharedMistaiNode` 作为 `createNode` 工厂函数传入（mistai 的 `Network` 或 `pairWithDevice`）。每次调用都会返回基于共享节点的新 `MistNodeLike` 句柄，而不是独立的引擎。传入的 ID 会被忽略，改用 `currentNodeId()`。各句柄共享房间租约，按房间路由事件和发送操作，并在异步加入房间期间为每个房间缓冲最多 32 条待发送消息。可在第二个参数中传入 `joinTimeoutMs` 为每个房间的加入设置期限；超时的房间会丢弃已缓冲的消息，并在下一次 `joinRoom()` 时重新加入。某个句柄离开时绝不会拆除其他使用方。
 
-句柄实现了 mistai 的可选方法 `requireNodeId(nodeId)`：带 `peerAuth` 的 `Network` 会用由 DID 派生的节点 ID 调用它，若该 ID 不是 `currentNodeId()` 就抛出错误，避免所有远端对等方拒绝 DID hello（`node_mismatch`）。要使用 `peerAuth`，需将页面 ID（`sessionStorage` 中的 `<app>:node-id`，或你指定的 `nodeIdKey`）预先设为 `nodeIdForDid(did)`。不使用 `peerAuth` 时，传入的 ID 仍会被忽略。
+句柄实现了 mistai 的可选方法 `requireNodeId(nodeId)`：带 `peerAuth` 的 `Network` 会用由 DID 派生的节点 ID 调用它，若该 ID 不是 `currentNodeId()` 就抛出错误，避免所有远端对等方拒绝 DID hello（`node_mismatch`）。要使用 `peerAuth`，请向 `configureNode` 传入 `nodeId: { did }`。不使用 `peerAuth` 时，传入的 ID 仍会被忽略。
 
 mistai 也可以脱离 mistseed 单独使用。mistai 自带的 `createSharedNodeScope(createRealNode)` 解决的是另一个问题：
 
@@ -334,7 +341,7 @@ if (seat.ok) acquireRoom(seat.roomId); // 然后将 signPeerProof(identity, { ro
 
 | 模块 | 契约 / 存储 |
 | --- | --- |
-| `./node` | 整个页面仅有一个 MistNode；sessionStorage `${app}:node-id`（或 `nodeIdKey`） |
+| `./node` | 整个页面仅有一个 MistNode；仅在 `nodeId: "tab"` 时使用 sessionStorage `${app}:node-id`（或 `nodeIdKey`） |
 | `./signaling` | `reference/mistSignaling.ts`：`nostr_auto` 模式（可发现 `nostr` 节点；协议参考仍写作 `nostr`），公开的邀请码组合 `tik-choco-v1` / `tik-choco-public-v1`；无存储 |
 | `./mistai` | `MistNodeLike` 适配器（结构与 mistai 兼容）和 `@tik-choco/mistai`；适配器无额外的存储键 |
 | `./mistlib`、`./mistvault`、`./mistsign`、`./mistlib-mcp` | 原样重新导出；契约和存储以各库为准 |
