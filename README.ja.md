@@ -102,6 +102,15 @@ const transport = fromMistseed(node); // mistlib-mcp を共有ノードで使う
 - `subscribeRoom(roomId, handler)` は購読解除関数を返す。そのルームのタグが付いたイベントだけが届く。ルームに紐づかないトポロジーのヒントはデータではなく `(4, "", null)` の更新通知になる。ノードの `onEvent`/`onRawMessage` スロットを自分で置き換えてはならない。
 - `subscribeRoomMedia(roomId, handler)` は購読解除関数を返す。購読者は何人でもよく、それぞれがそのルームで接続中のピアのトラックについて `(eventType, payload)` を受け取る。`100` は追加、`101` は削除（`./mistlib` の `MEDIA_EVENT_TRACK_ADDED` / `_REMOVED`）、`payload` は mistlib の `MediaEventPayload` である。`acquireRoom()` の前に呼ぶこと。ページで最初に呼ぶより前に届いたトラックは失われる。2 人目以降の購読者には、有効なトラックが呼び出しの直後に届く。ノードの `onMediaEvent`/`onRemoteTrack` と併用してはならない。
   - mistlib はトラックがどのルームから届いたかを知らせず、ローカルトラックを参加中のすべてのルームに公開する。そのため、このページと複数のルームを共有するピアのトラックは、そのすべてのルームに届く。同じ `trackId` が、共有するルームごとに別の `track` オブジェクトで届くこともある。ルームを権限の判断に使わず、トラックを受け取る相手は `node.setLocalTrackAudience()` で制限すること。
+  - 公開する前に受信相手を指定すること。`registerLocalTrack` は、既定ではその場で全員に公開する。先にルームに参加し、次の順に呼ぶ。
+
+    ```ts
+    node.registerLocalTrack("camera", track, { publish: false });
+    node.setLocalTrackAudience("camera", allowedNodeIds); // 誰にも送らないなら []
+    node.publishLocalTrack("camera");
+    ```
+
+    ピアの node ID は、認証してから（[`./auth`](#auth) を参照）リストに加えること。ルームにいることや名乗った名前だけで許可してはならない。切断したらリストから外し、戻ってきたら認証し直す。別のルームに参加するときは、先に `node.unpublishLocalTrack()` を呼び、参加後に登録からやり直す。
   - ピアが切断しても、mistlib は通常 `101` を通知しない。`subscribeRoom` で `EVENT_PEER_DISCONNECTED` を受けたら、そのピアのトラックを片付けること。再接続すると、改めて追加として届く。
 - `ensureNode()` の後に `acquireRoom(roomId)` を呼ぶと、リース `{ ready: Promise<void> | null, release(): void }` が返る。送信前に `ready` を await すること。解放は冪等であり、最後のリースを解放すると所有しているルームから退出するが、ノードがすでに独自に参加していたルームからは決して退出しない。第 2 引数に `{ timeoutMs }` を渡すと非同期の参加に期限を設けられる。期限までに参加が完了しなければ、そのリースの `ready` は `RoomJoinTimeoutError` で reject され、リースは自動的に解放される。待っているリースがなくなると、止まった参加から退出し、次の取得では参加をやり直す。`timeoutMs` を省くと、リースは mistlib の参加処理が終わるまで待つ。`acquireExtraRoom(node, roomId, options?)` は下位レベルの構造的なヘルパーである。
 - ネットワークは初期状態で有効。`setNetworkEnabled(false)` は `onNetworkDisabled(callback)` で登録したリスナーを登録順の逆順で呼び、保留中の初期化とリースを無効にし、`leaveAllRooms()` でノードを破棄する。再び `ensureNode()` を呼ぶ前に有効化すること。通知が不要になったら `onNetworkDisabled` が返した購読解除関数を呼ぶこと。

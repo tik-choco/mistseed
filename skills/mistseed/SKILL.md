@@ -70,6 +70,11 @@ Rules:
 
 - Verify peer proofs and peer envelopes with the real room and the sender ID the transport
   reported, never IDs claimed inside the message.
+- Audio and video: choose the recipients before publishing. Join the rooms, then call
+  `registerLocalTrack(id, track, { publish: false })`, `setLocalTrackAudience(id, nodeIds)` and
+  `publishLocalTrack(id)`, in this order. Authenticate a peer before adding its node ID; being in the room is not
+  a permission. Before joining another room, unpublish; after joining, start again from the registration
+  (README [`./node`](../../README.md#node)).
 - The stored identity contains the private key. Never publish it or its CID on the bus or the wire.
 - Bus records and manifests are unsigned and only trusted within the same origin.
 - Do not rename storage keys or wire fields; they are shared with other tik-choco apps

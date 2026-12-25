@@ -102,6 +102,15 @@ const transport = fromMistseed(node); // mistlib-mcp on the shared node
 - `subscribeRoom(roomId, handler)` returns an unsubscribe function. Only events tagged with that room reach it; unattributed topology hints become `(4, "", null)` refreshes, not data. Do not replace the node's `onEvent`/`onRawMessage` slot yourself.
 - `subscribeRoomMedia(roomId, handler)` returns an unsubscribe function. Any number of subscribers receive `(eventType, payload)` for the tracks of peers connected in that room: `100` added, `101` removed (`MEDIA_EVENT_TRACK_ADDED` / `_REMOVED` of `./mistlib`), with mistlib's `MediaEventPayload`. Call it before `acquireRoom()`; tracks that arrived before the page's first call are lost, while later subscribers get the live tracks right after the call returns. Do not use the node's `onMediaEvent`/`onRemoteTrack` next to it.
   - mistlib does not say which room a track came through, and publishes local tracks to every joined room. A peer who shares several rooms with this page therefore appears in each of them, and the same `trackId` can arrive once per shared room with different `track` objects. Do not use the room as a permission; limit who receives a track with `node.setLocalTrackAudience()`.
+  - Choose the recipients before you publish. `registerLocalTrack` publishes at once by default, to everyone. Join the rooms first, then:
+
+    ```ts
+    node.registerLocalTrack("camera", track, { publish: false });
+    node.setLocalTrackAudience("camera", allowedNodeIds); // [] for nobody
+    node.publishLocalTrack("camera");
+    ```
+
+    Authenticate a peer (see [`./auth`](#auth)) before adding its node ID to the list; being in the room or giving a name is not enough. Remove it when it disconnects, and authenticate it again when it returns. Before joining another room, call `node.unpublishLocalTrack()`; after joining, start again from the registration.
   - When a peer disconnects, mistlib usually reports no `101`. Drop its tracks on `EVENT_PEER_DISCONNECTED` in `subscribeRoom`. After a reconnect they are reported as added again.
 - After `ensureNode()`, `acquireRoom(roomId)` returns a lease `{ ready: Promise<void> | null, release(): void }`. Await `ready` before sending. Release is idempotent; the last lease leaves an owned room, but never a room the node already joined independently. Pass `{ timeoutMs }` as the second argument to bound an asynchronous join: if it has not settled in time, that lease's `ready` rejects with `RoomJoinTimeoutError` and the lease releases itself; once no lease is still waiting, the hung join is left so a later acquire starts afresh. Without `timeoutMs` a lease waits as long as mistlib does. `acquireExtraRoom(node, roomId, options?)` is the lower-level structural helper.
 - Networking starts enabled. `setNetworkEnabled(false)` calls `onNetworkDisabled(callback)` listeners in reverse registration order, invalidates pending initialization/leases and tears down the node with `leaveAllRooms()`. Re-enable before calling `ensureNode()` again. Call the unsubscribe returned by `onNetworkDisabled` when no longer interested.

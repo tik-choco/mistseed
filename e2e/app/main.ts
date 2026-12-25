@@ -17,8 +17,29 @@ const watch = (name: string, room: string) => {
   });
 };
 
+/** A picture that keeps moving, so it is sent all the time. */
+const movingPicture = () => {
+  const canvas = document.createElement("canvas"), context = canvas.getContext("2d")!;
+  const timer = setInterval(() => { context.fillStyle = `hsl(${Date.now() % 360} 90% 50%)`; context.fillRect(0, 0, 300, 150); }, 50);
+  return { track: canvas.captureStream(10).getVideoTracks()[0]!, stop: () => clearInterval(timer) };
+};
+
 const app = {
   tracks,
+  /** Joins the room and records in `tracks.main` who sends it a track. */
+  async joinWatching(room: string) {
+    await ensureNode();
+    watch("main", room);
+    await app.join(room);
+  },
+  /** Publishes a picture in the order the README gives: register, choose the recipients, publish. */
+  async publishTo(nodeIds: string[]) {
+    const node = await ensureNode();
+    node.registerLocalTrack("limited", movingPicture().track, { publish: false });
+    node.setLocalTrackAudience("limited", nodeIds);
+    node.publishLocalTrack("limited");
+  },
+  async setAudience(nodeIds: string[] | null) { (await ensureNode()).setLocalTrackAudience("limited", nodeIds); },
   /** Joins the room and a second one, and publishes a moving picture to both. */
   async joinWithMedia(room: string) {
     const node = await ensureNode(), side = `${room}-side`;
@@ -26,10 +47,9 @@ const app = {
     await app.join(room);
     const lease = acquireRoom(side), leaveMain = leave;
     await lease.ready;
-    const canvas = document.createElement("canvas"), context = canvas.getContext("2d")!;
-    const timer = setInterval(() => { context.fillStyle = `hsl(${Date.now() % 360} 90% 50%)`; context.fillRect(0, 0, 300, 150); }, 50);
-    node.registerLocalTrack("picture", canvas.captureStream(10).getVideoTracks()[0]!);
-    leave = () => { clearInterval(timer); offs.forEach(off => off()); lease.release(); leaveMain(); };
+    const picture = movingPicture();
+    node.registerLocalTrack("picture", picture.track);
+    leave = () => { picture.stop(); offs.forEach(off => off()); lease.release(); leaveMain(); };
   },
   received, leave: () => leave(),
   id: () => currentNodeId(),

@@ -102,6 +102,15 @@ const transport = fromMistseed(node); // 在共享节点上使用 mistlib-mcp
 - `subscribeRoom(roomId, handler)` 返回取消订阅函数。仅带有该房间标记的事件会传给它；未注明归属房间的拓扑提示转为 `(4, "", null)` 刷新事件，而非数据。不要自行替换节点的 `onEvent`/`onRawMessage` 回调槽位。
 - `subscribeRoomMedia(roomId, handler)` 返回取消订阅函数。订阅者数量不限，每个订阅者都会收到该房间内已连接对等方的轨道事件 `(eventType, payload)`：`100` 为添加，`101` 为移除（即 `./mistlib` 的 `MEDIA_EVENT_TRACK_ADDED` / `_REMOVED`），`payload` 为 mistlib 的 `MediaEventPayload`。请在 `acquireRoom()` 之前调用；页面首次调用之前到达的轨道会丢失，之后的订阅者会在调用返回后立即收到仍然有效的轨道。不要与节点的 `onMediaEvent`/`onRemoteTrack` 同时使用。
   - mistlib 不说明轨道来自哪个房间，并且会把本地轨道发布到所有已加入的房间。因此，与本页面共享多个房间的对等方，其轨道会出现在每个共享房间中；同一 `trackId` 也可能按共享房间各到达一次，且 `track` 对象不同。不要把房间当作权限依据；请用 `node.setLocalTrackAudience()` 限制轨道的接收者。
+  - 请在发布之前指定接收者。`registerLocalTrack` 默认会立即向所有人发布。请先加入房间，再按以下顺序调用：
+
+    ```ts
+    node.registerLocalTrack("camera", track, { publish: false });
+    node.setLocalTrackAudience("camera", allowedNodeIds); // 不发送给任何人时用 []
+    node.publishLocalTrack("camera");
+    ```
+
+    请先认证对等方（参见 [`./auth`](#auth)），再把它的节点 ID 加入列表；不能仅凭它在房间内或自报的名称就允许接收。对等方断开时将其移出列表，回来后重新认证。要加入另一个房间时，请先调用 `node.unpublishLocalTrack()`，加入后再从注册开始重做。
   - 对等方断开时，mistlib 通常不会发出 `101`。请在 `subscribeRoom` 收到 `EVENT_PEER_DISCONNECTED` 时清理其轨道。重新连接后，轨道会再次以添加事件送达。
 - 调用 `ensureNode()` 后，`acquireRoom(roomId)` 返回租约 `{ ready: Promise<void> | null, release(): void }`。发送前请等待 `ready`。释放租约是幂等的；最后一份租约释放时会离开由租约管理的房间，但绝不会离开节点已自行加入的房间。第二个参数可传入 `{ timeoutMs }` 为异步加入设置期限：若到期仍未完成，该租约的 `ready` 会以 `RoomJoinTimeoutError` 拒绝，租约自动释放；当不再有租约等待时，会离开卡住的加入，之后的获取将重新加入。不传 `timeoutMs` 时，租约会一直等待 mistlib 的加入结果。`acquireExtraRoom(node, roomId, options?)` 是更底层的结构类型辅助函数。
 - 网络默认启用。`setNetworkEnabled(false)` 按注册顺序的逆序调用 `onNetworkDisabled(callback)` 监听器，使尚未完成的初始化和租约失效，并通过 `leaveAllRooms()` 拆除节点。再次调用 `ensureNode()` 前请重新启用网络。不再需要监听时，请调用 `onNetworkDisabled` 返回的取消订阅函数。
