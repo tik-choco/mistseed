@@ -12,11 +12,11 @@ which part to use and how to check it. If they disagree, the README and `package
 
 ## 1. Pick entry points and install
 
-Version facts for mistseed 0.4.1. Re-read `package.json` (`version`, `dependencies`) if the
+Version facts for mistseed 0.4.2. Re-read `package.json` (`version`, `dependencies`) if the
 repository is newer.
 
 ```sh
-npm install --save-exact @tik-choco/mistseed@0.4.1
+npm install --save-exact @tik-choco/mistseed@0.4.2
 ```
 
 This is the only install. mistlib, mistai, mistvault, mistsign and mistlib-mcp are regular dependencies.
