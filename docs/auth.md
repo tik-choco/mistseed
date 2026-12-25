@@ -17,15 +17,16 @@ and mistseed runs its test vectors for all of them. If this page and the protoco
 A transport ID (`from`) is for addressing, routing and rate limits. Permission comes only from the DID proved in an
 authenticated session, or from a signature on the message itself.
 
-mistseed does not contain the session. Give `createPeer` a function that returns the DID proved in an established session
-of a given purpose. A DID from a hello message or looked up by a transport ID does not qualify.
-
 ```ts
-import { createPeer, StateStore } from "@tik-choco/mistseed/auth";
+import { createAuthRoom, openAuthState } from "@tik-choco/mistseed/auth";
 
-const peer = createPeer(roomId, { did: purpose => sessions.get(peerId, purpose)?.did }, {
-  self: myDid, store, allow: person => friends.has(person), deny: did => blocked.has(did),
+const auth = createAuthRoom({
+  room: roomId, self: myDid, sessions, state: await openAuthState(),
+  allow: person => friends.has(person), deny: did => blocked.has(did), contacts: friends,
+  onMessage: (peer, node, use, data) => { if (peer.can(use)) receive(peer.person, data); },
 });
+auth.send(node, "chat", bytes);
+const peer = auth.peer(node);
 peer.person;              // the person behind the device, undefined without a session
 peer.can("chat");         // ask for every operation; do not keep the answer
 peer.can("escrow", "read", grantResource(roomId, slot));
@@ -42,6 +43,35 @@ peer.can("escrow", "read", grantResource(roomId, slot));
 
 A grant with `lim` is refused unless `withinLimits` is given, because mistseed does not count usage. Count it by
 `(iss, id)` for every link of the chain that has `lim`.
+
+### What `createAuthRoom` does
+
+- It opens a `capability` session with each peer, presents this device's grants there and exchanges state records.
+- `onMessage` runs after the grants and records that the same peer sent earlier were checked.
+- It saves a renewed grant only from a root that this device was paired with. Any peer can sign a `device` grant for this device;
+  accepting it would make the device speak for a stranger. `guest` grants go to `onGuestGrant`.
+- A revocation that is known wins over a grant that arrives later.
+- Pass the people in your allow rules as `contacts`. Their revocations are then remembered while they are away.
+- Call `close()` when leaving the room. `createPeer`, `createAuthGossip` and the stores are its parts, for other setups.
+
+### What the session library supplies
+
+mistseed does not contain the session. `sessions` implements `RoomSessions` for one room:
+
+| Member | Must do |
+| --- | --- |
+| `did(node, purpose)` | Return the DID proved in the current session of exactly this purpose. A DID from a hello message or looked up by a transport ID does not qualify |
+| `open(node, purpose)` | Set a session up unless there is one; reject when the peer does not answer |
+| `send(node, purpose, data)` | Send inside that session, never in plain text |
+| `subscribe(listener)` | Report `joined`, `left`, `established` and `message` (decrypted data, in order) |
+
+`chat`, `profile`, `ai`, `escrow`, `tunnel` and `capability` are the purposes. The npm version of mistai that mistseed bundles has no such sessions yet.
+
+### After a grant has expired
+
+The peer's `person` becomes the device's DID and permissions given to the person stop at once. `unconfirmed` then names the person whose valid grant
+was seen before. It exists only while the device proves its key in a session, and not for a device known to be revoked. Show it marked, for example with
+`peerLabel`, and never pass it to a rule.
 
 `createSessionMemory()` remembers which transport IDs have used sessions. Drop unauthenticated messages of a purpose when
 `requires(nodeId, purpose)` is true. If what it saved is damaged, that is true for everyone until `reset()`.
@@ -60,6 +90,26 @@ It has no purpose and cannot be revoked between peers. There is no transition pe
 - `verifyDelegation` and `parseDelegation` remain for reading old file signatures and history.
 
 DIDs and keys do not change. Until the root issues grants, a paired device appears as itself.
+
+## The state of this device
+
+`auth.status()`, or `deviceStatus(leaf, options)` without a room, looks at the newest root's grants for the purposes in `uses` (`chat` and `profile` by default).
+
+| `state` | Meaning | `<mist-device-status>` |
+| --- | --- | --- |
+| `none` | Never paired for these purposes, or more than 30 days after everything expired | Nothing |
+| `active` | Valid | Nothing |
+| `expiring` | Less than half of the time left and no session with the root | The date |
+| `expired` | Others no longer see this device as the person | "Reconnection needed" and its button |
+| `replaced` | The root key was replaced by another | The same |
+| `revoked` | The root removed this device | "This device was removed", no button |
+
+- The button calls `reconnect()`, which opens a session with the root in this room and waits 15 seconds for new grants. If that fails, pairing opens.
+  Grants that come later still count, and close it again.
+- `restore` says what an expired purpose needs within 30 days of its end: `auto` for `chat` and `profile`, `confirm` for `tunnel`, otherwise `pair`.
+  The root decides. The message by which a device asks for `tunnel` again is not specified yet, so for now `confirm` also ends in pairing.
+- **A revoked device cannot be paired again with the same key**, because a revocation is never taken back. It needs a new DID first, which the person must agree to.
+- Expired grants stay in storage for 30 days for this status only. `loadGrantFor` and every check ignore them.
 
 ## Pairing, version 2
 
@@ -98,11 +148,14 @@ established `capability` session.
 
 - `save` runs before a record is passed on, so that a peer never knows a revocation that you could forget.
 - `onGrant` gets grants unchecked. If `aud` is the peer's DID, pass it to `peer.present`. If `iss` is the peer's DID and `aud` is yours,
-  check it with `checkGrant` and, if every entry of `signed` is true, keep `chain[0]` with `saveGrants`. Drop any other.
+  check it with `checkGrant`. Keep `chain[0]` with `saveGrants` only if every entry of `signed` is true, the chain has one link, and this
+  device was paired with that issuer. Drop any other. `createAuthRoom` does all of this.
 - `relevantRoots(did)` decides which roots a peer hears about. A `have` or `want` for another root is not answered, so that nobody can find out which roots you know. Do not return your contact list.
 - Records beyond 10 a minute per peer, or 1 a minute per root after a burst of 5, are dropped and asked for again by `tick()`.
 
 ## State records
+
+`openAuthState()` keeps a `StateStore` in IndexedDB (`mistseed-auth`) and joins what several tabs learned.
 
 `StateStore` holds the records of roots you know. Save `toJSON()` after every change. `StateStore.restore` throws
 `store-damaged` rather than starting empty, because a lost revocation would let a revoked device back in.

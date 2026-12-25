@@ -21,21 +21,29 @@ export interface GrantPurposeRule {
   readonly defaultMs: number;
   /** Whether a browser gets it without the person choosing it. */
   readonly browserDefault: boolean;
+  /**
+   * What the root needs before it issues an expired device grant again, within GRANT_RESTORE_MS: nothing
+   * (`auto`), the person's confirmation (`confirm`), or a new pairing (`pair`). An expired grant itself stays invalid.
+   */
+  readonly restore: GrantRestore;
 }
+export type GrantRestore = "auto" | "confirm" | "pair";
+/** Counted from the `exp` of the last grant. */
+export const GRANT_RESTORE_MS = 30 * DAY_MS;
 
-const light = (actions: string[], guest: boolean, browserDefault: boolean): GrantPurposeRule =>
-  ({ actions, guest, browserDefault, maxMs: 14 * DAY_MS, defaultMs: 7 * DAY_MS });
-const heavy = (actions: string[], guest: boolean): GrantPurposeRule =>
-  ({ actions, guest, browserDefault: false, maxMs: DAY_MS, defaultMs: DAY_MS });
+const light = (actions: string[], guest: boolean, browserDefault: boolean, days = 7, restore: GrantRestore = "pair"): GrantPurposeRule =>
+  ({ actions, guest, browserDefault, maxMs: 14 * DAY_MS, defaultMs: days * DAY_MS, restore });
+const heavy = (actions: string[], guest: boolean, restore: GrantRestore): GrantPurposeRule =>
+  ({ actions, guest, browserDefault: false, maxMs: DAY_MS, defaultMs: DAY_MS, restore });
 
 export const GRANT_PURPOSES: Readonly<Record<GrantPurpose, GrantPurposeRule>> = {
-  chat: light(["post"], false, true),
-  profile: light(["publish"], false, true),
+  chat: light(["post"], false, true, 14, "auto"),
+  profile: light(["publish"], false, true, 14, "auto"),
   ai: light(["infer"], true, true),
   escrow: light(["read", "write"], true, true),
-  tunnel: heavy(["connect", "stdio"], true),
+  tunnel: heavy(["connect", "stdio"], true, "confirm"),
   "file-sign": light(["sign"], false, false),
-  agreement: heavy(["accept"], false),
+  agreement: heavy(["accept"], false, "pair"),
 };
 /** The purposes to give a browser when the person did not choose any. */
 export const BROWSER_DEFAULT_PURPOSES: readonly GrantPurpose[] =

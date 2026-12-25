@@ -106,6 +106,7 @@ RESET の受信は、ベクタに含めない。
 
 **auth-grant-v1.json** — `input` は未パースの Grant。`context` の `states` は、検証の前に時刻 `now` で順に取り込む状態記録
 (未パース)。`keys` の全員を知っている root とする。ほかの `context` は仕様の「検証」の表のとおり。`signing` に署名対象の例がある。
+`purposes` は用途の表を写したもの。`maxMs` は検証側の上限、`defaultMs` と `browserDefault` は発行側の既定。
 
 **auth-state-v1.json** — `kind` が `merge` のケースは、`knownRoots` と `now` の下で `records` を空の状態から順に取り込む。
 `outcomes` は記録ごとの結果、`stores` は root ごとの最後の状態(DID と ID は昇順)。落ちた記録があればそこで止め、

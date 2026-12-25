@@ -1,7 +1,7 @@
 // peer.person / peer.can: who a peer is and what it may do, from authenticated sessions, grants and local rules.
 import { hexLower, toArrayBuffer } from "../identity/bytes.js";
 import { ed25519PublicKeyFromDidKey } from "../identity/didKey.js";
-import { AuthError, check, isDid, isObject, sha256Hex } from "./common.js";
+import { AuthError, check, isDid, isHex, isObject, sha256Hex } from "./common.js";
 import {
   checkGrant, encodeResourceSegment, evaluateGrant, GRANT_PURPOSES, isGrantPurpose,
   type CheckedGrant, type GrantIdentity, type GrantPurpose, type GrantV1,
@@ -32,6 +32,8 @@ export interface PeerPolicy {
   trustedRoots?: readonly string[];
   /** Whether there is allowance left for every `lim` in the chain. Grants with `lim` are refused without it. */
   withinLimits?(chain: readonly GrantV1[], request: AccessRequest): boolean;
+  /** Remembers who stood behind a device, for `unconfirmed`. */
+  persons?: PersonMemory;
   now?(): number;
 }
 
@@ -43,6 +45,12 @@ export interface Peer {
   readonly holder: string | undefined;
   /** The person behind the device. Undefined without a session, so never fall back to a claimed ID. */
   readonly person: string | undefined;
+  /**
+   * Who this device last acted for, when that is no longer proven because its grant expired. Only for showing the
+   * name marked as unconfirmed: never take a permission from it. Undefined without `persons` in the policy,
+   * while `person` is confirmed, and once the device is known to be revoked.
+   */
+  readonly unconfirmed: string | undefined;
   /**
    * Whether the peer may do this now. Ask every time instead of keeping the answer. Needs a session of the
    * same purpose. `act` may be left out for purposes with one action, and `res` for `ai` (everything), `chat`
@@ -81,19 +89,32 @@ export function createPeer(room: string, sessions: PeerSessions, policy: PeerPol
   const trusted = (did: string, use: GrantPurpose) => store.succession(did).retiredAt === null &&
     !(store.get(did)?.evidence && (use === "tunnel" || use === "file-sign" || use === "agreement"));
 
+  /** The person that `grant` proves right now, for its own purpose in this room. */
+  function personOf(grant: CheckedGrant, who: string): string | undefined {
+    const { use, act, res } = grant.chain[0]!;
+    if (use === "file-sign" || use === "agreement") return undefined;
+    return evaluate(grant, who, { use, act: act[0]!, res: use === "chat" || use === "profile" ? roomResource : res })?.person;
+  }
+  function person(): string | undefined {
+    const who = holder();
+    if (!who) return undefined;
+    const persons = new Set<string>();
+    for (const grant of grantsOf(who)) {
+      if (holderOf(grant.chain[0]!.use as SessionPurpose) !== who) continue;
+      const found = personOf(grant, who);
+      if (found && found !== who) persons.add(found);
+    }
+    return persons.size === 1 ? [...persons][0] : who;
+  }
+
   return {
     get holder() { return holder(); },
-    get person() {
+    get person() { return person(); },
+    get unconfirmed() {
       const who = holder();
-      if (!who) return undefined;
-      const persons = new Set<string>();
-      for (const grant of grantsOf(who)) {
-        const { use, act, res } = grant.chain[0]!;
-        if (use === "file-sign" || use === "agreement" || holderOf(use) !== who) continue;
-        const result = evaluate(grant, who, { use, act: act[0]!, res: use === "chat" || use === "profile" ? roomResource : res });
-        if (result && result.person !== who) persons.add(result.person);
-      }
-      return persons.size === 1 ? [...persons][0] : who;
+      if (!who || person() !== who) return undefined;
+      const last = policy.persons?.get(who);
+      return last && !isRevokedMemory(who, last, store) ? last.person : undefined;
     },
     can(use, act, res) {
       if (!isGrantPurpose(use) || use === "file-sign" || use === "agreement") return false; // signatures, not sessions
@@ -123,6 +144,61 @@ export function createPeer(room: string, sessions: PeerSessions, policy: PeerPol
       check(rest.length < MAX_PRESENTED, "capacity");
       check(store.trackGrant(grant.chain, now()), "capacity");
       presented = [...rest, grant];
+      const found = personOf(grant, who);
+      if (found && found !== who) policy.persons?.remember(who, { person: found, grant: first.id });
+    },
+  };
+}
+
+export const PERSON_MEMORY_KEY = "mistseed-auth-persons-v1";
+const MAX_PERSONS = 1_024;
+
+export interface RememberedPerson { person: string; /** ID of the grant that proved it. */ grant: string }
+
+/** Which person a device last acted for. Display only; losing it does no harm. */
+export interface PersonMemory {
+  remember(holder: string, entry: RememberedPerson): void;
+  get(holder: string): RememberedPerson | undefined;
+  /** Forgets the devices that `store` knows as revoked, since the store forgets roots nobody uses any more. */
+  forgetRevoked(store: StateStore): void;
+}
+
+const isRevokedMemory = (holder: string, { person, grant }: RememberedPerson, store: StateStore): boolean => {
+  const state = store.get(person);
+  return !!state && (state.overflow || state.revokedDevices.has(holder) || state.revokedGrants.has(grant)) ||
+    store.succession(person).retiredAt !== null;
+};
+
+export function createPersonMemory(storage: MemoryStorage | undefined = pageStorage()): PersonMemory {
+  function read(): Map<string, RememberedPerson> {
+    try {
+      const saved: unknown = JSON.parse(storage?.getItem(PERSON_MEMORY_KEY) ?? "null");
+      if (!isObject(saved) || saved.v !== 1 || !Array.isArray(saved.devices)) return new Map();
+      return new Map(saved.devices.flatMap(item => Array.isArray(item) && isDid(item[0]) && isDid(item[1]) && isHex(item[2], 32)
+        ? [[item[0], { person: item[1], grant: item[2] }] as const] : []));
+    } catch { return new Map(); }
+  }
+  let devices = read();
+  function write(): void {
+    while (devices.size > MAX_PERSONS) devices.delete(devices.keys().next().value!);
+    try { storage?.setItem(PERSON_MEMORY_KEY, JSON.stringify({ v: 1, devices: [...devices].map(([did, e]) => [did, e.person, e.grant]) })); } catch { /* display only */ }
+  }
+  return {
+    get: holder => devices.get(holder),
+    remember(holder, { person, grant }) {
+      const known = devices.get(holder);
+      if (known?.person === person && known.grant === grant) return;
+      if (storage) devices = new Map([...devices, ...read()]); // other tabs save here too
+      devices.delete(holder); // the newest go last
+      devices.set(holder, { person, grant });
+      write();
+    },
+    forgetRevoked(store) {
+      const revoked = [...devices].filter(([holder, entry]) => isRevokedMemory(holder, entry, store));
+      if (!revoked.length) return;
+      if (storage) devices = new Map([...devices, ...read()]);
+      for (const [holder] of revoked) devices.delete(holder);
+      write();
     },
   };
 }

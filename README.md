@@ -180,21 +180,35 @@ For migration, sign using your legacy context and list the contexts you accept e
 Who a peer is and what it may do. Usage and links to the protocol specifications are in [docs/auth.md](docs/auth.md). The specifications are drafts, and the other side must support them too.
 
 ```ts
-import { createPeer, issueGrant, loadGrantFor, StateStore } from "@tik-choco/mistseed/auth";
+import { createAuthRoom, openAuthState } from "@tik-choco/mistseed/auth";
+import "@tik-choco/mistseed/auth/elements";
 
-const store = new StateStore([myDid]);
-const peer = createPeer(roomId, { did: purpose => sessions.get(peerId, purpose)?.did }, {
-  self: myDid, store, allow: person => friends.has(person),
+const auth = createAuthRoom({
+  room: roomId, self: myDid, sessions, state: await openAuthState(), allow: person => friends.has(person),
+  onMessage: (peer, node, use, data) => { if (peer.can(use)) show(peer.person, data); },
 });
-if (peer.can("chat")) show(peer.person, text);
+const status = document.querySelector("mist-device-status");
+status.source = auth;
+status.pair = code => pairWithDevice({ code, leaf: myDid, app: "my-app" });
 ```
 
-- `createPeer(room, sessions, policy)` gives `person`, `holder`, `can(use, act?, res?)` and `present(grant)`. `sessions.did(purpose)` must return the DID proved in an authenticated session, which mistseed does not provide. Without one, `person` is undefined and `can` is false.
-- `issueGrant(signer, { aud, rel, use, act?, res, nbf?, ttlMs?, par?, to?, lim? })` signs a grant for your own device (`rel: "device"`) or another person (`"guest"`). `verifyGrant(raw, request, store)` checks one and throws `AuthError`. `grantResource(...segments)` writes a resource. `GRANT_PURPOSES` lists actions and lifetimes: at most 14 days, 24 hours for `tunnel` and `agreement`.
+- `createAuthRoom(options)` wires one room up: it presents and saves grants, exchanges revocations and orders the checks before your messages. `peer(node)` tells `person` and `can(use)`, `status()` whether this device still counts as its person's, and `reconnect()` looks for the root again. `sessions` is a [`RoomSessions`](docs/auth.md#what-the-session-library-supplies), which mistseed does not provide.
+- `openAuthState()` keeps the state records of the origin in IndexedDB. It throws `AuthError` rather than starting empty.
+- `peer.unconfirmed` is the person a device last acted for, once its grant has expired. It is for display only; `peerLabel(peer, nameOf, locale?)` from `./auth/elements` writes the name with the mark.
+- `deviceStatus(leaf, { uses?, store?, rootReachable? })` tells the state without a room: `none`, `active`, `expiring`, `expired`, `revoked` or `replaced`.
+- `createPeer(room, sessions, policy)` is the part below `createAuthRoom`. It gives `person`, `holder`, `can(use, act?, res?)` and `present(grant)`. `sessions.did(purpose)` must return the DID proved in an authenticated session, which mistseed does not provide. Without one, `person` is undefined and `can` is false.
+- `issueGrant(signer, { aud, rel, use, act?, res, nbf?, ttlMs?, par?, to?, lim? })` signs a grant for your own device (`rel: "device"`) or another person (`"guest"`). `verifyGrant(raw, request, store)` checks one and throws `AuthError`. `grantResource(...segments)` writes a resource. `GRANT_PURPOSES` lists actions and lifetimes: at most 14 days, 24 hours for `tunnel` and `agreement`. The default is 14 days for `chat` and `profile`, 7 days for the other light ones.
 - `saveGrants`, `loadGrantFor(leaf, use, { res? })`, `grantsToRenew`, `subscribeGrants` and `clearGrants` handle the grants this browser received.
 - `StateStore` keeps the state records of roots you know: devices, revocations and root succession. `issueState`, `issueSuccession`, `nextRootCommitment` and `mistsignRevocation` create them.
 - `createAuthGossip` exchanges records and grants over sessions you established, and `createStatePublisher` keeps your own record current.
 - `createSessionMemory()` remembers who uses sessions, so that you can drop their unauthenticated messages.
+
+### `./auth/elements`
+
+Importing it defines two Web Components. They need no stylesheet, follow the `--mist-*` colors (`fg`, `bg`, `muted`, `border`, `accent`, `warn`, `danger`) and take `locale` (`en`, `ja`, `zh`; the page's language by default).
+
+- `<mist-device-status>` shows nothing while all is well, then the expiry, "Reconnection needed" with its button, or that the device was removed. Set `source` (the `createAuthRoom` result) and `pair`. The button looks for the root first and opens pairing only if that fails. Its height never changes, and it touches nothing else on the page.
+- `<mist-pairing>` is the pairing form alone. Set `pair`; it fires `mist-paired`.
 
 ## `./avatar`
 
@@ -319,7 +333,7 @@ These modules implement the tik-choco protocol's existing data contracts; no wir
 | `./identity` | `did-identity.md`: localStorage `tc-shared-did-identity-cid-v1` and `${app}-did-identity-v1`; mistlib record stored under name `tc-shared`. Migration reads the eight legacy keys listed below. [`docs/identity-key-store.md`](docs/identity-key-store.md) v1 (new, specific to mistseed): IndexedDB `tc-shared-did-keys` v1, localStorage `${app}-did-public-v1` and `tc-shared-did-public-v1` |
 | `./identity/core` | `did-identity.md` primitives, pairing v2 of [`docs/auth.md`](docs/auth.md#pairing-version-2) in the code-derived `tc-did-pair-…` pairing room, reading and clearing an old `tc-shared-did-delegation-v1` (localStorage); no mistlib-web dependency |
 | `./peer` | Room/transport-peer proof from `did-identity.md`, generalized context; no storage |
-| `./auth` | Grant v1 and state record v1 of the protocol (drafts), [`docs/auth.md`](docs/auth.md): localStorage `tc-shared-did-grants-v1`, `mistseed-auth-sessions-v1`; no mistlib-web dependency |
+| `./auth` | Grant v1 and state record v1 of the protocol (drafts), [`docs/auth.md`](docs/auth.md): localStorage `tc-shared-did-grants-v1`, `mistseed-auth-sessions-v1`, `mistseed-auth-persons-v1`; IndexedDB `mistseed-auth` v1; no mistlib-web dependency |
 | `./avatar` / `./avatar/core` | TCAV v1: five-byte header as AAD, 12-byte IV, AES-256-GCM ciphertext + tag; unpadded base64url key |
 | `./avatar/library` | `vrm-avatar-v1.md`: IndexedDB `tc-vrm-library` v1 (`models`, `metadata`, `keys`, `aliases`); no mistlib-web dependency |
 | `./envelope` | `signed-envelope-v2.md`: signing domain `tc-signed-envelope/v2`, canonical JSON, field `grant`; no storage, no mistlib-web dependency |

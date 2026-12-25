@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  AuthError, BROWSER_DEFAULT_PURPOSES, encodeResourceSegment, GRANT_DOMAIN, grantNeedsRenewal, grantResource, issueGrant, StateStore, verifyGrant,
+  AuthError, BROWSER_DEFAULT_PURPOSES, encodeResourceSegment, GRANT_DOMAIN, GRANT_PURPOSES, grantNeedsRenewal, grantResource, issueGrant, StateStore, verifyGrant,
   type GrantRequest, type GrantV1,
 } from "../auth/index.js";
 import { canonicalJson } from "../envelope/json.js";
@@ -12,11 +12,17 @@ const vectors = loadVectors<{
   keys: Record<string, { did: string; dummySeedByte: number }>;
   signing: { input: GrantV1; signingString: string; signature: string };
   cases: Case[];
+  purposes: Record<string, { act: string[]; rel: string[]; maxMs: number; defaultMs: number; browserDefault: boolean }>;
 }>("auth-grant-v1.json");
 const DAY = 86_400_000;
 const refusal = (reason: string) => expect.objectContaining({ name: "AuthError", reason });
 
 describe("Grant v1 vectors", () => {
+  it("has the purposes, lifetimes and defaults of the specification", () => {
+    expect(Object.fromEntries(Object.entries(GRANT_PURPOSES).map(([use, { actions, guest, maxMs, defaultMs, browserDefault }]) =>
+      [use, { act: actions, rel: guest ? ["device", "guest"] : ["device"], maxMs, defaultMs, browserDefault }]))).toEqual(vectors.purposes);
+  });
+
   it.each(vectors.cases)("$id", async ({ input, context: { now, states, ...request }, expected }) => {
     const store = new StateStore(Object.values(vectors.keys).map(key => key.did));
     for (const state of states) await store.add(state, now);

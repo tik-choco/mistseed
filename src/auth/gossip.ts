@@ -45,6 +45,8 @@ export interface AuthLink {
   /** A decrypted message of this session. Never rejects because of what the peer sent. */
   receive(bytes: string | Uint8Array): Promise<void>;
   presentGrants(grants: readonly GrantV1[]): void;
+  /** Says again what we have and lack. Call when `relevantRoots` of this peer grew. */
+  refresh(): void;
   close(): void;
 }
 export interface AuthGossip {
@@ -177,6 +179,7 @@ export function createAuthGossip(options: AuthGossipOptions): AuthGossip {
         presentGrants(grants) {
           for (let i = 0; i < grants.length; i += MAX_ITEMS) link.send({ type: "grant", grants: grants.slice(i, i + MAX_ITEMS).map(g => canonicalJson(g)) });
         },
+        refresh() { if (links.has(link)) sendHave(link); },
         close: () => { links.delete(link); },
       };
     },

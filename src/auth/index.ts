@@ -5,3 +5,6 @@ export * from "./state-issue.js";
 export * from "./peer.js";
 export * from "./gossip.js";
 export * from "./grant-store.js";
+export * from "./device.js";
+export * from "./state-db.js";
+export * from "./room.js";

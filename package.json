@@ -48,6 +48,10 @@
       "types": "./dist/auth/index.d.ts",
       "default": "./dist/auth/index.js"
     },
+    "./auth/elements": {
+      "types": "./dist/auth/elements.d.ts",
+      "default": "./dist/auth/elements.js"
+    },
     "./peer": {
       "types": "./dist/peer.d.ts",
       "default": "./dist/peer.js"
@@ -204,6 +208,7 @@
   },
   "devDependencies": {
     "fake-indexeddb": "^6.2.8",
+    "happy-dom": "^20.14.6",
     "preact": "^10.29.1",
     "typescript": "~6.0.2",
     "vitest": "^4.0.0"

@@ -32,6 +32,90 @@
       "did": "did:key:z6MkvDqGT54cXesYGvABpF1UapVNwjCqRcafi4Px6Thv5T3Z"
     }
   },
+  "purposes": {
+    "chat": {
+      "act": [
+        "post"
+      ],
+      "rel": [
+        "device"
+      ],
+      "maxMs": 1209600000,
+      "defaultMs": 1209600000,
+      "browserDefault": true
+    },
+    "profile": {
+      "act": [
+        "publish"
+      ],
+      "rel": [
+        "device"
+      ],
+      "maxMs": 1209600000,
+      "defaultMs": 1209600000,
+      "browserDefault": true
+    },
+    "ai": {
+      "act": [
+        "infer"
+      ],
+      "rel": [
+        "device",
+        "guest"
+      ],
+      "maxMs": 1209600000,
+      "defaultMs": 604800000,
+      "browserDefault": true
+    },
+    "escrow": {
+      "act": [
+        "read",
+        "write"
+      ],
+      "rel": [
+        "device",
+        "guest"
+      ],
+      "maxMs": 1209600000,
+      "defaultMs": 604800000,
+      "browserDefault": true
+    },
+    "tunnel": {
+      "act": [
+        "connect",
+        "stdio"
+      ],
+      "rel": [
+        "device",
+        "guest"
+      ],
+      "maxMs": 86400000,
+      "defaultMs": 86400000,
+      "browserDefault": false
+    },
+    "file-sign": {
+      "act": [
+        "sign"
+      ],
+      "rel": [
+        "device"
+      ],
+      "maxMs": 1209600000,
+      "defaultMs": 604800000,
+      "browserDefault": false
+    },
+    "agreement": {
+      "act": [
+        "accept"
+      ],
+      "rel": [
+        "device"
+      ],
+      "maxMs": 86400000,
+      "defaultMs": 86400000,
+      "browserDefault": false
+    }
+  },
   "signing": {
     "input": {
       "t": "mist-grant",

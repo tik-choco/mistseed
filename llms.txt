@@ -24,7 +24,8 @@ Use mistseed when a browser app should join the tik-choco app family (same disco
 | `./identity` | Shared DID storage, node-backed storage, device pairing | yes |
 | `./identity/core` | did:key, signing, signed wire, pairing primitives; reads old delegations | no |
 | `./peer` | Bind a DID to a room and transport peer ID | no |
-| `./auth` | Grants, revocation and `peer.person` / `peer.can` over authenticated sessions that the app supplies (draft) | no |
+| `./auth` | Grants, revocation and `peer.person` / `peer.can` over authenticated sessions that the app supplies; `createAuthRoom` wires a room up (draft) | no |
+| `./auth/elements` | `<mist-device-status>` (this device has to reconnect) and `<mist-pairing>` | no |
 | `./avatar` | Sealed (encrypted) avatars over the shared node | only for the default operations |
 | `./avatar/core` | Avatar sealing and references | no |
 | `./avatar/library` | IndexedDB VRM library, VRM conditions of use | no |
@@ -64,7 +65,7 @@ Networking (`./node`) needs a browser page; open two tabs of the same app and ro
 
 - Pin exact versions. mistseed is before 1.0 and its API can change between minor versions.
 - Verify peer proofs and envelopes against the room and the sender ID reported by the transport, never IDs claimed in the message.
-- Never take a permission from a transport ID or a DID looked up by it. Use `createPeer` from `./auth` with the DID of an authenticated session, or a signed message.
+- Never take a permission from a transport ID or a DID looked up by it. Use `createAuthRoom` (or `createPeer`) from `./auth` with the DID of an authenticated session, or a signed message.
 - Prefer `ensureSharedDidSigner` over `ensureSharedDidIdentity`: it keeps the private key non-extractable. Read the key store document before choosing `shareWithLegacyApps`.
 - The identity persisted by `ensureSharedDidIdentity` contains the private key. Never put it, or its CID, on the bus or the wire.
 - Storage keys and wire formats follow the tik-choco protocol data contracts and are never renamed.

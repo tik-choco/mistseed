@@ -173,21 +173,35 @@ const createNode = createSharedNodeScope(id => {
 相手が誰で、何をしてよいかを判断する。使い方と protocol の仕様へのリンクは [docs/auth.md](docs/auth.md) にある。仕様は草案の段階で、相手側の対応も要る。
 
 ```ts
-import { createPeer, issueGrant, loadGrantFor, StateStore } from "@tik-choco/mistseed/auth";
+import { createAuthRoom, openAuthState } from "@tik-choco/mistseed/auth";
+import "@tik-choco/mistseed/auth/elements";
 
-const store = new StateStore([myDid]);
-const peer = createPeer(roomId, { did: purpose => sessions.get(peerId, purpose)?.did }, {
-  self: myDid, store, allow: person => friends.has(person),
+const auth = createAuthRoom({
+  room: roomId, self: myDid, sessions, state: await openAuthState(), allow: person => friends.has(person),
+  onMessage: (peer, node, use, data) => { if (peer.can(use)) show(peer.person, data); },
 });
-if (peer.can("chat")) show(peer.person, text);
+const status = document.querySelector("mist-device-status");
+status.source = auth;
+status.pair = code => pairWithDevice({ code, leaf: myDid, app: "my-app" });
 ```
 
-- `createPeer(room, sessions, policy)` は `person`、`holder`、`can(use, act?, res?)`、`present(grant)` を持つ。`sessions.did(purpose)` は、認証済みセッションで確かめた DID を返すこと。セッション自体は mistseed に含まれない。セッションが無ければ `person` は未定義、`can` は偽になる。
-- `issueGrant(signer, { aud, rel, use, act?, res, nbf?, ttlMs?, par?, to?, lim? })` は、自分の端末（`rel: "device"`）かほかの人（`"guest"`）への Grant に署名する。`verifyGrant(raw, request, store)` は検証し、通らなければ `AuthError` を投げる。資源は `grantResource(...segments)` で書く。操作と期限は `GRANT_PURPOSES` にある。期限は最長 14 日、`tunnel` と `agreement` は 24 時間。
+- `createAuthRoom(options)` は 1 つの部屋をまとめてつなぐ。Grant の提示と保存、失効の交換を行い、アプリのメッセージより先に検証を済ませる。`peer(node)` で `person` と `can(use)`、`status()` でこの端末がまだ本人の端末として扱われるかが分かり、`reconnect()` は root を探し直す。`sessions` には [`RoomSessions`](docs/auth.md#what-the-session-library-supplies) を渡す。mistseed には含まれない。
+- `openAuthState()` は、オリジンの状態記録を IndexedDB に保存する。読めないときは、空の状態で始めずに `AuthError` を投げる。
+- `peer.unconfirmed` は、Grant の期限が切れた端末が、最後に誰の端末だったかを示す。表示専用。`./auth/elements` の `peerLabel(peer, nameOf, locale?)` は、名前に「未確認」を付けて返す。
+- `deviceStatus(leaf, { uses?, store?, rootReachable? })` は、部屋が無くても状態を返す。値は `none`、`active`、`expiring`、`expired`、`revoked`、`replaced`。
+- `createPeer(room, sessions, policy)` は `createAuthRoom` の内側の部品で、 `person`、`holder`、`can(use, act?, res?)`、`present(grant)` を持つ。`sessions.did(purpose)` は、認証済みセッションで確かめた DID を返すこと。セッション自体は mistseed に含まれない。セッションが無ければ `person` は未定義、`can` は偽になる。
+- `issueGrant(signer, { aud, rel, use, act?, res, nbf?, ttlMs?, par?, to?, lim? })` は、自分の端末（`rel: "device"`）かほかの人（`"guest"`）への Grant に署名する。`verifyGrant(raw, request, store)` は検証し、通らなければ `AuthError` を投げる。資源は `grantResource(...segments)` で書く。操作と期限は `GRANT_PURPOSES` にある。期限は最長 14 日、`tunnel` と `agreement` は 24 時間。既定は `chat` と `profile` が 14 日、ほかの軽い用途が 7 日。
 - `saveGrants`、`loadGrantFor(leaf, use, { res? })`、`grantsToRenew`、`subscribeGrants`、`clearGrants` は、このブラウザが受け取った Grant を扱う。
 - `StateStore` は、知っている root の状態記録（端末、失効、root の引き継ぎ）を保存する。作成には `issueState`、`issueSuccession`、`nextRootCommitment`、`mistsignRevocation` を使う。
 - `createAuthGossip` は確立済みのセッションで記録と Grant を交換し、`createStatePublisher` は自分の記録を新しく保つ。
 - `createSessionMemory()` は、セッションを使う相手を覚える。その相手を名乗る未認証のメッセージを捨てるために使う。
+
+### `./auth/elements`
+
+読み込むと、2 つの Web Components を定義する。スタイルシートは要らない。色は `--mist-*`（`fg`、`bg`、`muted`、`border`、`accent`、`warn`、`danger`）に従い、言語は `locale`（`en`、`ja`、`zh`。既定はページの言語）で選ぶ。
+
+- `<mist-device-status>` は、問題が無い間は何も出さない。期限が近づくと期限を、切れると「再接続が必要」とボタンを、解除されるとその旨を出す。`source`（`createAuthRoom` の結果）と `pair` を渡す。ボタンはまず root を探し、だめなときだけペアリングを開く。高さは変わらず、ページのほかの部分には触れない。
+- `<mist-pairing>` はペアリングのフォームだけを出す。`pair` を渡す。成功すると `mist-paired` を発火する。
 
 ## `./avatar`
 
@@ -312,7 +326,7 @@ if (seat.ok) acquireRoom(seat.roomId); // 続けて signPeerProof(identity, { ro
 | `./identity` | `did-identity.md`: localStorage `tc-shared-did-identity-cid-v1` と `${app}-did-identity-v1`。mistlib のレコードは `tc-shared` という名前で保存。移行時は下記 6 つの旧キーを読む。[`docs/identity-key-store.md`](docs/identity-key-store.md) v1（mistseed 独自の新規仕様）: IndexedDB `tc-shared-did-keys` v1、localStorage `${app}-did-public-v1` と `tc-shared-did-public-v1` |
 | `./identity` のペアリング | [`docs/auth.md`](docs/auth.md#pairing-version-2) のペアリング v2。コードから導出したルーム `tc-did-pair-…` を使う。旧形式の `tc-shared-did-delegation-v1`（localStorage）は読み取りと消去だけ |
 | `./peer` | `did-identity.md` のルームとトランスポートのピアに紐づく証明。コンテキストを一般化。ストレージなし |
-| `./auth` | protocol の Grant v1 と状態記録 v1（草案）、[`docs/auth.md`](docs/auth.md): localStorage `tc-shared-did-grants-v1`、`mistseed-auth-sessions-v1`。mistlib-web 不要 |
+| `./auth` | protocol の Grant v1 と状態記録 v1（草案）、[`docs/auth.md`](docs/auth.md): localStorage `tc-shared-did-grants-v1`、`mistseed-auth-sessions-v1`、`mistseed-auth-persons-v1`、IndexedDB `mistseed-auth` v1。mistlib-web 不要 |
 | `./avatar/library` | `vrm-avatar-v1.md`: IndexedDB `tc-vrm-library` v1（`models`、`metadata`、`keys`、`aliases`）。mistlib-web 不要 |
 | `./envelope` | `signed-envelope-v2.md`: 署名ドメイン `tc-signed-envelope/v2`、正規 JSON、フィールド `grant`。ストレージなし、mistlib-web 不要 |
 | `./profile` / `./profile/image` | `user-profile-v2.md`: `tc:profile` / `tc:avatar` 本文、CID 参照画像。新規ストレージキーなし |

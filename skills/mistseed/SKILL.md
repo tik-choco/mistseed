@@ -27,7 +27,8 @@ This is the only install. mistlib, mistai, mistvault, mistsign and mistlib-mcp a
 | Shared DID with storage and device pairing | `@tik-choco/mistseed/identity` |
 | DID and signing only | `@tik-choco/mistseed/identity/core` |
 | Peer proofs, signed envelopes, profiles | `./peer`, `./envelope`, `./profile` |
-| Grants, revocation, `peer.person` / `peer.can` | `./auth` (read [docs/auth.md](../../docs/auth.md) first) |
+| Grants, revocation, `peer.person` / `peer.can` | `createAuthRoom` from `./auth` (read [docs/auth.md](../../docs/auth.md) first) |
+| Show that this device has to reconnect, pairing form | `./auth/elements` |
 | VRM library and conditions of use | `./avatar/library` |
 | Play time and achievements (self-reported, not proof) | `./achievements` |
 | Public room list and seats for games | `./lobby` (read [docs/lobby.md](../../docs/lobby.md) first) |

@@ -173,21 +173,35 @@ const createNode = createSharedNodeScope(id => {
 判断对方是谁、可以做什么。用法和 protocol 规范的链接见 [docs/auth.md](docs/auth.md)。规范目前是草案，对方也需要支持。
 
 ```ts
-import { createPeer, issueGrant, loadGrantFor, StateStore } from "@tik-choco/mistseed/auth";
+import { createAuthRoom, openAuthState } from "@tik-choco/mistseed/auth";
+import "@tik-choco/mistseed/auth/elements";
 
-const store = new StateStore([myDid]);
-const peer = createPeer(roomId, { did: purpose => sessions.get(peerId, purpose)?.did }, {
-  self: myDid, store, allow: person => friends.has(person),
+const auth = createAuthRoom({
+  room: roomId, self: myDid, sessions, state: await openAuthState(), allow: person => friends.has(person),
+  onMessage: (peer, node, use, data) => { if (peer.can(use)) show(peer.person, data); },
 });
-if (peer.can("chat")) show(peer.person, text);
+const status = document.querySelector("mist-device-status");
+status.source = auth;
+status.pair = code => pairWithDevice({ code, leaf: myDid, app: "my-app" });
 ```
 
-- `createPeer(room, sessions, policy)` 提供 `person`、`holder`、`can(use, act?, res?)` 和 `present(grant)`。`sessions.did(purpose)` 必须返回在已认证会话中证明过的 DID；mistseed 不包含会话本身。没有会话时，`person` 为 undefined，`can` 为 false。
-- `issueGrant(signer, { aud, rel, use, act?, res, nbf?, ttlMs?, par?, to?, lim? })` 为自己的设备（`rel: "device"`）或他人（`"guest"`）签署 Grant。`verifyGrant(raw, request, store)` 进行验证，不通过时抛出 `AuthError`。资源用 `grantResource(...segments)` 书写。操作和期限见 `GRANT_PURPOSES`：最长 14 天，`tunnel` 和 `agreement` 为 24 小时。
+- `createAuthRoom(options)` 把一个房间的各部分连接起来：出示并保存 Grant、交换吊销记录，并在处理应用消息之前完成验证。`peer(node)` 给出 `person` 和 `can(use)`，`status()` 说明此设备是否仍算本人的设备，`reconnect()` 重新寻找 root。`sessions` 需传入 [`RoomSessions`](docs/auth.md#what-the-session-library-supplies)，mistseed 不包含它。
+- `openAuthState()` 把本源的状态记录保存在 IndexedDB 中。无法读取时抛出 `AuthError`，不会从空状态开始。
+- `peer.unconfirmed` 表示 Grant 已过期的设备最后代表的是谁，仅供显示。`./auth/elements` 的 `peerLabel(peer, nameOf, locale?)` 返回带“未确认”标记的名字。
+- `deviceStatus(leaf, { uses?, store?, rootReachable? })` 无需房间即可返回状态：`none`、`active`、`expiring`、`expired`、`revoked` 或 `replaced`。
+- `createPeer(room, sessions, policy)` 是 `createAuthRoom` 内部的部件，提供 `person`、`holder`、`can(use, act?, res?)` 和 `present(grant)`。`sessions.did(purpose)` 必须返回在已认证会话中证明过的 DID；mistseed 不包含会话本身。没有会话时，`person` 为 undefined，`can` 为 false。
+- `issueGrant(signer, { aud, rel, use, act?, res, nbf?, ttlMs?, par?, to?, lim? })` 为自己的设备（`rel: "device"`）或他人（`"guest"`）签署 Grant。`verifyGrant(raw, request, store)` 进行验证，不通过时抛出 `AuthError`。资源用 `grantResource(...segments)` 书写。操作和期限见 `GRANT_PURPOSES`：最长 14 天，`tunnel` 和 `agreement` 为 24 小时。默认值：`chat` 和 `profile` 为 14 天，其他轻量用途为 7 天。
 - `saveGrants`、`loadGrantFor(leaf, use, { res? })`、`grantsToRenew`、`subscribeGrants`、`clearGrants` 处理本浏览器收到的 Grant。
 - `StateStore` 保存已知 root 的状态记录（设备、吊销、root 继承）。用 `issueState`、`issueSuccession`、`nextRootCommitment` 和 `mistsignRevocation` 创建记录。
 - `createAuthGossip` 在已建立的会话上交换记录和 Grant，`createStatePublisher` 让自己的记录保持最新。
 - `createSessionMemory()` 记住使用会话的对方，以便丢弃冒用其名义的未认证消息。
+
+### `./auth/elements`
+
+导入后会定义两个 Web Components，无需样式表。颜色遵循 `--mist-*`（`fg`、`bg`、`muted`、`border`、`accent`、`warn`、`danger`），语言由 `locale` 指定（`en`、`ja`、`zh`，默认使用页面语言）。
+
+- `<mist-device-status>` 在一切正常时不显示任何内容；快到期时显示期限，过期后显示“需要重新连接”和按钮，被移除时给出提示。请设置 `source`（`createAuthRoom` 的结果）和 `pair`。按钮先寻找 root，失败时才打开配对。它的高度不变，也不改动页面的其他部分。
+- `<mist-pairing>` 只显示配对表单。请设置 `pair`；成功后触发 `mist-paired`。
 
 ## `./avatar`
 
@@ -312,7 +326,7 @@ if (seat.ok) acquireRoom(seat.roomId); // 然后将 signPeerProof(identity, { ro
 | `./identity` | `did-identity.md`：localStorage `tc-shared-did-identity-cid-v1` 和 `${app}-did-identity-v1`；mistlib 记录以 `tc-shared` 为名存储。迁移会读取下方列出的六个旧版键。[`docs/identity-key-store.md`](docs/identity-key-store.md) v1（mistseed 专有的新规范）：IndexedDB `tc-shared-did-keys` v1，localStorage `${app}-did-public-v1` 和 `tc-shared-did-public-v1` |
 | `./identity` 配对 | [`docs/auth.md`](docs/auth.md#pairing-version-2) 的配对 v2，使用由配对码派生的 `tc-did-pair-…` 房间；旧的 `tc-shared-did-delegation-v1`（localStorage）仅供读取和清除 |
 | `./peer` | `did-identity.md` 中的房间/传输层节点证明，支持通用上下文；无存储 |
-| `./auth` | protocol 的 Grant v1 和状态记录 v1（草案）、[`docs/auth.md`](docs/auth.md)：localStorage `tc-shared-did-grants-v1`、`mistseed-auth-sessions-v1`；无需 mistlib-web |
+| `./auth` | protocol 的 Grant v1 和状态记录 v1（草案）、[`docs/auth.md`](docs/auth.md)：localStorage `tc-shared-did-grants-v1`、`mistseed-auth-sessions-v1`、`mistseed-auth-persons-v1`，IndexedDB `mistseed-auth` v1；无需 mistlib-web |
 | `./avatar/library` | `vrm-avatar-v1.md`：IndexedDB `tc-vrm-library` v1（`models`、`metadata`、`keys`、`aliases`）；无需 mistlib-web |
 | `./envelope` | `signed-envelope-v2.md`：签名域 `tc-signed-envelope/v2`、规范 JSON、字段 `grant`；无存储，无需 mistlib-web |
 | `./profile` / `./profile/image` | `user-profile-v2.md`：`tc:profile` / `tc:avatar` 正文、CID 引用的图像；不新增存储键 |

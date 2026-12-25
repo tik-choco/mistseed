@@ -297,3 +297,12 @@ it("bundles and loads the published auth entry without mistlib-web", async () =>
   const loaded = await import(/* @vite-ignore */ "data:text/javascript;charset=utf-8," + encodeURIComponent(chunk.code)) as typeof import("../auth/index.js");
   expect(loaded.grantResource("a/b", "c")).toBe("a%2Fb/c");
 });
+
+it("bundles the published auth elements without mistlib-web, and loads them outside a page", async () => {
+  const specifier = "@tik-choco/mistseed/auth/elements";
+  const { output } = await bundleCore(specifier, normalize(resolve("dist/auth/elements.js")), id => normalize(id).startsWith(authDir) || normalize(id).startsWith(envelopeDir) || isCoreModule(id));
+  const chunk = output[0];
+  if (chunk.type !== "chunk") throw new Error("Expected an ESM chunk");
+  const loaded = await import(/* @vite-ignore */ "data:text/javascript;charset=utf-8," + encodeURIComponent(chunk.code)) as typeof import("../auth/elements.js");
+  expect(loaded.peerLabel({ person: "did", unconfirmed: undefined }, () => "Tea")).toBe("Tea");
+});

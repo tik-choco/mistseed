@@ -302,13 +302,43 @@ export class StateStore {
     this.#keep(state, kept);
   }
 
+  /**
+   * Takes over everything another store has seen, such as the one another tab saved. Only for a store that
+   * `restore` checked. Never forgets a revocation of either; throws AuthError("capacity") when there is no room.
+   */
+  absorb(other: StateStore): void {
+    for (const did of other.#known) this.#known.add(did);
+    for (const [did, until] of other.#temporary) this.#temporary.set(did, Math.max(until, this.#temporary.get(did) ?? 0));
+    for (const [root, theirs] of other.#roots) {
+      const known = this.#known.has(root);
+      this.#known.add(root); // a successor would otherwise need its predecessor first
+      try {
+        const mine = this.#roots.get(root);
+        if (mine) mine.dismissed = new Set([...mine.dismissed, ...theirs.dismissed].slice(-MAX_DISMISSED));
+        const { commitment } = theirs;
+        for (const entry of [...theirs.history.values(), ...theirs.evidence ?? []]) this.merge({ ...entry, commitment });
+        const state = this.#roots.get(root)!;
+        for (const digest of theirs.dismissed) state.dismissed.add(digest);
+        for (const next of theirs.seenNext) state.seenNext.add(next);
+        for (const [did, at] of theirs.seenPred) keepEarliest(state.seenPred, did, at);
+        for (const [did, at] of theirs.revokedDevices) keepEarliest(state.revokedDevices, did, at);
+        for (const [id, at] of theirs.revokedGrants) keepEarliest(state.revokedGrants, id, at);
+        state.overflow ||= theirs.overflow;
+        for (const seen of [state.revokedDevices, state.revokedGrants, state.seenNext, state.seenPred]) if (capped(seen)) state.overflow = true;
+        const kept = !theirs.evidence && state.evidence?.filter(e => !theirs.dismissed.has(e.digest));
+        if (kept && kept.length === 1) this.clearConflict(root, kept[0]!.digest); // the person decided this in the other tab
+      } finally { if (!known) this.#known.delete(root); }
+    }
+  }
+
   /** Save this after every change: a lost revocation would let a revoked device back in. */
   toJSON(): StateStoreSnapshot {
     return {
-      v: 1, known: [...this.#known], temporary: [...this.#temporary],
-      roots: [...this.#roots].map(([root, s]) => ({
-        root, history: [...s.history.values()].map(e => e.record), evidence: s.evidence ? [s.evidence[0].record, s.evidence[1].record] : null,
-        dismissed: [...s.dismissed], next: [...s.seenNext], pred: byKey(s.seenPred), overflow: s.overflow,
+      // In a fixed order, so that tabs with the same content save the same text.
+      v: 1, known: [...this.#known].sort(), temporary: byKey(this.#temporary),
+      roots: byKey(this.#roots).map(([root, s]) => ({
+        root, history: [...s.history.values()].map(e => e.record).sort((a, b) => a.seq - b.seq), evidence: s.evidence ? [s.evidence[0].record, s.evidence[1].record] : null,
+        dismissed: [...s.dismissed].sort(), next: [...s.seenNext].sort(), pred: byKey(s.seenPred), overflow: s.overflow,
         devices: byKey(s.revokedDevices), grants: byKey(s.revokedGrants),
       })),
     };
