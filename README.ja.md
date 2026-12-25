@@ -87,7 +87,7 @@ const transport = fromMistseed(node); // mistlib-mcp を共有ノードで使う
 
 - 各入口は、元のライブラリの入口が公開するものをすべて、同じ実体のまま公開する。`./mistlib` はブラウザ用ラッパー（`MistNode`、ストレージ、メディア）、`./mistlib/engine` は WASM の低レベル API である。API の詳細は各ライブラリの README を参照。
 - 名前が重なるものがあるため、パッケージのルートからはライブラリを再公開しない。サブパスを使う。
-- `./mistai/preact` と `./mistvault/preact` は Preact アプリ向けで、アプリ側の `preact` 10 を使う。`./mistvault/testing` はテスト用で、`vitest` が必要である。ほかの入口に追加のパッケージは要らない。
+- `./mistai/preact` と `./mistvault/preact` は Preact アプリ向けで、アプリ側の `preact` 10 を使う。`./mistvault/testing` はテスト用で、`vitest` が必要である。`./testing` にはアプリ側の Playwright を渡す。ほかの入口に追加のパッケージは要らない。
 - `./mistsign` は、分離署名の作成と検証、信頼の判定、複数人の合意、RFC 3161 タイムスタンプの検証を扱う。`./identity` の `DidSigner` をそのまま渡せる。mistsign の `preact`、`elements`、`transport` はまだ中身がないため、mistseed からは公開しない。
 - Vite では追加設定なしで動く。`optimizeDeps.exclude` を使っている場合、`./mistlib-mcp` を使うなら `@tik-choco/mistseed` を加えないこと。依存する CommonJS の `ajv` に事前バンドルが必要なためである。`@tik-choco/mistlib` と `@tik-choco/mistlib-web` は除外してもよい。
 
@@ -322,6 +322,10 @@ if (seat.ok) acquireRoom(seat.roomId); // 続けて signPeerProof(identity, { ro
 - `join(room, { timeoutMs? })` は `{ ok: true, roomId, host, hostPeerId, holdMs }` か `{ ok: false, reason }` を返す。`reason` は `"full"`、`"closed"`、`"refused"`、`"timeout"`、`"lobby-closed"` のいずれか。
 - `close()` はロビーから退出し、立てた部屋の告知を取り下げる。試合部屋には影響しない。`setNetworkEnabled(false)` でもロビーは閉じる。
 
+## `./testing`
+
+アプリのコードではなく、Node.js で動かす試験のための入口である。`checkRoom({ browserType, url, join, send, received, leave, ... })` は、アプリを 2 つの Chromium プロセスで開き、ルームへの参加、双方向の送受信、再読み込み後の復帰、退出を確かめる。mistlib と WebRTC は実物を使う。リレーは試験の中で動き、外部とは通信しない。Playwright 1.48 以降をアプリ側に入れて渡す。`LocalRelays` と `isolatedArgs` を使うと、自分でブラウザを開く試験でも同じリレーを使える。手順、例、確かめられない範囲は [docs/room-check.md](docs/room-check.md) を参照。
+
 ## 互換性
 
 これらのモジュールは tik-choco プロトコルの既存のデータ仕様を実装する。wire バージョンやキーの名前は一切変更しない。
@@ -348,7 +352,7 @@ if (seat.ok) acquireRoom(seat.roomId); // 続けて signPeerProof(identity, { ro
 
 ## 開発
 
-`npm install`、`npm run build`、`npx tsc --noEmit`、`npm test`、`npm pack --dry-run`。`npm run test:interop` は公開済みの `@tik-choco/mistai` と `@tik-choco/mistvault` との相互運用を試験する。コンパイル済みの `dist`、`llms.txt`、`skills`、README、LICENSE、パッケージのメタデータだけがパッケージに含まれる。`src/__tests__/agent-docs.test.ts` は、README、`llms.txt`、スキルに書いた固定版、エントリポイント、リンクが `package.json` と一致することを確かめる。
+`npm install`、`npm run build`、`npx tsc --noEmit`、`npm test`、`npm pack --dry-run`。`npm run test:interop` は公開済みの `@tik-choco/mistai` と `@tik-choco/mistvault` との相互運用を試験する。`npm run test:room` は同梱の mistlib を実際の 2 つのブラウザで確かめる。コンパイル済みの `dist`、`llms.txt`、`skills`、README、LICENSE、パッケージのメタデータだけがパッケージに含まれる。`src/__tests__/agent-docs.test.ts` は、README、`llms.txt`、スキルに書いた固定版、エントリポイント、リンクが `package.json` と一致することを確かめる。
 
 **公開の準備。** `develop` で `just publish status` を使って現在の版を確認し、`just publish stable --dry-run` または `just publish beta --dry-run` で手順を確認する。`just publish stable` または `just publish beta` は CI と同じ検査を実行し、版を上げた場合は `guru` で push する。指定したチャネルの未公開版があればその版を使う。`--push` を付けると `main` へマージして push する。CI が安定版は `latest`、ベータ版は `next` として npm にステージし、メンテナーが承認する。
 

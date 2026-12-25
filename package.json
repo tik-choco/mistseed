@@ -88,6 +88,10 @@
       "types": "./dist/lobby/index.d.ts",
       "default": "./dist/lobby/index.js"
     },
+    "./testing": {
+      "types": "./dist/testing.d.ts",
+      "default": "./dist/testing.js"
+    },
     "./mistlib": {
       "types": "./dist/mistlib.d.ts",
       "default": "./dist/mistlib.js"
@@ -188,7 +192,8 @@
     "sync-vectors": "node scripts/sync-vectors.mjs",
     "prepare": "npm run build",
     "check:mistlib-pair": "node scripts/check-mistlib-pair.mjs",
-    "test:interop": "tsc -p interop && vitest run --config interop/vitest.config.ts --root ."
+    "test:interop": "tsc -p interop && vitest run --config interop/vitest.config.ts --root .",
+    "test:room": "tsc -p e2e && vitest run --config e2e/vitest.config.ts --root ."
   },
   "dependencies": {
     "@tik-choco/mistai": "0.11.0",
@@ -207,10 +212,13 @@
     }
   },
   "devDependencies": {
+    "@types/node": "^26.6.12",
     "fake-indexeddb": "^6.2.8",
     "happy-dom": "^20.14.6",
+    "playwright-core": "1.65.2",
     "preact": "^10.29.1",
     "typescript": "~6.0.2",
+    "vite": "^8.4.0",
     "vitest": "^4.0.0"
   },
   "publishConfig": {

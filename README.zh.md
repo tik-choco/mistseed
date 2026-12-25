@@ -87,7 +87,7 @@ const transport = fromMistseed(node); // 在共享节点上使用 mistlib-mcp
 
 - 每个入口都会原样导出对应库入口的全部内容，且是同一对象。`./mistlib` 是浏览器封装（`MistNode`、存储、媒体），`./mistlib/engine` 是底层 WASM 绑定。API 详情请参阅各库的 README。
 - 由于部分名称重复，包根入口不会重新导出这些库，请使用子路径。
-- `./mistai/preact` 和 `./mistvault/preact` 面向 Preact 应用，使用应用自身的 `preact` 10。`./mistvault/testing` 用于测试，需要 `vitest`。其他入口无需额外安装任何包。
+- `./mistai/preact` 和 `./mistvault/preact` 面向 Preact 应用，使用应用自身的 `preact` 10。`./mistvault/testing` 用于测试，需要 `vitest`。`./testing` 需传入应用自身的 Playwright。其他入口无需额外安装任何包。
 - `./mistsign` 用于创建和验证分离签名、判定信任、处理多方协议以及验证 RFC 3161 时间戳，可直接传入 `./identity` 的 `DidSigner`。mistsign 的 `preact`、`elements` 和 `transport` 入口目前仍为空，因此 mistseed 不导出它们。
 - Vite 无需额外配置。如果配置中使用了 `optimizeDeps.exclude`，在使用 `./mistlib-mcp` 时不要加入 `@tik-choco/mistseed`，因为它依赖的 CommonJS 包 `ajv` 需要预打包。排除 `@tik-choco/mistlib` 和 `@tik-choco/mistlib-web` 没有问题。
 
@@ -322,6 +322,10 @@ if (seat.ok) acquireRoom(seat.roomId); // 然后将 signPeerProof(identity, { ro
 - `join(room, { timeoutMs? })` 返回 `{ ok: true, roomId, host, hostPeerId, holdMs }` 或 `{ ok: false, reason }`，`reason` 为 `"full"`、`"closed"`、`"refused"`、`"timeout"` 或 `"lobby-closed"`。
 - `close()` 离开大厅并撤下自己发布的房间，不影响对局房间。`setNetworkEnabled(false)` 也会关闭大厅。
 
+## `./testing`
+
+供在 Node.js 中运行的测试使用，不用于应用代码。`checkRoom({ browserType, url, join, send, received, leave, ... })` 会在两个 Chromium 进程中打开应用，检查加入房间、双向收发消息、刷新后恢复连接以及离开房间。mistlib 和 WebRTC 都是真实的；中继在测试进程内运行，不与外部通信。Playwright 1.48 或更高版本由应用安装并传入。自行打开浏览器的测试可通过 `LocalRelays` 和 `isolatedArgs` 使用同样的中继。检查步骤、示例和局限请参阅 [docs/room-check.md](docs/room-check.md)。
+
 ## 兼容性
 
 这些模块实现 tik-choco 协议现有的数据契约，不会重命名 wire 版本或键。
@@ -348,7 +352,7 @@ if (seat.ok) acquireRoom(seat.roomId); // 然后将 signPeerProof(identity, { ro
 
 ## 开发
 
-`npm install`、`npm run build`、`npx tsc --noEmit`、`npm test`、`npm pack --dry-run`。`npm run test:interop` 测试与已发布的 `@tik-choco/mistai` 和 `@tik-choco/mistvault` 的互操作性。打包时仅包含编译后的 `dist`、`llms.txt`、`skills`、README、LICENSE 和包元数据。`src/__tests__/agent-docs.test.ts` 检查 README、`llms.txt` 和技能中固定的版本、入口点和链接是否与 `package.json` 一致。
+`npm install`、`npm run build`、`npx tsc --noEmit`、`npm test`、`npm pack --dry-run`。`npm run test:interop` 测试与已发布的 `@tik-choco/mistai` 和 `@tik-choco/mistvault` 的互操作性。`npm run test:room` 在两个真实浏览器中检查内置的 mistlib。打包时仅包含编译后的 `dist`、`llms.txt`、`skills`、README、LICENSE 和包元数据。`src/__tests__/agent-docs.test.ts` 检查 README、`llms.txt` 和技能中固定的版本、入口点和链接是否与 `package.json` 一致。
 
 **发布准备。** 在 `develop` 上用 `just publish status` 查看当前版本，用 `just publish stable --dry-run` 或 `just publish beta --dry-run` 预览发布流程。`just publish stable` 或 `just publish beta` 运行与 CI 相同的检查，并在版本升级后通过 `guru` 推送。若所选渠道已有未发布的版本，则沿用该版本。加上 `--push` 会合并并推送到 `main`。CI 将稳定版以 `latest`、测试版以 `next` 暂存到 npm，等待维护者批准。
 

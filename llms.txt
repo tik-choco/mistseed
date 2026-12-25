@@ -34,6 +34,7 @@ Use mistseed when a browser app should join the tik-choco app family (same disco
 | `./profile/image` | Profile images (browser canvas) | only for the default fetch/store |
 | `./achievements` | Play time, play count, first and last play dates and unlocked achievements per app; synced between a person's devices through a vault, private until they share it (self-reported, not proof) | no |
 | `./lobby` | List a game's public rooms and hold seats, over the shared node (no automatic matching or rankings) | yes |
+| `./testing` | For tests in Node.js: `checkRoom` runs an app in two real browsers (join, messages both ways, reload, leave) with local relays only; needs the app's Playwright | no |
 | `./mistlib` | `@tik-choco/mistlib-web`: `MistNode`, storage, media | yes |
 | `./mistlib/engine` | `@tik-choco/mistlib`: raw WASM bindings | yes |
 | `./mistai/preact`, `./mistai/dom`, `./mistai/ui.css` | mistai UI for Preact (uses the app's `preact`), for any framework, and its styles | no |
@@ -59,7 +60,7 @@ const proof = await signPeerProof(id, { room: "demo", peerId: "peer-a" });
 console.log(await verifyPeerProof(proof, { room: "demo", peerId: "peer-a" })); // { did, leaf }
 ```
 
-Networking (`./node`) needs a browser page; open two tabs of the same app and room and exchange a message as in the README quick start.
+Networking (`./node`) needs a browser page; open two tabs of the same app and room and exchange a message as in the README quick start, or automate it with `checkRoom` from `./testing`.
 
 ## Rules
 
@@ -79,6 +80,7 @@ Networking (`./node`) needs a browser page; open two tabs of the same app and ro
 - [DID key store](https://github.com/tik-choco/mistseed/blob/main/docs/identity-key-store.md): non-extractable keys, failure handling and the migration order for apps on one origin.
 - [Achievement record](https://github.com/tik-choco/mistseed/blob/main/docs/achievements.md): data format, sync between devices, sharing, and why the numbers are not proof.
 - [Public lobby](https://github.com/tik-choco/mistseed/blob/main/docs/lobby.md): messages, limits, and what a lobby without a server cannot do.
+- [Room check](https://github.com/tik-choco/mistseed/blob/main/docs/room-check.md): test an app's rooms in two real browsers without outside servers.
 - [Agent skill](https://github.com/tik-choco/mistseed/blob/main/skills/mistseed/SKILL.md): step-by-step instructions for coding agents adding mistseed to an app.
 - [Protocol data contracts](https://github.com/tik-choco-lab/protocol/tree/main/docs/data-contracts/docs): DID identity, delegation, signed envelope v2, user profile v2, VRM avatar v1.
 - [MistLib](https://github.com/tik-choco-lab/mistlib/blob/main/llms.txt): the P2P engine underneath.

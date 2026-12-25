@@ -35,6 +35,8 @@ jobs:
       - run: npx tsc --noEmit
       - run: npm test
       - run: npm run test:interop
+      - run: npx playwright-core install --with-deps --only-shell chromium
+      - run: npm run test:room
 
   release:
     needs: check

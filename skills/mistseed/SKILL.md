@@ -32,6 +32,7 @@ This is the only install. mistlib, mistai, mistvault, mistsign and mistlib-mcp a
 | VRM library and conditions of use | `./avatar/library` |
 | Play time, play count and achievements, synced between devices (self-reported, not proof) | `./achievements` (read [docs/achievements.md](../../docs/achievements.md) before syncing or sharing) |
 | Public room list and seats for games | `./lobby` (read [docs/lobby.md](../../docs/lobby.md) first) |
+| Test the app's rooms in two real browsers | `checkRoom` from `./testing` (read [docs/room-check.md](../../docs/room-check.md)) |
 | MistLib itself | `./mistlib` |
 | mistai, also on the shared node | `./mistai` (`Network`, `createSharedMistaiNode`) and its subpaths |
 | Encrypted vaults | `./mistvault` and its subpaths |
@@ -86,4 +87,5 @@ Rules:
    Expect `{ did, leaf }` with the same `did:key`. A different room or peer ID must give `null`.
 2. Networking needs a browser. Serve the app, open it in two tabs with the same `app` and room,
    and confirm each tab's `subscribeRoom` handler receives the other's message.
+   To automate this, with a reload and leaving, use `checkRoom` from `./testing`.
 3. Report what you actually ran. Do not claim a networking check from the Node.js step alone.

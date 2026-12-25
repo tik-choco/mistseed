@@ -14,6 +14,8 @@ check:
     {{npx}} tsc --noEmit
     {{npm}} test
     {{npm}} run test:interop
+    {{npx}} playwright-core install --only-shell chromium
+    {{npm}} run test:room
 
 # Prepare an npm release on develop. CI stages it after a push to main.
 #   just publish status

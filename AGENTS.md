@@ -8,6 +8,8 @@ read [llms.txt](llms.txt) and [skills/mistseed/SKILL.md](skills/mistseed/SKILL.m
 - `npm ci`, `npm run build`, `npm test` (builds first). CI also runs `npx tsc --noEmit`.
 - `npm run test:interop` tests the bundled mistai and mistvault against `src/`. `npm test` does not
   include it.
+- `npm run test:room` checks the bundled mistlib in two real Chromium processes with local relays only
+  ([docs/room-check.md](docs/room-check.md)). Install the browser once with `npx playwright-core install --only-shell chromium`.
 - `npm run sync-vectors` copies the protocol's test vectors; `-- --check` only compares.
 
 ## Layout
@@ -17,7 +19,8 @@ read [llms.txt](llms.txt) and [skills/mistseed/SKILL.md](skills/mistseed/SKILL.m
 - `src/mistlib*`, `src/mistai.ts`, `src/mistai/`, `src/mistvault*`, `src/mistsign*` and
   `src/mistlib-mcp*` only re-export the bundled libraries. `src/mistai-node.ts` is mistseed's own mistai adapter.
 - `interop/` holds the tests that run mistseed together with mistai and mistvault.
-- `docs/` holds contracts specific to mistseed (peer proofs, the DID key store, achievement records, the public lobby, grants and gossip). Shared contracts live in
+- `src/testing.ts` is the room check that apps use too; `e2e/` runs it on a minimal page.
+- `docs/` holds contracts specific to mistseed (peer proofs, the DID key store, achievement records, the public lobby, grants and gossip, the room check). Shared contracts live in
   tik-choco-lab/protocol; link to them rather than copying.
 
 ## Rules
@@ -41,6 +44,7 @@ pins and the lockfile together, only to versions on npm where the wrapper's peer
 - `npm run check:mistlib-pair -- --base origin/develop` also says whether the update could be applied
   without a human (`auto`) or not (`manual`: prerelease, 0.x, minor, major, downgrade, or other changes).
   Nothing merges automatically today; `--require-auto` is the gate to use if that is ever enabled.
+- `npm run test:room` must pass with the new pair. The other tests replace mistlib-web with a fake.
 - `.github/dependabot.yml` is a disabled pilot. It follows the
   [shared policy](https://github.com/tik-choco/.github/blob/main/dependencies/README.md).
 

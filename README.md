@@ -87,7 +87,7 @@ const transport = fromMistseed(node); // mistlib-mcp on the shared node
 
 - Each entry exports everything the library's own entry does, as the same objects. `./mistlib` is the browser wrapper (`MistNode`, storage, media); `./mistlib/engine` is the raw WASM binding. For API details see each library's README.
 - The package root does not re-export the libraries, because some names overlap. Use the subpaths.
-- `./mistai/preact` and `./mistvault/preact` are for Preact apps and use the app's own `preact` 10. `./mistvault/testing` is for tests and needs `vitest`. The other entries need nothing else.
+- `./mistai/preact` and `./mistvault/preact` are for Preact apps and use the app's own `preact` 10. `./mistvault/testing` is for tests and needs `vitest`; `./testing` is given the app's Playwright. The other entries need nothing else.
 - `./mistsign` creates and verifies detached signatures, trust decisions, multi-party agreements and RFC 3161 timestamps. It accepts the `DidSigner` of `./identity`. The `preact`, `elements` and `transport` entries of mistsign are still empty, so mistseed does not export them.
 - Vite works without extra settings. If your configuration lists packages in `optimizeDeps.exclude`, do not add `@tik-choco/mistseed` when you use `./mistlib-mcp`: its CommonJS dependency `ajv` needs pre-bundling. Excluding `@tik-choco/mistlib` and `@tik-choco/mistlib-web` is fine.
 
@@ -329,6 +329,10 @@ if (seat.ok) acquireRoom(seat.roomId); // then send signPeerProof(identity, { ro
 - `join(room, { timeoutMs? })` returns `{ ok: true, roomId, host, hostPeerId, holdMs }` or `{ ok: false, reason }`, where `reason` is `"full"`, `"closed"`, `"refused"`, `"timeout"` or `"lobby-closed"`.
 - `close()` leaves the lobby and withdraws the hosted room. It does not touch match rooms. `setNetworkEnabled(false)` closes the lobby too.
 
+## `./testing`
+
+For tests in Node.js, not for app code. `checkRoom({ browserType, url, join, send, received, leave, ... })` opens the app in two Chromium processes and checks joining a room, messages both ways, coming back after a reload, and leaving. mistlib and WebRTC are real; the relays run inside the test, and nothing outside the machine is contacted. Playwright 1.48 or later comes from the app. `LocalRelays` and `isolatedArgs` add the same relays to a test that opens its own browsers. See [docs/room-check.md](docs/room-check.md) for the steps, an example and the limits.
+
 ## Compatibility
 
 These modules implement the tik-choco protocol's existing data contracts; no wire versions or keys are renamed.
@@ -356,7 +360,7 @@ Default legacy DID keys (read-only): `tc-linkai-did-identity-v1`, `tc-storage-di
 
 ## Development
 
-`npm install`, `npm run build`, `npx tsc --noEmit`, `npm test`, `npm pack --dry-run`. `npm run test:interop` tests against the published `@tik-choco/mistai` and `@tik-choco/mistvault`. Only compiled `dist`, `llms.txt`, `skills`, README, LICENSE and package metadata are packed. `src/__tests__/agent-docs.test.ts` checks that the pinned versions, entry points and links in the READMEs, `llms.txt` and the skill match `package.json`.
+`npm install`, `npm run build`, `npx tsc --noEmit`, `npm test`, `npm pack --dry-run`. `npm run test:interop` tests against the published `@tik-choco/mistai` and `@tik-choco/mistvault`. `npm run test:room` checks the bundled mistlib in two real browsers. Only compiled `dist`, `llms.txt`, `skills`, README, LICENSE and package metadata are packed. `src/__tests__/agent-docs.test.ts` checks that the pinned versions, entry points and links in the READMEs, `llms.txt` and the skill match `package.json`.
 
 **Preparing a release.** On `develop`, use `just publish status` to check the current version and `just publish stable --dry-run` or `just publish beta --dry-run` to preview the release. `just publish stable` or `just publish beta` runs the CI checks and pushes any version bump with `guru`. An unpublished version for the requested channel is reused. Add `--push` to merge and push to `main`. CI stages the release on npm for a maintainer to approve, with `latest` for stable and `next` for beta.
 
