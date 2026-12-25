@@ -157,6 +157,8 @@ Choose the entry point according to your needs:
 
 `pairWithDevice({ code, leaf, app, use?, timeoutMs?, createNode? })` pairs with the device that holds the root key (for example `mistl key pair`), verifies the [grants](docs/auth.md) for `leaf`, saves them and returns them. `use` lists the purposes to ask for; the default is `chat`, `profile`, `ai` and `escrow`. `createNode` defaults to `createSharedMistaiNode`. `pairWithMistl` is an alias. `pairingError(error)` maps failures to `"code" | "timeout" | "rejected" | "network" | "failed"`.
 
+`pairAsNewDevice({ code, leaf, app, store, agreed: true, shareWithLegacyApps, backend?, signal?, ... })` is for a device that its root removed. It pairs under a new DID, which then replaces `leaf` in every app of the origin, and returns the new `SharedDidSigner`; if pairing fails, nothing changes. Pass `agreed: true` only after the person agreed to that. [Details](docs/auth.md#using-a-removed-device-again).
+
 `./identity/core` contains the canonical TypeScript implementation of `did-identity.md`. Its DID and signing primitives are wire-compatible with `@tik-choco/mistai/identity` (a compatibility test covers both directions) and with mistl's Rust port:
 
 - did:key — `createDidIdentity`, `parseStoredDidIdentity`, `publicDidIdentity`, `signStringWithDidIdentity`, `verifyStringWithDid`, `publicKeyMultibaseFromEd25519`, `didKeyFromEd25519PublicKey`, `didKeyFromPublicKeyMultibase`, `ed25519PublicKeyFromDidKey`, `isEd25519DidKey`; types `DidIdentity`, `PublicDidIdentity`.
@@ -207,7 +209,7 @@ status.pair = code => pairWithDevice({ code, leaf: myDid, app: "my-app" });
 
 Importing it defines two Web Components. They need no stylesheet, follow the `--mist-*` colors (`fg`, `bg`, `muted`, `border`, `accent`, `warn`, `danger`) and take `locale` (`en`, `ja`, `zh`; the page's language by default).
 
-- `<mist-device-status>` shows nothing while all is well, then the expiry, "Reconnection needed" with its button, or that the device was removed. Set `source` (the `createAuthRoom` result) and `pair`. The button looks for the root first and opens pairing only if that fails. Its height never changes, and it touches nothing else on the page.
+- `<mist-device-status>` shows nothing while all is well, then the expiry, "Reconnection needed" with its button, or that the device was removed. For a removed device, set `pairAsNew` as well: a button then explains that a new DID changes the identity in every app of the origin, and [pairs again](docs/auth.md#using-a-removed-device-again) only if the person agrees. Set `source` (the `createAuthRoom` result) and `pair`. The button looks for the root first and opens pairing only if that fails. Its height never changes, and it touches nothing else on the page.
 - `<mist-pairing>` is the pairing form alone. Set `pair`; it fires `mist-paired`.
 
 ## `./avatar`

@@ -10,16 +10,28 @@ const TEXT = {
   en: {
     until: "Until {date}", expired: "Reconnection needed", revoked: "This device was removed", reconnect: "Reconnect", reconnecting: "Reconnecting…",
     code: "Pairing code", pair: "Connect", pairing: "Connecting…", close: "Close", unconfirmed: "{name} (unconfirmed)",
+    removed_title: "Connect under a new identity", removed_why: "This device was removed, so it can no longer be used under its current identity (DID).",
+    removed_all: "The identity changes in every app on this site.", removed_final: "You cannot go back to the current identity.",
+    removed_loss: "Permissions given to the current identity, and data protected with its key, may become unavailable.",
+    agree: "Agree and continue", reload: "Reload", reload_needed: "Reload to use the new identity",
     error_code: "Check the code", error_timeout: "No answer", error_rejected: "Refused", error_network: "No network", error_failed: "Could not connect",
   },
   ja: {
     until: "{date} まで", expired: "再接続が必要", revoked: "この端末は解除されました", reconnect: "つなぎ直す", reconnecting: "接続中…",
     code: "ペアリングコード", pair: "接続", pairing: "接続中…", close: "閉じる", unconfirmed: "{name}（未確認）",
+    removed_title: "新しい名義でつなぎ直す", removed_why: "この端末は解除されたため、今の名義（DID）では使えません。",
+    removed_all: "このサイトのすべてのアプリで、名義が変わります。", removed_final: "今の名義には戻せません。",
+    removed_loss: "今の名義が受けた権限や、その鍵で守られたデータは、使えなくなることがあります。",
+    agree: "同意して続ける", reload: "再読み込み", reload_needed: "再読み込みすると新しい名義になります",
     error_code: "コードを確認してください", error_timeout: "応答がありません", error_rejected: "拒否されました", error_network: "ネットワークに接続できません", error_failed: "接続できませんでした",
   },
   zh: {
     until: "有效期至 {date}", expired: "需要重新连接", revoked: "此设备已被移除", reconnect: "重新连接", reconnecting: "正在连接…",
     code: "配对码", pair: "连接", pairing: "正在连接…", close: "关闭", unconfirmed: "{name}（未确认）",
+    removed_title: "以新身份重新连接", removed_why: "此设备已被移除，无法再以当前身份（DID）使用。",
+    removed_all: "此网站上所有应用中的身份都会改变。", removed_final: "无法恢复到当前身份。",
+    removed_loss: "授予当前身份的权限，以及用其密钥保护的数据，可能无法再使用。",
+    agree: "同意并继续", reload: "重新加载", reload_needed: "重新加载后将使用新身份",
     error_code: "请检查配对码", error_timeout: "没有响应", error_rejected: "已被拒绝", error_network: "无法连接网络", error_failed: "无法连接",
   },
 } satisfies Record<AuthLocale, Record<string, string>>;
@@ -61,6 +73,11 @@ input { flex: 1; min-width: 0; padding: .4rem .6rem; letter-spacing: .05em; text
 .error { min-height: 1.5em; margin: 0; font-size: .9em; color: var(--mist-danger, #b3261e); }
 dialog { width: min(26rem, calc(100vw - 2rem)); padding: 1rem; border: 1px solid var(--mist-border, rgba(127, 127, 127, .35)); border-radius: .75rem; color: var(--mist-fg, CanvasText); background: var(--mist-bg, Canvas); }
 .close { display: flex; justify-content: flex-end; }
+h2 { margin: 0 0 .5rem; font-size: 1.1em; }
+.consent p, .consent ul { margin: 0 0 .75rem; }
+.consent ul { padding-inline-start: 1.25rem; }
+.consent button { width: 100%; margin-bottom: .5rem; white-space: normal; }
+[hidden] { display: none; }
 `;
 
 const HTMLElementBase = (globalThis.HTMLElement ?? class {}) as typeof HTMLElement;
@@ -79,6 +96,8 @@ function icon(path: string): SVGSVGElement {
   return svg;
 }
 const CLOCK = "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M12 7v5l3 2", WARNING = "M12 4 2.5 20h19zM12 10v4M12 17v.01";
+
+const CONSENT = ["removed_title", "removed_why", "removed_all", "removed_final", "removed_loss", "agree"] as const;
 
 abstract class MistElement extends HTMLElementBase {
   static observedAttributes = ["locale"];
@@ -148,7 +167,7 @@ export class MistPairingElement extends MistElement {
     this.#error = undefined;
     this.render();
     let done = false;
-    try { await pair(code); done = true; } catch (error) { this.#error = pairingError(error); }
+    try { await pair(code); done = true; } catch (error) { if ((error as Error | undefined)?.name !== "AbortError") this.#error = pairingError(error); }
     this.#busy = false;
     if (done) this.#input.value = ""; // a code works once
     this.render();
@@ -166,15 +185,25 @@ export class MistPairingElement extends MistElement {
   }
 }
 
+/** Pairs a removed device under a new DID, e.g. `(code, signal) => pairAsNewDevice({ code, signal, agreed: true, ... })`. */
+export type PairAsNewFunction = (code: string, signal: AbortSignal) => Promise<unknown>;
+
 export type DeviceStatusSource = Pick<AuthRoom, "status" | "subscribe" | "reconnect">;
 
 /**
  * Shows when this device is about to stop, or stopped, counting as the person's, with the button that fixes it. Set `source` to
- * the room of `createAuthRoom` and `pair`. Keeps its height in every state; pairing opens above the page and changes nothing else in it.
+ * the room of `createAuthRoom` and `pair`. For a removed device the button appears only with `pairAsNew`, which is called after the person
+ * agreed to a new DID for every app of the origin; then `mist-did-replaced` fires and the button reloads the page. Keeps its height in every state; pairing opens above the page and changes nothing else in it.
  */
 export class MistDeviceStatusElement extends MistElement {
   #source?: DeviceStatusSource;
   #pair?: PairFunction;
+  #pairAsNew?: PairAsNewFunction;
+  /** While the dialog is open for a removed device. Closing the dialog withdraws the consent. */
+  #renewal?: { agreed: boolean; abort: AbortController };
+  #replaced = false;
+  #consent!: HTMLDivElement;
+  #consentTexts!: Record<typeof CONSENT[number], HTMLElement>;
   #stop?: () => void;
   #busy = false;
   #row?: HTMLDivElement;
@@ -185,12 +214,14 @@ export class MistDeviceStatusElement extends MistElement {
   #shown = "";
 
   get source(): DeviceStatusSource | undefined { return this.#source; }
-  set source(value: DeviceStatusSource | undefined) { if (value !== this.#source) { this.#source = value; this.#bind(); } }
+  set source(value: DeviceStatusSource | undefined) { if (value !== this.#source) { this.#source = value; this.#replaced = false; this.#bind(); } }
   get pair(): PairFunction | undefined { return this.#pair; }
   set pair(value: PairFunction | undefined) { this.#pair = value; if (this.isConnected) this.render(); }
+  get pairAsNew(): PairAsNewFunction | undefined { return this.#pairAsNew; }
+  set pairAsNew(value: PairAsNewFunction | undefined) { this.#pairAsNew = value; if (this.isConnected) this.render(); }
 
-  connectedCallback(): void { this.upgrade("source", "pair"); this.#bind(); }
-  disconnectedCallback(): void { this.#stop?.(); this.#stop = undefined; }
+  connectedCallback(): void { this.upgrade("source", "pair", "pairAsNew"); this.#bind(); }
+  disconnectedCallback(): void { this.#endRenewal(); this.#stop?.(); this.#stop = undefined; }
   #bind(): void {
     this.#stop?.();
     this.#stop = undefined;
@@ -203,13 +234,48 @@ export class MistDeviceStatusElement extends MistElement {
     this.#row = el("div", { className: "row idle" });
     this.#row.setAttribute("role", "status");
     this.#button = el("button", { type: "button" });
-    this.#button.addEventListener("click", () => void this.#reconnect());
+    this.#button.addEventListener("click", () => this.#press());
     this.#pairing = document.createElement("mist-pairing") as MistPairingElement;
-    this.#pairing.addEventListener("mist-paired", () => this.#dialog.close());
+    this.#pairing.addEventListener("mist-paired", () => {
+      this.#dialog.close();
+      if (!this.#replaced) return;
+      this.#endRenewal();
+      this.render();
+      this.dispatchEvent(new CustomEvent("mist-did-replaced", { bubbles: true, composed: true }));
+    });
     this.#close = el("button", { type: "button" });
     this.#close.addEventListener("click", () => this.#dialog.close());
-    this.#dialog = el("dialog", {}, this.#pairing, el("div", { className: "close" }, this.#close));
+    const agree = el("button", { type: "button", className: "primary" });
+    agree.addEventListener("click", () => {
+      if (!this.#renewal) return;
+      this.#renewal.agreed = true;
+      this.render();
+      this.#pairing.focus();
+    });
+    this.#consentTexts = {
+      removed_title: el("h2", { id: "title" }), removed_why: el("p"), removed_all: el("li"), removed_final: el("li"), removed_loss: el("li"), agree,
+    };
+    const { removed_title, removed_why, removed_all, removed_final, removed_loss } = this.#consentTexts;
+    this.#consent = el("div", { id: "consent", className: "consent" }, removed_title, removed_why, el("ul", {}, removed_all, removed_final, removed_loss), agree);
+    this.#dialog = el("dialog", {}, this.#consent, this.#pairing, el("div", { className: "close" }, this.#close));
+    this.#dialog.addEventListener("close", () => { if (!this.#dialog.open) { this.#endRenewal(); this.render(); } });
     this.root.append(this.#row, this.#dialog);
+  }
+
+  #endRenewal(): void {
+    this.#renewal?.abort.abort();
+    this.#renewal = undefined;
+  }
+
+  #press(): void {
+    if (this.#replaced) { globalThis.location.reload(); return; }
+    if (this.#source?.status().state !== "revoked") { void this.#reconnect(); return; }
+    if (!this.#pairAsNew || this.#dialog.open) return;
+    this.#endRenewal();
+    this.#renewal = { agreed: false, abort: new AbortController() };
+    this.render();
+    this.#dialog.showModal();
+    this.#close.focus(); // a second press of the same key must not agree
   }
 
   async #reconnect(): Promise<void> {
@@ -232,22 +298,30 @@ export class MistDeviceStatusElement extends MistElement {
     if (!this.#row) this.#build();
     const { text } = this, locale = this.getAttribute("locale") ?? "";
     this.#pairing.setAttribute("locale", locale || localeOf(null));
-    this.#pairing.pair = this.#pair;
     this.#close.textContent = text.close;
     const status: DeviceStatus = this.#source?.status() ?? { state: "none", uses: [] };
-    // The root came back while the person was looking for a code.
-    if ((status.state === "active" || status.state === "expiring" || status.state === "revoked") && this.#dialog.open) this.#dialog.close();
-    this.#button.textContent = this.#busy ? text.reconnecting : text.reconnect;
+    const revoked = status.state === "revoked";
+    // The root came back while the person was looking for a code, or removed this device.
+    if (this.#dialog.open && (this.#renewal ? !revoked || !this.#pairAsNew : status.state === "active" || status.state === "expiring" || revoked)) this.#dialog.close();
+    const renewal = this.#renewal, pairAsNew = this.#pairAsNew;
+    this.#pairing.pair = !renewal ? this.#pair : renewal.agreed && pairAsNew ? async code => { await pairAsNew(code, renewal.abort.signal); this.#replaced = true; } : undefined;
+    this.#consent.hidden = !renewal || renewal.agreed;
+    this.#pairing.hidden = !this.#consent.hidden;
+    for (const name of CONSENT) this.#consentTexts[name].textContent = text[name];
+    if (this.#consent.hidden) for (const name of ["aria-labelledby", "aria-describedby"]) this.#dialog.removeAttribute(name);
+    else { this.#dialog.setAttribute("aria-labelledby", "title"); this.#dialog.setAttribute("aria-describedby", "consent"); }
+    this.#button.textContent = this.#replaced ? text.reload : this.#busy ? text.reconnecting : text.reconnect;
     this.#button.disabled = this.#busy;
 
     const broken = status.state === "expired" || status.state === "replaced";
-    const label = broken ? text.expired : status.state === "revoked" ? text.revoked : status.state === "expiring" ? text.until.replace("{date}", () =>
+    const button = broken || this.#replaced || (revoked && !!pairAsNew);
+    const label = this.#replaced ? text.reload_needed : broken ? text.expired : revoked ? text.revoked : status.state === "expiring" ? text.until.replace("{date}", () =>
       new Intl.DateTimeFormat(locale || localeOf(null), { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }).format(status.exp)) : "";
-    const shown = `${status.state}\n${label}`;
+    const shown = `${status.state}\n${button}\n${label}`;
     if (shown === this.#shown) return; // keeps the focus on the button
     this.#shown = shown;
     this.#row!.className = `row ${label ? status.state === "expiring" ? "expiring" : "warn" : "idle"}`;
-    this.#row!.replaceChildren(...(label ? [icon(status.state === "expiring" ? CLOCK : WARNING), el("span", { className: "text" }, label)] : []), ...(broken ? [this.#button] : []));
+    this.#row!.replaceChildren(...(label ? [icon(status.state === "expiring" ? CLOCK : WARNING), el("span", { className: "text" }, label)] : []), ...(button ? [this.#button] : []));
   }
 }
 

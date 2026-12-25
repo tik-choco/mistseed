@@ -3,13 +3,17 @@ import { assertAppName } from "./app-name.js";
 import { DEFAULT_LEGACY_KEYS, SHARED_IDENTITY_CID_KEY, mirrorKey, safeLocalStorage, type JsonStorage, type SharedStorageBackend } from "./identity-storage.js";
 import type { GrantV1 } from "./auth/grant.js";
 import { saveGrants } from "./auth/grant-store.js";
+import { deviceStatus } from "./auth/device.js";
+import type { StateStore } from "./auth/state.js";
+import { replaceSharedDid, type ReplaceSharedDidOptions, type SharedDidSigner } from "./identity-signer.js";
 import { createSharedMistaiNode } from "./mistai-node.js";
 import { ensureNode, networkEnabled } from "./node.js";
 
 export * from "./identity/index.js";
 
 export { DEFAULT_LEGACY_KEYS, SHARED_IDENTITY_CID_KEY, type JsonStorage, type SharedStorageBackend } from "./identity-storage.js";
-export * from "./identity-signer.js";
+export { DID_KEY_DB, DidKeyStoreError, ensureSharedDidSigner, getStoredPublicDid, SHARED_PUBLIC_DID_KEY,
+  type DidKeyStoreErrorCode, type SharedDidSigner, type SharedDidSignerOptions } from "./identity-signer.js";
 
 export interface StoredIdentityOptions { app: string; storage?: JsonStorage }
 export interface SharedIdentityOptions extends StoredIdentityOptions {
@@ -95,5 +99,31 @@ export async function pairWithDevice({ code, leaf, app, timeoutMs, use, createNo
   return grants;
 }
 export const pairWithMistl = pairWithDevice;
+
+export interface PairAsNewDeviceOptions extends PairingOptions, ReplaceSharedDidOptions {
+  /** The `store` of `openAuthState()`, which must know that the root removed `leaf`. */
+  store: StateStore;
+  /**
+   * The person was told that the DID changes in every app of this origin, for good, and agreed to it.
+   * `<mist-device-status>` asks this before it calls `pairAsNew`.
+   */
+  agreed: true;
+}
+
+/**
+ * For a device that its root removed (`deviceStatus` says `revoked`): pairs under a new DID, which then replaces `leaf` in every app of this
+ * origin. When pairing fails or `signal` aborts, `leaf` stays. Reload the page afterwards, since its rooms still use `leaf`.
+ */
+export async function pairAsNewDevice(options: PairAsNewDeviceOptions): Promise<SharedDidSigner> {
+  const { code, leaf, app, timeoutMs, use, createNode = createSharedMistaiNode, store, agreed, ...keys } = options;
+  assertAppName(app);
+  if (agreed !== true) throw new TypeError("The person must agree to a new DID first");
+  if (deviceStatus(leaf, { store }).state !== "revoked") throw new TypeError("Only a removed device needs a new DID");
+  return replaceSharedDid(leaf, async did => {
+    const grants = await requestGrants({ code, leaf: did, app, use, timeoutMs, createNode });
+    keys.signal?.throwIfAborted();
+    saveGrants(grants);
+  }, { ...keys, app });
+}
 
 export { pairingError, type PairingError } from "./identity/pairing-error.js";

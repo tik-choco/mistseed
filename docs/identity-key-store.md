@@ -9,7 +9,7 @@ A script running on the same origin can still use the key to sign. What it can n
 | Place | Content |
 | --- | --- |
 | IndexedDB `tc-shared-did-keys` v1, store `keys`, key `<did>` | `{ v: 1, identity: PublicDidIdentity, privateKey: CryptoKey }` |
-| Same database, store `bindings` | `app:<app>` and `shared`, each a DID string |
+| Same database, store `bindings` | `app:<app>`, `shared` and `replaced:<old did>`, each a DID string |
 | localStorage `<app>-did-public-v1`, `tc-shared-did-public-v1` | `PublicDidIdentity` JSON, readable synchronously. No private key |
 
 `getStoredPublicDid({ app })` reads the app's public record synchronously, falling back to the public part of its plaintext mirror.
@@ -38,6 +38,16 @@ No failure leads to a new DID by itself.
 | A DID is recorded but its key is gone, or the shared record cannot be read | `DidKeyStoreError` `KEY_MISSING` |
 
 For `KEY_MISSING`, first retry with a `backend`, since the shared record may only be out of reach. If the key is really lost, tell the user that the old DID cannot be recovered, and call again with `allowReplacement: true` only when they agree.
+
+## Replacing the DID of a removed device
+
+`pairAsNewDevice` is the only other way to a new DID. It needs the person's consent ([auth.md](auth.md#using-a-removed-device-again)) and happens after pairing succeeded.
+
+- One transaction moves every binding from the old DID to the new one and records `replaced:<old did>`. An app that finds the old DID later, for example in its
+  plaintext mirror, follows that record. Apps bound to a different DID keep theirs.
+- The public records in localStorage are rewritten. With `shareWithLegacyApps: true`, so are the plaintext mirrors and the shared record that hold the old DID,
+  so that older apps change too. Pass the `backend`; without it the shared record is emptied and older apps fall back to the mirrors.
+- The old key stays in `keys` and is not used any more. mistseed does not move data that an app protected with it.
 
 ## Migrating the apps of an origin
 

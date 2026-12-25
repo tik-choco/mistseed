@@ -118,14 +118,33 @@ DIDs and keys do not change. Until the root issues grants, a paired device appea
 | `expiring` | Less than half of the time left and no session with the root | The date |
 | `expired` | Others no longer see this device as the person | "Reconnection needed" and its button |
 | `replaced` | The root key was replaced by another, which has not given this device a grant yet | The same |
-| `revoked` | The root removed this device | "This device was removed", no button |
+| `revoked` | The root removed this device | "This device was removed". With `pairAsNew` set, a button that first asks for consent to a new DID |
 
 - The button calls `reconnect()`, which opens a session with the root in this room and waits 15 seconds for new grants. If that fails, pairing opens.
   Grants that come later still count, and close it again.
 - `restore` says what an expired purpose needs within 30 days of its end: `auto` for `chat`, `profile` and `escrow`, `confirm` for `tunnel`, otherwise `pair`.
   The root decides, and does not bring back a grant whose lifetime the person chose. An older root still asks for pairing for `escrow`. mistseed does not send the [request to reopen](https://github.com/tik-choco-lab/protocol/blob/develop/docs/plans/auth/grant.md#再開の依頼) `tunnel` yet, so for now `confirm` also ends in pairing.
-- **A revoked device cannot be paired again with the same key**, because a revocation is never taken back. It needs a new DID first, which the person must agree to.
+- **A revoked device cannot be paired again with the same key**, because a revocation is never taken back. It needs a new DID, see below.
 - Expired grants stay in storage for 30 days for this status only. `loadGrantFor` and every check ignore them.
+
+### Using a removed device again
+
+A new DID changes who this browser is in **every app of the origin**, so mistseed makes one only after the person was told that and agreed.
+
+```ts
+status.pairAsNew = (code, signal) => pairAsNewDevice({
+  code, signal, leaf: myDid, app: "my-app", store: state.store, agreed: true, shareWithLegacyApps: true, backend,
+});
+```
+
+1. The button opens an explanation: the identity changes in every app on this site, there is no way back, and permissions and data tied to the old key may be lost.
+   Only "Agree and continue" leads to the pairing code. Closing the dialog withdraws the consent, also while pairing runs.
+2. `pairAsNewDevice` pairs under a new key. Only when that succeeded does the new DID replace the old one, in one step for all apps
+   ([details](identity-key-store.md#replacing-the-did-of-a-removed-device)). After a wrong code, a refusal or a timeout nothing has changed.
+3. `mist-did-replaced` fires and the button becomes "Reload". Rooms and signers that are open, in other tabs too, use the old DID until their page is reloaded.
+
+Without `pairAsNew` the element only says that the device was removed. An app with its own screen must explain the same points before it passes `agreed: true`.
+The function refuses a device that `store` does not know to be removed. The root lists the device as a new one; the old entry stays revoked.
 
 ## Pairing, version 2
 

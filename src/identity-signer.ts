@@ -9,7 +9,10 @@ import { DEFAULT_LEGACY_KEYS, SHARED_IDENTITY_CID_KEY, mirrorKey, safeLocalStora
 export const SHARED_PUBLIC_DID_KEY = "tc-shared-did-public-v1";
 export const DID_KEY_DB = "tc-shared-did-keys";
 const KEYS = "keys", BINDINGS = "bindings", SHARED = "shared";
-const publicKey = (app: string) => `${app}-did-public-v1`;
+/** `replaced:<old DID>` holds the DID that took its place, for apps that find the old one later. */
+const replacedBy = (did: string) => `replaced:${did}`;
+const PUBLIC_SUFFIX = "-did-public-v1", MIRROR_SUFFIX = "-did-identity-v1";
+const publicKey = (app: string) => `${app}${PUBLIC_SUFFIX}`;
 const appBinding = (app: string) => `app:${app}`;
 const encoder = new TextEncoder(), decoder = new TextDecoder();
 
@@ -224,7 +227,7 @@ async function resolveSigner(options: SharedDidSignerOptions, db: IDBDatabase | 
     catch (error) { db = undefined; cause = error; }
   }
   // An app keeps the DID it already uses. The order after the first line matches ensureSharedDidIdentity.
-  const target = bound ?? parsePublic(read(storage, publicKey(app)))?.did
+  let target = bound ?? parsePublic(read(storage, publicKey(app)))?.did
     ?? (await readSharedRecord())?.did ?? mirror?.did
     ?? shared ?? parsePublic(read(storage, SHARED_PUBLIC_DID_KEY))?.did
     ?? legacy[0]?.did;
@@ -244,6 +247,12 @@ async function resolveSigner(options: SharedDidSignerOptions, db: IDBDatabase | 
   };
 
   const unusable = new Set<string>();
+  if (db && target) {
+    try {
+      // The person agreed to a new DID, perhaps in another app.
+      for (let next; !unusable.has(target) && (next = await getDid(db, replacedBy(target))); target = next) unusable.add(target);
+    } catch (error) { db = undefined; cause = error; }
+  }
   if (target) {
     if (db) {
       try {
@@ -297,4 +306,94 @@ async function resolveSigner(options: SharedDidSignerOptions, db: IDBDatabase | 
   // Never overwrite a different DID's key: it may be the only copy.
   if (plaintext && !mirror) write(storage, mirrorKey(app), JSON.stringify(plaintext));
   return finish(db, record, plaintext);
+}
+
+export interface ReplaceSharedDidOptions extends Omit<SharedDidSignerOptions, "allowReplacement" | "storage"> {
+  storage?: Storage;
+  /** Leaves everything as it was unless the switch was already made. */
+  signal?: AbortSignal;
+}
+
+/**
+ * Replaces the DID `from` for every app of the origin that uses it, once `pair` succeeded for the new one. Until then, and after
+ * any failure, `from` stays in use. Its key is kept in the key store. Internal: `pairAsNewDevice` checks when this is allowed.
+ */
+export async function replaceSharedDid(from: string, pair: (leaf: string) => Promise<unknown>, options: ReplaceSharedDidOptions): Promise<SharedDidSigner> {
+  const { signal, ...rest } = options, { app, backend, shareWithLegacyApps } = options;
+  const storage = options.storage ?? safeLocalStorage() as Storage | undefined;
+  const unavailable = (cause?: unknown) => new DidKeyStoreError("KEY_STORE_UNAVAILABLE", "The DID key store is unavailable", { cause });
+  signal?.throwIfAborted();
+  // Also brings the old key into the key store, so that overwriting its plaintext copies loses nothing.
+  const current = await ensureSharedDidSigner(rest);
+  if (current.identity.did !== from) return current; // another tab or app was faster
+  const factory = options.indexedDB === undefined ? safeIndexedDb() : options.indexedDB;
+  if (!current.persisted || !factory) throw unavailable();
+
+  const readShared = async () => {
+    try {
+      const cid = read(storage, SHARED_IDENTITY_CID_KEY), bytes = cid && backend ? await backend.retrieve(cid) : undefined;
+      return bytes && parseStoredDidIdentity(decoder.decode(bytes));
+    } catch { return undefined; }
+  };
+  const db = await openDb(factory).catch(error => { throw unavailable(error); });
+  try {
+    const sharedDid = (shareWithLegacyApps ? await readShared() : undefined)?.did ?? await getDid(db, SHARED).catch(() => undefined);
+    let created: Awaited<ReturnType<typeof createRecord>>;
+    try {
+      created = await createRecord(shareWithLegacyApps);
+      // Before pairing, because a browser that cannot store the key must not use up the code.
+      await transact<void>(db, "readwrite", tx => { tx.objectStore(KEYS).put(created.record, created.record.identity.did); });
+    } catch (error) { throw unavailable(error); }
+    const { record: { identity }, plaintext } = created, { did } = identity;
+    const discard = () => transact<void>(db, "readwrite", tx => { tx.objectStore(KEYS).delete(did); }).catch(() => undefined);
+
+    let stop = () => {};
+    try {
+      const aborted = new Promise<never>((_, reject) => {
+        const onAbort = () => reject(signal!.reason);
+        signal?.addEventListener("abort", onAbort);
+        stop = () => signal?.removeEventListener("abort", onAbort);
+      });
+      signal?.throwIfAborted();
+      await Promise.race([pair(did), aborted]);
+      signal?.throwIfAborted();
+    } catch (error) { await discard(); throw error; } finally { stop(); }
+
+    let winner: string;
+    try {
+      winner = await transact<string>(db, "readwrite", (tx, attempt, done) => {
+        const bindings = tx.objectStore(BINDINGS), earlier = bindings.get(replacedBy(from));
+        earlier.onsuccess = () => attempt(() => {
+          if (typeof earlier.result === "string") { done(earlier.result); return; }
+          const cursors = bindings.openCursor();
+          cursors.onsuccess = () => attempt(() => {
+            const cursor = cursors.result;
+            if (!cursor) return;
+            if (cursor.value === from) cursor.update(did);
+            cursor.continue();
+          });
+          bindings.put(did, replacedBy(from));
+          done(did);
+        });
+      });
+    } catch (error) { throw unavailable(error); }
+    if (winner !== did) { await discard(); return await ensureSharedDidSigner(rest); }
+
+    if (storage) {
+      const keys = Array.from({ length: storage.length }, (_, i) => storage.key(i) ?? "");
+      for (const key of keys) {
+        if (key.endsWith(PUBLIC_SUFFIX) && parsePublic(read(storage, key))?.did === from) write(storage, key, JSON.stringify(identity));
+        if (plaintext && key.endsWith(MIRROR_SUFFIX) && parseStoredDidIdentity(read(storage, key))?.did === from) write(storage, key, JSON.stringify(plaintext));
+      }
+      if (plaintext) {
+        if (!read(storage, mirrorKey(app))) write(storage, mirrorKey(app), JSON.stringify(plaintext));
+        // Older apps prefer the shared record to their mirrors. Without it they read the mirrors, until it is published again.
+        if (sharedDid === from && read(storage, SHARED_IDENTITY_CID_KEY)) write(storage, SHARED_IDENTITY_CID_KEY, "");
+        if (sharedDid === from && backend) {
+          try { write(storage, SHARED_IDENTITY_CID_KEY, await backend.store(encoder.encode(JSON.stringify(plaintext)))); } catch { /* the mirrors remain */ }
+        }
+      }
+    }
+    return await ensureSharedDidSigner(rest);
+  } finally { db.close(); }
 }

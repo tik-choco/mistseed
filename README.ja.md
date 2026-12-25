@@ -152,6 +152,8 @@ const createNode = createSharedNodeScope(id => {
 
 `pairWithDevice({ code, leaf, app, use?, timeoutMs?, createNode? })` はルート鍵を持つデバイス（例: `mistl key pair`）とペアリングし、`leaf` に対する [Grant](docs/auth.md) を検証して保存し、返す。`use` は求める用途で、既定は `chat`、`profile`、`ai`、`escrow`。`createNode` の既定値は `createSharedMistaiNode`。`pairWithMistl` はエイリアスである。`pairingError(error)` は失敗を `"code" | "timeout" | "rejected" | "network" | "failed"` に対応づける。
 
+`pairAsNewDevice({ code, leaf, app, store, agreed: true, shareWithLegacyApps, backend?, signal?, ... })` は、root に解除された端末のためのもの。新しい DID でペアリングし、成功すると同一オリジンの全アプリで `leaf` を置き換えて、新しい `SharedDidSigner` を返す。失敗すれば何も変わらない。`agreed: true` は、利用者がこの変更に同意した後にだけ渡す。[詳細](docs/auth.md#using-a-removed-device-again)。
+
 `./identity` は `did-identity.md` の正規の TypeScript 実装である。DID と署名の部品は、`@tik-choco/mistai/identity`（双方向を互換性テストでカバーしている）および mistl の Rust 移植版と wire 互換である:
 
 - did:key — `createDidIdentity`, `parseStoredDidIdentity`, `publicDidIdentity`, `signStringWithDidIdentity`, `verifyStringWithDid`, `publicKeyMultibaseFromEd25519`, `didKeyFromEd25519PublicKey`, `didKeyFromPublicKeyMultibase`, `ed25519PublicKeyFromDidKey`, `isEd25519DidKey`; 型 `DidIdentity`, `PublicDidIdentity`。
@@ -200,7 +202,7 @@ status.pair = code => pairWithDevice({ code, leaf: myDid, app: "my-app" });
 
 読み込むと、2 つの Web Components を定義する。スタイルシートは要らない。色は `--mist-*`（`fg`、`bg`、`muted`、`border`、`accent`、`warn`、`danger`）に従い、言語は `locale`（`en`、`ja`、`zh`。既定はページの言語）で選ぶ。
 
-- `<mist-device-status>` は、問題が無い間は何も出さない。期限が近づくと期限を、切れると「再接続が必要」とボタンを、解除されるとその旨を出す。`source`（`createAuthRoom` の結果）と `pair` を渡す。ボタンはまず root を探し、だめなときだけペアリングを開く。高さは変わらず、ページのほかの部分には触れない。
+- `<mist-device-status>` は、問題が無い間は何も出さない。期限が近づくと期限を、切れると「再接続が必要」とボタンを、解除されるとその旨を出す。`pairAsNew` も渡すと、解除された端末にもボタンを出す。新しい DID で同一オリジンの全アプリの名義が変わることを説明し、利用者が同意した場合だけ[つなぎ直す](docs/auth.md#using-a-removed-device-again)。`source`（`createAuthRoom` の結果）と `pair` を渡す。ボタンはまず root を探し、だめなときだけペアリングを開く。高さは変わらず、ページのほかの部分には触れない。
 - `<mist-pairing>` はペアリングのフォームだけを出す。`pair` を渡す。成功すると `mist-paired` を発火する。
 
 ## `./avatar`

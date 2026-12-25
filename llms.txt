@@ -25,7 +25,7 @@ Use mistseed when a browser app should join the tik-choco app family (same disco
 | `./identity/core` | did:key, signing, signed wire, pairing primitives; reads old delegations | no |
 | `./peer` | Bind a DID to a room and transport peer ID | no |
 | `./auth` | Grants, revocation and `peer.person` / `peer.can` over authenticated sessions that the app supplies; `createAuthRoom` wires a room up (draft) | no |
-| `./auth/elements` | `<mist-device-status>` (this device has to reconnect) and `<mist-pairing>` | no |
+| `./auth/elements` | `<mist-device-status>` (this device has to reconnect, or was removed) and `<mist-pairing>` | no |
 | `./avatar` | Sealed (encrypted) avatars over the shared node | only for the default operations |
 | `./avatar/core` | Avatar sealing and references | no |
 | `./avatar/library` | IndexedDB VRM library, VRM conditions of use | no |
@@ -68,6 +68,7 @@ Networking (`./node`) needs a browser page; open two tabs of the same app and ro
 - Verify peer proofs and envelopes against the room and the sender ID reported by the transport, never IDs claimed in the message.
 - Never take a permission from a transport ID or a DID looked up by it. Use `createAuthRoom` (or `createPeer`) from `./auth` with the DID of an authenticated session, or a signed message.
 - Prefer `ensureSharedDidSigner` over `ensureSharedDidIdentity`: it keeps the private key non-extractable. Read the key store document before choosing `shareWithLegacyApps`.
+- A device that its root removed needs a new DID, which changes the identity in every app of the origin. Call `pairAsNewDevice` only after the person agreed; `<mist-device-status>` asks when `pairAsNew` is set.
 - The identity persisted by `ensureSharedDidIdentity` contains the private key. Never put it, or its CID, on the bus or the wire.
 - Storage keys and wire formats follow the tik-choco protocol data contracts and are never renamed.
 

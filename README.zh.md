@@ -152,6 +152,8 @@ const createNode = createSharedNodeScope(id => {
 
 `pairWithDevice({ code, leaf, app, use?, timeoutMs?, createNode? })` 与持有根密钥的设备配对（例如 `mistl key pair`），验证 `leaf` 的 [Grant](docs/auth.md)，保存并返回。`use` 为请求的用途，默认为 `chat`、`profile`、`ai` 和 `escrow`。`createNode` 默认为 `createSharedMistaiNode`。`pairWithMistl` 是别名。`pairingError(error)` 将失败映射为 `"code" | "timeout" | "rejected" | "network" | "failed"`。
 
+`pairAsNewDevice({ code, leaf, app, store, agreed: true, shareWithLegacyApps, backend?, signal?, ... })` 用于已被 root 移除的设备。它以新 DID 配对，成功后在同源的所有应用中替换 `leaf`，并返回新的 `SharedDidSigner`；失败时不做任何更改。只有在用户同意此更改后才能传入 `agreed: true`。[详情](docs/auth.md#using-a-removed-device-again)。
+
 `./identity` 是 `did-identity.md` 的规范 TypeScript 实现。其 DID 和签名部分与 `@tik-choco/mistai/identity`（兼容性测试覆盖两个方向）及 mistl 的 Rust 移植版 wire 兼容：
 
 - did:key —— `createDidIdentity`、`parseStoredDidIdentity`、`publicDidIdentity`、`signStringWithDidIdentity`、`verifyStringWithDid`、`publicKeyMultibaseFromEd25519`、`didKeyFromEd25519PublicKey`、`didKeyFromPublicKeyMultibase`、`ed25519PublicKeyFromDidKey`、`isEd25519DidKey`；类型 `DidIdentity`、`PublicDidIdentity`。
@@ -200,7 +202,7 @@ status.pair = code => pairWithDevice({ code, leaf: myDid, app: "my-app" });
 
 导入后会定义两个 Web Components，无需样式表。颜色遵循 `--mist-*`（`fg`、`bg`、`muted`、`border`、`accent`、`warn`、`danger`），语言由 `locale` 指定（`en`、`ja`、`zh`，默认使用页面语言）。
 
-- `<mist-device-status>` 在一切正常时不显示任何内容；快到期时显示期限，过期后显示“需要重新连接”和按钮，被移除时给出提示。请设置 `source`（`createAuthRoom` 的结果）和 `pair`。按钮先寻找 root，失败时才打开配对。它的高度不变，也不改动页面的其他部分。
+- `<mist-device-status>` 在一切正常时不显示任何内容；快到期时显示期限，过期后显示“需要重新连接”和按钮，被移除时给出提示。如果还设置了 `pairAsNew`，被移除的设备也会显示按钮：说明新 DID 会改变同源所有应用中的身份，只有用户同意后才[重新配对](docs/auth.md#using-a-removed-device-again)。请设置 `source`（`createAuthRoom` 的结果）和 `pair`。按钮先寻找 root，失败时才打开配对。它的高度不变，也不改动页面的其他部分。
 - `<mist-pairing>` 只显示配对表单。请设置 `pair`；成功后触发 `mist-paired`。
 
 ## `./avatar`

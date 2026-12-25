@@ -96,3 +96,49 @@ it("marks a name that is no longer proven", () => {
   expect(peerLabel({ person: "did:phone", unconfirmed: "did:alice" }, nameOf, "ja")).toBe("$& Alice（未確認）");
   expect(peerLabel({ person: undefined, unconfirmed: undefined }, nameOf)).toBeUndefined();
 });
+
+it("asks for consent before a removed device gets a new DID", async () => {
+  const pair = vi.fn(async () => undefined), ui = mount(pair), consent = ui.dialog.querySelector<HTMLElement>(".consent")!;
+  const agree = consent.querySelector("button")!, replaced = vi.fn(), signals: AbortSignal[] = [];
+  let finish: () => void = () => {};
+  const pairAsNew = vi.fn((_code: string, signal: AbortSignal) => { signals.push(signal); return new Promise<void>(resolve => { finish = resolve; }); });
+  document.addEventListener("mist-did-replaced", replaced);
+  const submit = () => { ui.input.value = "ABCDEFGHJKMNPQRS"; ui.form.dispatchEvent(new Event("submit", { cancelable: true })); };
+  set({ state: "revoked", uses: ["chat"] });
+  expect(ui.button()).toBeNull();
+  ui.element.pairAsNew = pairAsNew;
+  ui.button()!.click();
+  expect([ui.dialog.open, consent.hidden, (ui.pairing as HTMLElement).hidden]).toEqual([true, false, true]);
+  expect(consent.textContent).toContain("すべてのアプリで、名義が変わります");
+  submit(); // not agreed yet
+  expect(pairAsNew).not.toHaveBeenCalled();
+
+  agree.click();
+  expect([consent.hidden, (ui.pairing as HTMLElement).hidden]).toEqual([true, false]);
+  ui.dialog.close();
+  await settle();
+  ui.button()!.click();
+  expect(consent.hidden).toBe(false); // asked again
+  agree.click();
+  submit();
+  expect([pairAsNew.mock.calls[0]![0], signals[0]!.aborted]).toEqual(["ABCDEFGHJKMNPQRS", false]);
+  finish();
+  await settle();
+  expect([ui.dialog.open, ui.text(), ui.button()?.textContent, replaced.mock.calls.length]).toEqual([false, "再読み込みすると新しい名義になります", "再読み込み", 1]);
+  expect([pair.mock.calls.length, reconnect.mock.calls.length]).toEqual([0, 0]);
+  document.removeEventListener("mist-did-replaced", replaced);
+});
+
+it("aborts the replacement when the dialog is closed", async () => {
+  const ui = mount();
+  let signal: AbortSignal | undefined;
+  ui.element.pairAsNew = (_code, s) => { signal = s; return new Promise((_, reject) => s.addEventListener("abort", () => reject(s.reason))); };
+  set({ state: "revoked", uses: ["chat"] });
+  ui.button()!.click();
+  ui.dialog.querySelector<HTMLButtonElement>(".consent button")!.click();
+  ui.input.value = "ABCDEFGHJKMNPQRS";
+  ui.form.dispatchEvent(new Event("submit", { cancelable: true }));
+  ui.dialog.close();
+  await settle();
+  expect([signal!.aborted, ui.error(), ui.text(), ui.button()?.textContent]).toEqual([true, "", "この端末は解除されました", "つなぎ直す"]);
+});
