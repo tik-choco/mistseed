@@ -149,7 +149,7 @@ The [specification](https://github.com/tik-choco-lab/protocol/blob/develop/docs/
 
 | Envelope | Purpose | Resource |
 | --- | --- | --- |
-| `tc:profile`, `mistseed:achievements` | `profile` | `*`, because the record belongs to no room |
+| `tc:profile`, `mistseed:achievements`, `mistseed:play-history` | `profile` | `*`, because the record belongs to no room |
 | `tc:avatar` | `profile` | the room |
 | `mistseed:lobby-*` | `profile` | the lobby room |
 | Others | what the app's `grants.request` returns | same |

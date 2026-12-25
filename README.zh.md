@@ -260,25 +260,36 @@ VRM ref 只通过绑定到房间的 peer 消息发送，不放入 `user-profile`
 
 ## `./achievements`
 
-在设备上按应用记录游玩时间和成就解锁，并用本人的 DID 签名。无需 mistlib-web。**这些数值由用户端自行申报，mistseed 不保证其正确性；签名只能说明是谁申报的。** 参见[数据格式与限制](docs/achievements.md)。不包含 UI、设备间同步、排行榜和匹配功能。
+按应用记录游玩时间、游玩次数、首次与最近游玩时间以及成就解锁。可离线使用，并能合并本人多台设备的记录。无需 mistlib-web。**这些数值由用户端自行申报，mistseed 不保证其正确性；签名只能说明是谁申报的。** 参见[数据格式与限制](docs/achievements.md)。不包含 UI、排行榜和匹配功能。
 
 ```ts
-import { openAchievements, signAchievements, verifyAchievements } from "@tik-choco/mistseed/achievements";
+import { achievementsVaultAdapter, openAchievements, sharePlayHistory, verifyPlayHistory } from "@tik-choco/mistseed/achievements";
+import { createVault } from "@tik-choco/mistseed/mistvault";
 
 const store = openAchievements({ app: "my-game" });
 const stop = store.trackPlayTime();
 if (store.unlock("first-win") === "unlocked") showToast("first-win"); // showToast: 应用自己的 UI
-const { playMs, achievements } = store.read();
+const { playMs, playCount, firstPlayedAt, lastPlayedAt, achievements } = store.history();
 
-const signed = JSON.stringify(await signAchievements(identity, store.read()));
-const result = await verifyAchievements(signed); // { ok: true, person, record, ... } | { ok: false, reason }
+// 在本人的设备之间同步。本人启用保管库后生效。
+const vault = createVault({ adapter: achievementsVaultAdapter(store), transport });
+
+// 在本人选择共享的字段和对象之前，一律不公开。
+store.setSharing({ to: [friendDid], fields: ["playCount", "achievements"] });
+const shared = await sharePlayHistory(identity, store, { viewer: friendDid }); // 未获允许时为 undefined
+if (shared) sendInSession(JSON.stringify(shared));
+
+// 在对方的设备上
+const result = await verifyPlayHistory(received, { self: friendDid }); // { ok: true, person, history, ... } | { ok: false, reason }
 ```
 
 - `openAchievements({ app, storage? })` 打开 localStorage 中该应用的记录。每个页面只打开一次并共用。此处的应用名不超过 64 个字符。
-- `trackPlayTime()` 仅在页面可见时计时，并返回用于停止计时的函数。每 15 秒以及页面隐藏或关闭时保存。
+- `trackPlayTime()` 仅在页面可见时计时，并返回用于停止计时的函数。每 15 秒以及页面隐藏或关闭时保存。同时统计游玩次数：在 5 分钟（`sessionGapMs`）内返回（例如刷新页面）仍算同一次。
 - `unlock(id)` 返回 `"unlocked"`、`"already-unlocked"` 或 `"not-saved"`，并保留首次解锁时间。只存储 ID，名称和图标由应用自行保管。
-- `read()` 返回 `{ v, app, playMs, updatedAt, achievements: [{ id, unlockedAt }] }`。`listAchievementRecords()` 返回同源下所有应用的记录。
-- `signAchievements(signer, record, { grant?, now? })` 返回已签名的信封。`verifyAchievements(raw, { now?, grants? })` 验证收到的 JSON；请自行比较 `person` 与预期的 DID。
+- `history()` 返回所有已同步设备的合计；时间未知时为 `null`。`read()` 以原有格式 `{ v, app, playMs, updatedAt, achievements: [{ id, unlockedAt }] }` 返回同样的内容。`listPlayHistories()` 和 `listAchievementRecords()` 涵盖同源下的所有应用。
+- `achievementsVaultAdapter(store)` 用于 `./mistvault` 的 `createVault`，参见 [transport 的创建方法](#内置库)。若通过其他通道连接本人的设备，请使用 `snapshot()` 和 `merge(snapshot)`：重复合并不会重复计数。
+- `sharePlayHistory(signer, store, { viewer?, grant?, now? })` 只对 `setSharing` 允许的字段签名。`verifyPlayHistory(raw, { self, now?, grants? })` 验证该记录，并拒绝发给他人的记录。
+- `signAchievements(signer, record, { grant?, now? })` 返回原有格式的已签名信封。它不检查 `sharing()`，请优先使用 `sharePlayHistory`。`verifyAchievements(raw, { now?, grants? })` 验证收到的 JSON；请自行比较 `person` 与预期的 DID。
 
 ## `./lobby`
 
@@ -330,7 +341,7 @@ if (seat.ok) acquireRoom(seat.roomId); // 然后将 signPeerProof(identity, { ro
 | `./avatar/library` | `vrm-avatar-v1.md`：IndexedDB `tc-vrm-library` v1（`models`、`metadata`、`keys`、`aliases`）；无需 mistlib-web |
 | `./envelope` | `signed-envelope-v2.md`：签名域 `tc-signed-envelope/v2`、规范 JSON、字段 `grant`；无存储，无需 mistlib-web |
 | `./profile` / `./profile/image` | `user-profile-v2.md`：`tc:profile` / `tc:avatar` 正文、CID 引用的图像；不新增存储键 |
-| `./achievements` | [`docs/achievements.md`](docs/achievements.md) v1（mistseed 自有的新契约）：localStorage `tc-shared-achievements-v1:<app>`、信封 type `mistseed:achievements`；无需 mistlib-web |
+| `./achievements` | [`docs/achievements.md`](docs/achievements.md) v1（mistseed 自有的新契约）：localStorage `tc-shared-achievements-v1:<app>` 和 `tc-shared-achievements-history-v1:<app>`、保管库 app `mistseed-achievements.<app>`、信封 type `mistseed:achievements` 和 `mistseed:play-history`；无需 mistlib-web |
 | `./lobby` | [`docs/lobby.md`](docs/lobby.md) v1（mistseed 自有的新契约）：房间 `mistseed/lobby/v1/…` 和 `mistseed/match/v1/…`，信封 type `mistseed:lobby-*`；无存储 |
 
 默认的旧版 DID 键（只读）：`tc-linkai-did-identity-v1`、`tc-storage-did-identity-v1`、`tc-chat-did-identity-v1`、`tc-vrm-viewer-did-identity-v1`、`tc-news-did-identity-v1`、`tc-vrsns2-did-identity-v1`。应用自身的镜像可写。共享总线和清单的值依赖同源信任边界，未进行签名。

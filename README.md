@@ -267,25 +267,36 @@ Keep VRM refs in room-bound peer messages, not the `user-profile` bus topic or r
 
 ## `./achievements`
 
-Records play time and unlocked achievements per app on the device, and signs them with the person's DID. No mistlib-web dependency. **The numbers are self-reported: mistseed does not guarantee that they are correct, and a signature only shows who stated them.** See [the data format and its limits](docs/achievements.md). UI, device sync, rankings and matchmaking are not included.
+Records play time, the number of plays, the first and last play dates and unlocked achievements per app. It works offline and joins the records of a person's devices. No mistlib-web dependency. **The numbers are self-reported: mistseed does not guarantee that they are correct, and a signature only shows who stated them.** See [the data format and its limits](docs/achievements.md). UI, rankings and matchmaking are not included.
 
 ```ts
-import { openAchievements, signAchievements, verifyAchievements } from "@tik-choco/mistseed/achievements";
+import { achievementsVaultAdapter, openAchievements, sharePlayHistory, verifyPlayHistory } from "@tik-choco/mistseed/achievements";
+import { createVault } from "@tik-choco/mistseed/mistvault";
 
 const store = openAchievements({ app: "my-game" });
 const stop = store.trackPlayTime();
 if (store.unlock("first-win") === "unlocked") showToast("first-win"); // showToast: your own UI
-const { playMs, achievements } = store.read();
+const { playMs, playCount, firstPlayedAt, lastPlayedAt, achievements } = store.history();
 
-const signed = JSON.stringify(await signAchievements(identity, store.read()));
-const result = await verifyAchievements(signed); // { ok: true, person, record, ... } | { ok: false, reason }
+// Sync between the person's devices, once they turned the vault on.
+const vault = createVault({ adapter: achievementsVaultAdapter(store), transport });
+
+// Private until the person chooses what to share, and with whom.
+store.setSharing({ to: [friendDid], fields: ["playCount", "achievements"] });
+const shared = await sharePlayHistory(identity, store, { viewer: friendDid }); // undefined if not allowed
+if (shared) sendInSession(JSON.stringify(shared));
+
+// On the friend's device
+const result = await verifyPlayHistory(received, { self: friendDid }); // { ok: true, person, history, ... } | { ok: false, reason }
 ```
 
 - `openAchievements({ app, storage? })` opens the app's record in localStorage. Open it once per page and share it. App names here are at most 64 characters.
-- `trackPlayTime()` counts only while the page is visible and returns a function that stops it. It saves every 15 seconds and when the page is hidden or closed.
+- `trackPlayTime()` counts only while the page is visible and returns a function that stops it. It saves every 15 seconds and when the page is hidden or closed. It also counts plays: returning within 5 minutes (`sessionGapMs`), e.g. by a reload, continues the same one.
 - `unlock(id)` returns `"unlocked"`, `"already-unlocked"` or `"not-saved"`, and keeps the first unlock time. Only IDs are stored; titles and icons stay in your app.
-- `read()` returns `{ v, app, playMs, updatedAt, achievements: [{ id, unlockedAt }] }`. `listAchievementRecords()` returns the records of every app on the same origin.
-- `signAchievements(signer, record, { grant?, now? })` returns a signed envelope. `verifyAchievements(raw, { now?, grants? })` checks the received JSON; compare `person` with the DID you expect.
+- `history()` returns the totals of all synced devices; the dates are `null` while unknown. `read()` returns the same in the older form `{ v, app, playMs, updatedAt, achievements: [{ id, unlockedAt }] }`. `listPlayHistories()` and `listAchievementRecords()` cover every app on the same origin.
+- `achievementsVaultAdapter(store)` is for `createVault` of `./mistvault`; see [its transport](#bundled-libraries). For another channel between the person's own devices, use `snapshot()` and `merge(snapshot)`: merging again never counts twice.
+- `sharePlayHistory(signer, store, { viewer?, grant?, now? })` signs only what `setSharing` allows. `verifyPlayHistory(raw, { self, now?, grants? })` checks it and refuses one made for somebody else.
+- `signAchievements(signer, record, { grant?, now? })` returns a signed envelope with the older form. It does not ask `sharing()`, so prefer `sharePlayHistory`. `verifyAchievements(raw, { now?, grants? })` checks the received JSON; compare `person` with the DID you expect.
 
 ## `./lobby`
 
@@ -338,7 +349,7 @@ These modules implement the tik-choco protocol's existing data contracts; no wir
 | `./avatar/library` | `vrm-avatar-v1.md`: IndexedDB `tc-vrm-library` v1 (`models`, `metadata`, `keys`, `aliases`); no mistlib-web dependency |
 | `./envelope` | `signed-envelope-v2.md`: signing domain `tc-signed-envelope/v2`, canonical JSON, field `grant`; no storage, no mistlib-web dependency |
 | `./profile` / `./profile/image` | `user-profile-v2.md`: `tc:profile` and `tc:avatar` bodies, signed record/peer helpers, CID-addressed profile images; storage key only via the `user-profile` bus topic |
-| `./achievements` | [`docs/achievements.md`](docs/achievements.md) v1 (new, specific to mistseed): localStorage `tc-shared-achievements-v1:<app>`, envelope type `mistseed:achievements`; no mistlib-web dependency |
+| `./achievements` | [`docs/achievements.md`](docs/achievements.md) v1 (new, specific to mistseed): localStorage `tc-shared-achievements-v1:<app>` and `tc-shared-achievements-history-v1:<app>`, vault app `mistseed-achievements.<app>`, envelope types `mistseed:achievements` and `mistseed:play-history`; no mistlib-web dependency |
 | `./lobby` | [`docs/lobby.md`](docs/lobby.md) v1 (new, specific to mistseed): rooms `mistseed/lobby/v1/…` and `mistseed/match/v1/…`, envelope types `mistseed:lobby-*`; no storage |
 
 Default legacy DID keys (read-only): `tc-linkai-did-identity-v1`, `tc-storage-did-identity-v1`, `tc-chat-did-identity-v1`, `tc-vrm-viewer-did-identity-v1`, `tc-news-did-identity-v1`, `tc-vrsns2-did-identity-v1`, `tc-town-did-identity-v1`, `tc-lingo-did-identity-v1`. Own mirrors are writable. Shared-bus and manifest values rely on the same-origin trust boundary; they are not signed.

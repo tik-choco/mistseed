@@ -260,25 +260,36 @@ VRM ref はルームに束縛された peer メッセージでのみ送り、`us
 
 ## `./achievements`
 
-アプリごとのプレイ時間と実績解除を端末に記録し、本人の DID で署名する。mistlib-web は不要。**数値は自己申告であり、mistseed はその正しさを保証しない。署名で分かるのは、誰が申告したかだけである。** [データ形式と制限](docs/achievements.md)を参照。UI、端末間の同期、ランキング、マッチングは含まない。
+アプリごとのプレイ時間、プレイ回数、初回と最終のプレイ日時、実績解除を記録する。オフラインで動き、本人の複数の端末の記録を統合できる。mistlib-web は不要。**数値は自己申告であり、mistseed はその正しさを保証しない。署名で分かるのは、誰が申告したかだけである。** [データ形式と制限](docs/achievements.md)を参照。UI、ランキング、マッチングは含まない。
 
 ```ts
-import { openAchievements, signAchievements, verifyAchievements } from "@tik-choco/mistseed/achievements";
+import { achievementsVaultAdapter, openAchievements, sharePlayHistory, verifyPlayHistory } from "@tik-choco/mistseed/achievements";
+import { createVault } from "@tik-choco/mistseed/mistvault";
 
 const store = openAchievements({ app: "my-game" });
 const stop = store.trackPlayTime();
 if (store.unlock("first-win") === "unlocked") showToast("first-win"); // showToast: アプリ側の UI
-const { playMs, achievements } = store.read();
+const { playMs, playCount, firstPlayedAt, lastPlayedAt, achievements } = store.history();
 
-const signed = JSON.stringify(await signAchievements(identity, store.read()));
-const result = await verifyAchievements(signed); // { ok: true, person, record, ... } | { ok: false, reason }
+// 本人の端末間の同期。本人が保管庫を有効にすると動く。
+const vault = createVault({ adapter: achievementsVaultAdapter(store), transport });
+
+// 本人が項目と相手を選ぶまでは非公開。
+store.setSharing({ to: [friendDid], fields: ["playCount", "achievements"] });
+const shared = await sharePlayHistory(identity, store, { viewer: friendDid }); // 許可がなければ undefined
+if (shared) sendInSession(JSON.stringify(shared));
+
+// 相手の端末で
+const result = await verifyPlayHistory(received, { self: friendDid }); // { ok: true, person, history, ... } | { ok: false, reason }
 ```
 
 - `openAchievements({ app, storage? })` は localStorage にあるアプリの記録を開く。1 ページで 1 回だけ開いて共有する。ここでのアプリ名は 64 文字以下。
-- `trackPlayTime()` はページが表示されている間だけ計測し、計測を止める関数を返す。15 秒ごとと、ページが隠れたとき・閉じたときに保存する。
+- `trackPlayTime()` はページが表示されている間だけ計測し、計測を止める関数を返す。15 秒ごとと、ページが隠れたとき・閉じたときに保存する。プレイ回数も数える。リロードなどで 5 分（`sessionGapMs`）以内に戻った場合は、同じ 1 回とみなす。
 - `unlock(id)` は `"unlocked"`、`"already-unlocked"`、`"not-saved"` のいずれかを返し、最初の解除時刻を保つ。保存するのは ID だけで、名前やアイコンはアプリが持つ。
-- `read()` は `{ v, app, playMs, updatedAt, achievements: [{ id, unlockedAt }] }` を返す。`listAchievementRecords()` は同一オリジンの全アプリの記録を返す。
-- `signAchievements(signer, record, { grant?, now? })` は署名済みエンベロープを返す。`verifyAchievements(raw, { now?, grants? })` は受け取った JSON を検証する。`person` が想定した DID と一致するかは呼び出し側で比べる。
+- `history()` は同期済みの全端末の合計を返す。日時は、分からない間は `null`。`read()` は同じ内容を従来の形 `{ v, app, playMs, updatedAt, achievements: [{ id, unlockedAt }] }` で返す。`listPlayHistories()` と `listAchievementRecords()` は同一オリジンの全アプリを対象とする。
+- `achievementsVaultAdapter(store)` は `./mistvault` の `createVault` に渡す。[transport の作り方](#同梱ライブラリ)を参照。本人の端末どうしを別の経路でつなぐときは `snapshot()` と `merge(snapshot)` を使う。同じものを何度統合しても二重に数えない。
+- `sharePlayHistory(signer, store, { viewer?, grant?, now? })` は、`setSharing` で許可された項目だけに署名する。`verifyPlayHistory(raw, { self, now?, grants? })` はそれを検証し、他人あてのものを拒否する。
+- `signAchievements(signer, record, { grant?, now? })` は従来の形の署名済みエンベロープを返す。`sharing()` を確認しないので、`sharePlayHistory` を優先する。`verifyAchievements(raw, { now?, grants? })` は受け取った JSON を検証する。`person` が想定した DID と一致するかは呼び出し側で比べる。
 
 ## `./lobby`
 
@@ -330,7 +341,7 @@ if (seat.ok) acquireRoom(seat.roomId); // 続けて signPeerProof(identity, { ro
 | `./avatar/library` | `vrm-avatar-v1.md`: IndexedDB `tc-vrm-library` v1（`models`、`metadata`、`keys`、`aliases`）。mistlib-web 不要 |
 | `./envelope` | `signed-envelope-v2.md`: 署名ドメイン `tc-signed-envelope/v2`、正規 JSON、フィールド `grant`。ストレージなし、mistlib-web 不要 |
 | `./profile` / `./profile/image` | `user-profile-v2.md`: `tc:profile` / `tc:avatar` 本文、CID 参照画像。新規ストレージキーなし |
-| `./achievements` | [`docs/achievements.md`](docs/achievements.md) v1（mistseed 独自の新しい仕様）: localStorage `tc-shared-achievements-v1:<app>`、エンベロープの type `mistseed:achievements`。mistlib-web 不要 |
+| `./achievements` | [`docs/achievements.md`](docs/achievements.md) v1（mistseed 独自の新しい仕様）: localStorage `tc-shared-achievements-v1:<app>` と `tc-shared-achievements-history-v1:<app>`、保管庫の app `mistseed-achievements.<app>`、エンベロープの type `mistseed:achievements` と `mistseed:play-history`。mistlib-web 不要 |
 | `./lobby` | [`docs/lobby.md`](docs/lobby.md) v1（mistseed 独自の新しい仕様）: ルーム `mistseed/lobby/v1/…` と `mistseed/match/v1/…`、エンベロープの type `mistseed:lobby-*`。ストレージなし |
 
 既定の旧 DID キー（読み取り専用）: `tc-linkai-did-identity-v1`、`tc-storage-did-identity-v1`、`tc-chat-did-identity-v1`、`tc-vrm-viewer-did-identity-v1`、`tc-news-did-identity-v1`、`tc-vrsns2-did-identity-v1`。アプリ自身のミラーは書き込み可能。共有バスとマニフェストの値は同一オリジンの信頼境界に依拠しており、署名されていない。

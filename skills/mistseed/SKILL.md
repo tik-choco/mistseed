@@ -30,7 +30,7 @@ This is the only install. mistlib, mistai, mistvault, mistsign and mistlib-mcp a
 | Grants, revocation, `peer.person` / `peer.can` | `createAuthRoom` from `./auth` (read [docs/auth.md](../../docs/auth.md) first) |
 | Show that this device has to reconnect, pairing form | `./auth/elements` |
 | VRM library and conditions of use | `./avatar/library` |
-| Play time and achievements (self-reported, not proof) | `./achievements` |
+| Play time, play count and achievements, synced between devices (self-reported, not proof) | `./achievements` (read [docs/achievements.md](../../docs/achievements.md) before syncing or sharing) |
 | Public room list and seats for games | `./lobby` (read [docs/lobby.md](../../docs/lobby.md) first) |
 | MistLib itself | `./mistlib` |
 | mistai, also on the shared node | `./mistai` (`Network`, `createSharedMistaiNode`) and its subpaths |

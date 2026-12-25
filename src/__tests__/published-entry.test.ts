@@ -266,12 +266,14 @@ const achievementsTypes = normalize(resolve("dist/achievements/index.d.ts"));
 const achievementsDir = normalize(resolve("dist/achievements")) + "/";
 
 it("type-checks the published achievements entry without mistlib-web", () => {
-  const source = `import { openAchievements, listAchievementRecords, signAchievements, verifyAchievements, type AchievementRecordV1, type UnlockResult } from ${JSON.stringify(achievements)};
+  const source = `import { openAchievements, listAchievementRecords, signAchievements, verifyAchievements, sharePlayHistory, achievementsVaultAdapter, type AchievementRecordV1, type PlayHistory, type UnlockResult } from ${JSON.stringify(achievements)};
 declare const signer: Parameters<typeof signAchievements>[0];
 const store = openAchievements({ app: "game" });
 const stop: () => void = store.trackPlayTime(); stop();
 const result: UnlockResult = store.unlock("first-win"); void result;
 const all: AchievementRecordV1[] = listAchievementRecords(); void all;
+const history: PlayHistory = store.history(); store.merge(store.snapshot()); void history;
+const schema: string = achievementsVaultAdapter(store).schema; void schema; void sharePlayHistory(signer, store, { viewer: "did" });
 void signAchievements(signer, store.read()).then(e => verifyAchievements(JSON.stringify(e))).then(r => { if (r.ok) { const ms: number = r.record.playMs; void ms; } });`;
   expect(consumerDiagnostics(achievements, source, achievementsTypes)).toEqual([]);
 });

@@ -32,7 +32,7 @@ Use mistseed when a browser app should join the tik-choco app family (same disco
 | `./envelope` | TC Signed Envelope v2 | no |
 | `./profile` | User profile v2 records and avatar messages | no |
 | `./profile/image` | Profile images (browser canvas) | only for the default fetch/store |
-| `./achievements` | Play time and unlocked achievements per app, stored on the device and signed with a DID (self-reported, not proof) | no |
+| `./achievements` | Play time, play count, first and last play dates and unlocked achievements per app; synced between a person's devices through a vault, private until they share it (self-reported, not proof) | no |
 | `./lobby` | List a game's public rooms and hold seats, over the shared node (no automatic matching or rankings) | yes |
 | `./mistlib` | `@tik-choco/mistlib-web`: `MistNode`, storage, media | yes |
 | `./mistlib/engine` | `@tik-choco/mistlib`: raw WASM bindings | yes |
@@ -77,7 +77,7 @@ Networking (`./node`) needs a browser page; open two tabs of the same app and ro
 - [Peer proof contract](https://github.com/tik-choco/mistseed/blob/main/docs/peer-proof.md)
 - [Grants and permissions](https://github.com/tik-choco/mistseed/blob/main/docs/auth.md): who a peer is, what it may do, and why old delegations no longer count.
 - [DID key store](https://github.com/tik-choco/mistseed/blob/main/docs/identity-key-store.md): non-extractable keys, failure handling and the migration order for apps on one origin.
-- [Achievement record](https://github.com/tik-choco/mistseed/blob/main/docs/achievements.md): data format, and why the numbers are not proof.
+- [Achievement record](https://github.com/tik-choco/mistseed/blob/main/docs/achievements.md): data format, sync between devices, sharing, and why the numbers are not proof.
 - [Public lobby](https://github.com/tik-choco/mistseed/blob/main/docs/lobby.md): messages, limits, and what a lobby without a server cannot do.
 - [Agent skill](https://github.com/tik-choco/mistseed/blob/main/skills/mistseed/SKILL.md): step-by-step instructions for coding agents adding mistseed to an app.
 - [Protocol data contracts](https://github.com/tik-choco-lab/protocol/tree/main/docs/data-contracts/docs): DID identity, delegation, signed envelope v2, user profile v2, VRM avatar v1.
