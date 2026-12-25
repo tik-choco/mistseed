@@ -40,7 +40,7 @@ export const GRANT_PURPOSES: Readonly<Record<GrantPurpose, GrantPurposeRule>> = 
   chat: light(["post"], false, true, 14, "auto"),
   profile: light(["publish"], false, true, 14, "auto"),
   ai: light(["infer"], true, true),
-  escrow: light(["read", "write"], true, true),
+  escrow: light(["read", "write"], true, true, 7, "auto"),
   tunnel: heavy(["connect", "stdio"], true, "confirm"),
   "file-sign": light(["sign"], false, false),
   agreement: heavy(["accept"], false, "pair"),

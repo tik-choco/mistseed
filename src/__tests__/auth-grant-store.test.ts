@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import {
   deviceStatus, grantsToRenew, issueGrant, issueState, issueSuccession, loadGrantFor, nextRootCommitment, readSavedGrants, saveGrants, SHARED_GRANTS_KEY,
-  StateStore, type GrantV1,
+  StateStore, type GrantPurpose, type GrantV1,
 } from "../auth/index.js";
 import { createDidIdentity, type DidIdentity } from "../identity/didKey.js";
 import { memoryStorage } from "./fixtures.js";
@@ -49,6 +49,27 @@ it("does not let expired grants push out live ones", async () => {
   saveGrants([live], start);
   saveGrants(await Promise.all(Array.from({ length: 16 }, (_, i) => give(`old-${i}`, 1_000))), start + 2_000);
   expect((await loadGrantFor(me.did, "chat", { res: "live", now: start + 2_000 }))?.id).toBe(live.id);
+});
+
+it("offers the return without pairing for chat, profile and escrow only, within 30 days, unless revoked", async () => {
+  const [root, friend, me] = await Promise.all([createDidIdentity(), createDidIdentity(), createDidIdentity()]);
+  const start = 1_800_000_000_000, DAY = 86_400_000, store = new StateStore([root.did]);
+  const own = await Promise.all((["chat", "profile", "ai", "escrow"] as const).map(use =>
+    issueGrant(root, { aud: me.did, rel: "device", use, res: "*", nbf: start })));
+  saveGrants(own, start);
+  const restore = (use: GrantPurpose, days: number) =>
+    deviceStatus(me.did, { store, uses: [use], now: own.find(g => g.use === use)!.exp + days * DAY }).restore;
+  expect(own.map(g => [g.use, restore(g.use, 29), restore(g.use, 31)])).toEqual([
+    ["chat", "auto", "pair"], ["profile", "auto", "pair"], ["ai", "pair", "pair"], ["escrow", "auto", "pair"],
+  ]);
+  await store.add(await issueState(root, undefined, { revokeGrants: [{ id: own[3]!.id }] }, start), start);
+  expect([restore("chat", 29), restore("escrow", 29)]).toEqual(["auto", "pair"]);
+
+  // What another person let this device do is not theirs to bring back.
+  vi.stubGlobal("localStorage", memoryStorage());
+  const guest = await issueGrant(friend, { aud: me.did, rel: "guest", use: "escrow", res: "room/slot", nbf: start });
+  saveGrants([guest], start);
+  expect(deviceStatus(me.did, { uses: ["escrow"], now: guest.exp + DAY })).toEqual({ state: "none", uses: [] });
 });
 
 it("tells the state of this device from its grants and its root's record", async () => {

@@ -107,6 +107,18 @@ describe("createAuthRoom", () => {
     expect(a.room.status().state).toBe("active");
   });
 
+  it("brings an expired escrow back through the root, without pairing", async () => {
+    saveGrants([await device(phone.did, "escrow")], now);
+    const a = await join(phone, { uses: ["escrow"] }), root = await mistl();
+    root.enter();
+    now += (7 + 29) * DAY;
+    expect(a.room.status()).toMatchObject({ state: "expired", restore: "auto", uses: ["escrow"] });
+    const back = a.room.reconnect({ timeoutMs: 1_000 });
+    root.give(a.node, await device(phone.did, "escrow", now));
+    expect(await back).toBe(true);
+    expect(a.room.status().state).toBe("active");
+  });
+
   it("lets a removal win over a renewal", async () => {
     saveGrants([await device(phone.did)], now);
     const a = await join(phone), root = await mistl();

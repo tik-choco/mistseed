@@ -122,8 +122,8 @@ DIDs and keys do not change. Until the root issues grants, a paired device appea
 
 - The button calls `reconnect()`, which opens a session with the root in this room and waits 15 seconds for new grants. If that fails, pairing opens.
   Grants that come later still count, and close it again.
-- `restore` says what an expired purpose needs within 30 days of its end: `auto` for `chat` and `profile`, `confirm` for `tunnel`, otherwise `pair`.
-  The root decides. mistseed does not send the [request to reopen](https://github.com/tik-choco-lab/protocol/blob/develop/docs/plans/auth/grant.md#再開の依頼) `tunnel` yet, so for now `confirm` also ends in pairing.
+- `restore` says what an expired purpose needs within 30 days of its end: `auto` for `chat`, `profile` and `escrow`, `confirm` for `tunnel`, otherwise `pair`.
+  The root decides, and does not bring back a grant whose lifetime the person chose. An older root still asks for pairing for `escrow`. mistseed does not send the [request to reopen](https://github.com/tik-choco-lab/protocol/blob/develop/docs/plans/auth/grant.md#再開の依頼) `tunnel` yet, so for now `confirm` also ends in pairing.
 - **A revoked device cannot be paired again with the same key**, because a revocation is never taken back. It needs a new DID first, which the person must agree to.
 - Expired grants stay in storage for 30 days for this status only. `loadGrantFor` and every check ignore them.
 
