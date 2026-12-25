@@ -1,6 +1,7 @@
 import { createDidIdentity, parseStoredDidIdentity, requestGrants, type DidIdentity, type RequestGrantsOptions } from "./identity/index.js";
 import { assertAppName } from "./app-name.js";
-import { DEFAULT_LEGACY_KEYS, SHARED_IDENTITY_CID_KEY, mirrorKey, safeLocalStorage, type JsonStorage, type SharedStorageBackend } from "./identity-storage.js";
+import { DEFAULT_LEGACY_KEYS, MIRROR_SUFFIX, SHARED_IDENTITY_CID_KEY, SHARED_IDENTITY_KV_KEY, SHARED_IDENTITY_KV_POINTER, mirrorKey, safeLocalStorage, type JsonStorage, type SharedStorageBackend } from "./identity-storage.js";
+import { deleteLocalFile, readLocalFile } from "./local-blocks.js";
 import type { GrantV1 } from "./auth/grant.js";
 import { saveGrants } from "./auth/grant-store.js";
 import { deviceStatus } from "./auth/device.js";
@@ -65,21 +66,70 @@ export async function ensureSharedDidIdentity({ app, backend, storage = safeLoca
   return identity;
 }
 
-export interface NodeStorageOptions { retrieve?: SharedStorageBackend["retrieve"] }
+export interface NodeStorageOptions {
+  /** @deprecated Ignored. The record holds the private key and is read from this device only. */
+  retrieve?: SharedStorageBackend["retrieve"];
+}
 
-/** Undefined if the node cannot start or networking is disabled. */
-export async function nodeStorageBackend({ retrieve }: NodeStorageOptions = {}): Promise<SharedStorageBackend | undefined> {
+/** Whether an app's plaintext mirror on this origin still holds `did`. */
+function mirrored(storage: Storage, did: string): boolean {
+  return Array.from({ length: storage.length }, (_, i) => storage.key(i) ?? "")
+    .some(key => key.endsWith(MIRROR_SUFFIX) && readIdentity(storage, key)?.did === did);
+}
+
+/**
+ * For the shared identity record only: keeps it in mistlib's key-value store on this device. Undefined if the node cannot start
+ * or networking is disabled.
+ *
+ * Earlier versions, and apps that still use them, keep the record in content-addressed storage. Such a record is read from this
+ * device, moved, and its blocks are deleted: on this call, or when `retrieve` gets its CID.
+ */
+export async function nodeStorageBackend(_options: NodeStorageOptions = {}): Promise<SharedStorageBackend | undefined> {
   if (!networkEnabled()) return undefined;
   try {
     await ensureNode();
-    const { storage_add, storage_get } = await import("@tik-choco/mistlib-web");
-    return {
-      store: async bytes => { await ensureNode(); return storage_add("tc-shared", bytes); },
-      retrieve: async cid => {
-        try { await ensureNode(); return await (retrieve ?? storage_get)(cid); }
-        catch { return undefined; }
-      },
+    const { storage_kv_get, storage_kv_set } = await import("@tik-choco/mistlib-web");
+    const parse = (bytes: Uint8Array | undefined) => bytes && parseStoredDidIdentity(decoder.decode(bytes));
+    const store = async (bytes: Uint8Array) => {
+      // There is one entry, so anything else would overwrite the key.
+      if (!parse(bytes)) throw new TypeError("nodeStorageBackend only stores the shared identity record");
+      await ensureNode();
+      await storage_kv_set(SHARED_IDENTITY_KV_KEY, bytes);
+      return SHARED_IDENTITY_KV_POINTER;
     };
+    const saved = async () => await storage_kv_get(SHARED_IDENTITY_KV_KEY) ?? undefined;
+    const pointerNow = () => {
+      try { return safeLocalStorage()?.getItem(SHARED_IDENTITY_CID_KEY)?.trim(); } catch { return undefined; }
+    };
+    const move = async (cid: string, current: boolean) => {
+      const bytes = await readLocalFile(cid), old = parse(bytes);
+      // Only the CID that the pointer names stands for the shared record. Another tab may have moved it since the call.
+      if (!bytes || !old) return current ? saved() : undefined;
+      if (pointerNow() !== cid) return bytes;
+      const storage = safeLocalStorage() as Storage, kept = await saved(), before = parse(kept);
+      // An app that could not read the entry may have published a DID of its own. The earlier DID stays while an app here uses it;
+      // after `pairAsNewDevice` no mirror holds it any more.
+      const keep = before && before.did !== old.did && mirrored(storage, before.did);
+      if (!keep) await store(bytes);
+      const chosen = keep ? before : old, result = keep ? kept : bytes;
+      // Delete the blocks only when the copy can be read back and the pointer leads to it.
+      if (parse(await saved())?.privateKeyPkcs8 === chosen.privateKeyPkcs8 && pointerNow() === cid) {
+        storage.setItem(SHARED_IDENTITY_CID_KEY, SHARED_IDENTITY_KV_POINTER);
+        await deleteLocalFile(cid).catch(() => undefined);
+      }
+      return result;
+    };
+    const retrieve = async (pointer: string) => {
+      const current = pointerNow() === pointer;
+      try {
+        await ensureNode();
+        return await (pointer === SHARED_IDENTITY_KV_POINTER ? saved() : move(pointer, current));
+      } catch { return undefined; }
+    };
+    // ensureSharedDidSigner does not read the shared record once its key is in IndexedDB.
+    const pointer = pointerNow();
+    if (pointer && pointer !== SHARED_IDENTITY_KV_POINTER) await retrieve(pointer);
+    return { store, retrieve };
   } catch { return undefined; }
 }
 

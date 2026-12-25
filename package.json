@@ -214,7 +214,7 @@
   "devDependencies": {
     "@types/node": "^26.6.12",
     "fake-indexeddb": "^6.2.8",
-    "happy-dom": "^20.14.6",
+    "happy-dom": "^21.0.4",
     "playwright-core": "1.65.2",
     "preact": "^10.29.1",
     "typescript": "~6.0.2",

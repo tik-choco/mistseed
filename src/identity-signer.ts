@@ -4,14 +4,14 @@ import { base64ToBytes } from "./identity/bytes.js";
 import { createDidIdentity, didKeyFromPublicKeyMultibase, didSignerFromCryptoKey,
   parseStoredDidIdentity, publicDidIdentity, publicKeyMultibaseFromEd25519, signStringWithDidIdentity, verifyStringWithDid,
   type DidIdentity, type DidSigner, type PublicDidIdentity } from "./identity/didKey.js";
-import { DEFAULT_LEGACY_KEYS, SHARED_IDENTITY_CID_KEY, mirrorKey, safeLocalStorage, type JsonStorage, type SharedStorageBackend } from "./identity-storage.js";
+import { DEFAULT_LEGACY_KEYS, MIRROR_SUFFIX, SHARED_IDENTITY_CID_KEY, mirrorKey, safeLocalStorage, type JsonStorage, type SharedStorageBackend } from "./identity-storage.js";
 
 export const SHARED_PUBLIC_DID_KEY = "tc-shared-did-public-v1";
 export const DID_KEY_DB = "tc-shared-did-keys";
 const KEYS = "keys", BINDINGS = "bindings", SHARED = "shared";
 /** `replaced:<old DID>` holds the DID that took its place, for apps that find the old one later. */
 const replacedBy = (did: string) => `replaced:${did}`;
-const PUBLIC_SUFFIX = "-did-public-v1", MIRROR_SUFFIX = "-did-identity-v1";
+const PUBLIC_SUFFIX = "-did-public-v1";
 const publicKey = (app: string) => `${app}${PUBLIC_SUFFIX}`;
 const appBinding = (app: string) => `app:${app}`;
 const encoder = new TextEncoder(), decoder = new TextDecoder();

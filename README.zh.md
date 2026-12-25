@@ -155,7 +155,7 @@ const createNode = createSharedNodeScope(id => {
 
 `ensureSharedDidSigner({ app, shareWithLegacyApps, backend?, ... })` 解析同一个 DID，但将私钥作为不可导出的密钥保存在 IndexedDB 中，并返回 `{ identity, signer, persisted }`。凡是接受 `DidSigner` 的地方都可以传入 `signer`。在同源的所有应用都改用此函数之前，请设置 `shareWithLegacyApps: true`；设为 `false` 时，绝不会在 IndexedDB 之外写入私钥。它不会悄悄创建另一个 DID，而是抛出 `DidKeyStoreError`（`KEY_STORE_UNAVAILABLE`、`KEY_MISSING`）。`getStoredPublicDid({ app, storage? })` 同步读取公开身份信息。详见[密钥存储与迁移步骤](docs/identity-key-store.md)。
 
-`await nodeStorageBackend({ retrieve? })` 通过共享节点提供 `storage_add`/`storage_get`，不可用时返回 `undefined`。自定义的 `retrieve(cid)` 可以使用应用的下载队列。持久化的身份包含私钥：请将其保留在同源存储的信任边界内，绝不要将其 CID 或记录放到通知总线上或通过 wire 传输。
+`await nodeStorageBackend()` 将记录保存在本设备 mistlib 的键值存储中，共享节点不可用时返回 `undefined`。peer 无法读取该存储。早期版本用 `storage_add` 保存的记录会移到这里，原有的块会被删除，且不会向 peer 查询。记录包含私钥：不要把它传给 `storage_add`，也不要把它的 CID 或内容放到通知总线或网络上。它只接受这条记录；个人资料等其他数据请由应用自行调用 `storage_add` 保存。
 
 `pairWithDevice({ code, leaf, app, use?, timeoutMs?, createNode? })` 与持有根密钥的设备配对（例如 `mistl key pair`），验证 `leaf` 的 [Grant](docs/auth.md)，保存并返回。`use` 为请求的用途，默认为 `chat`、`profile`、`ai` 和 `escrow`。`createNode` 默认为 `createSharedMistaiNode`。`pairWithMistl` 是别名。`pairingError(error)` 将失败映射为 `"code" | "timeout" | "rejected" | "network" | "failed"`。
 

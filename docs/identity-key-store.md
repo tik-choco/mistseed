@@ -12,6 +12,11 @@ A script running on the same origin can still use the key to sign. What it can n
 | Same database, store `bindings` | `app:<app>`, `shared` and `replaced:<old did>`, each a DID string |
 | localStorage `<app>-did-public-v1`, `tc-shared-did-public-v1` | `PublicDidIdentity` JSON, readable synchronously. No private key |
 
+The plaintext shared record is the mistlib key-value entry `tc-shared-did-identity-v1`, which stays on this device. `tc-shared-did-identity-cid-v1`
+in localStorage then holds `kv:tc-shared-did-identity-v1`. Earlier versions put a CID there; `nodeStorageBackend()` moves that record and deletes its blocks.
+An app with such a version cannot read the entry: it uses its mirrors or the legacy ones, or else creates a DID of its own, and publishes a CID again.
+Deploy the apps of an origin together. If the two records differ, the earlier DID stays as long as any app's mirror holds it.
+
 `getStoredPublicDid({ app })` reads the app's public record synchronously, falling back to the public part of its plaintext mirror.
 
 ## Which DID an app gets

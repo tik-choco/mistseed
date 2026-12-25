@@ -8,8 +8,8 @@ vi.mock("@tik-choco/mistlib-web", () => ({
     async init() { this.initialized = true; }
     setConfig() { return true; }
   },
-  storage_add: async () => "test-cid",
-  storage_get: async () => undefined,
+  storage_kv_set: async () => {},
+  storage_kv_get: async () => undefined,
 }));
 
 it("locks the active node configuration when nodeStorageBackend is invoked", async () => {

@@ -155,7 +155,7 @@ const createNode = createSharedNodeScope(id => {
 
 `ensureSharedDidSigner({ app, shareWithLegacyApps, backend?, ... })` は同じ DID を解決するが、秘密鍵を取り出し不可の鍵として IndexedDB に置き、`{ identity, signer, persisted }` を返す。`signer` は `DidSigner` を受け取る関数にそのまま渡せる。同一オリジンの全アプリがこの関数に移るまでは `shareWithLegacyApps: true` にする。`false` では IndexedDB の外に秘密鍵を書かない。別の DID を黙って作ることはなく、代わりに `DidKeyStoreError`（`KEY_STORE_UNAVAILABLE`、`KEY_MISSING`）を投げる。`getStoredPublicDid({ app, storage? })` は公開情報を同期的に読む。[鍵ストアと移行手順](docs/identity-key-store.md) を参照。
 
-`await nodeStorageBackend({ retrieve? })` は共有ノード経由で `storage_add`/`storage_get` を提供し、利用できなければ `undefined` を返す。独自の `retrieve(cid)` ではアプリのダウンロードキューを使ってもよい。永続化したアイデンティティには秘密鍵が含まれる。同一オリジンのストレージの信頼境界内に留め、その CID やレコードを通知バスや wire 上に決して流さないこと。
+`await nodeStorageBackend()` はこの端末の mistlib の key-value 領域にレコードを保存し、共有ノードを利用できなければ `undefined` を返す。この領域は peer から読めない。以前の版が `storage_add` で保存したレコードはここへ移し、元のブロックを削除する。peer に問い合わせることはない。レコードは秘密鍵を含むため、`storage_add` に渡したり、CID や内容を通知バスや通信に載せたりしないこと。このレコード専用なので、プロフィールなど他のデータはアプリ自身の `storage_add` で保存する。
 
 `pairWithDevice({ code, leaf, app, use?, timeoutMs?, createNode? })` はルート鍵を持つデバイス（例: `mistl key pair`）とペアリングし、`leaf` に対する [Grant](docs/auth.md) を検証して保存し、返す。`use` は求める用途で、既定は `chat`、`profile`、`ai`、`escrow`。`createNode` の既定値は `createSharedMistaiNode`。`pairWithMistl` はエイリアスである。`pairingError(error)` は失敗を `"code" | "timeout" | "rejected" | "network" | "failed"` に対応づける。
 
