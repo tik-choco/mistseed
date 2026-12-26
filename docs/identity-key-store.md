@@ -9,13 +9,17 @@ A script running on the same origin can still use the key to sign. What it can n
 | Place | Content |
 | --- | --- |
 | IndexedDB `tc-shared-did-keys` v1, store `keys`, key `<did>` | `{ v: 1, identity: PublicDidIdentity, privateKey: CryptoKey }` |
-| Same database, store `bindings` | `app:<app>`, `shared` and `replaced:<old did>`, each a DID string |
+| Same database, store `bindings` | `app:<app>`, `shared` and `replaced:<old did>`, each a DID string. `unfinished` while a replacement still has plaintext copies to rewrite: `{ from, plaintext, shared }`, with the new private key |
+| localStorage `tc-shared-did-renewal-v1` | `{ [did]: <ms> \| null }`: until when no app offers a renewal of that DID, `null` for never |
+| localStorage `tc-shared-did-unfinished-v1` | `1` while `unfinished` may exist |
 | localStorage `<app>-did-public-v1`, `tc-shared-did-public-v1` | `PublicDidIdentity` JSON, readable synchronously. No private key |
 
 The plaintext shared record is the mistlib key-value entry `tc-shared-did-identity-v1`, which stays on this device. `tc-shared-did-identity-cid-v1`
 in localStorage then holds `kv:tc-shared-did-identity-v1`. Earlier versions put a CID there; `nodeStorageBackend()` moves that record and deletes its blocks.
 An app with such a version cannot read the entry: it uses its mirrors or the legacy ones, or else creates a DID of its own, and publishes a CID again.
-Deploy the apps of an origin together. If the two records differ, the earlier DID stays as long as any app's mirror holds it.
+Deploy the apps of an origin together. If the two records differ, the earlier DID stays as long as any app's mirror or public record holds it.
+
+A record without `createdAt` is read as `1970-01-01T00:00:00.000Z`, so copies written from it stay recognizable as undated.
 
 `getStoredPublicDid({ app })` reads the app's public record synchronously, falling back to the public part of its plaintext mirror.
 
@@ -42,17 +46,49 @@ No failure leads to a new DID by itself.
 | IndexedDB fails, no such key | `DidKeyStoreError` `KEY_STORE_UNAVAILABLE`. Retry later |
 | A DID is recorded but its key is gone, or the shared record cannot be read | `DidKeyStoreError` `KEY_MISSING` |
 
+`ensureSharedDidIdentity` throws the same errors when a shared record exists but cannot be read and no mirror stands in. With a mirror it uses that, and leaves a record that it failed to read untouched.
+
 For `KEY_MISSING`, first retry with a `backend`, since the shared record may only be out of reach. If the key is really lost, tell the user that the old DID cannot be recovered, and call again with `allowReplacement: true` only when they agree.
 
 ## Replacing the DID of a removed device
 
-`pairAsNewDevice` is the only other way to a new DID. It needs the person's consent ([auth.md](auth.md#using-a-removed-device-again)) and happens after pairing succeeded.
+`pairAsNewDevice` and `renewSharedDid` (below) are the only other ways to a new DID. `pairAsNewDevice` needs the person's consent ([auth.md](auth.md#using-a-removed-device-again)) and happens after pairing succeeded.
 
 - One transaction moves every binding from the old DID to the new one and records `replaced:<old did>`. An app that finds the old DID later, for example in its
   plaintext mirror, follows that record. Apps bound to a different DID keep theirs.
 - The public records in localStorage are rewritten. With `shareWithLegacyApps: true`, so are the plaintext mirrors and the shared record that hold the old DID,
-  so that older apps change too. Pass the `backend`; without it the shared record is emptied and older apps fall back to the mirrors.
+  so that older apps change too. Pass the `backend`; without it the shared record's pointer is emptied and older apps fall back to the mirrors.
+- The shared record is written and read back before the mirrors, because apps copy it to them. If the page closes in between or a write fails, the next call of
+  `ensureSharedDidSigner` or `ensureSharedDidIdentity` in any app finishes the rest.
+- The switch holds the Web Locks `tc-shared-did-identity-v1` and `tc-shared-did-identity-cid-v1`, taken in this order. An app that resolves the DID with its own code
+  must hold both, in the same order, from reading the record to writing its mirror. Do not call `pairAsNewDevice` or `renewSharedDid` while holding one: they would wait forever.
 - The old key stays in `keys` and is not used any more. mistseed does not move data that an app protected with it.
+
+## Renewing the shared DID
+
+`renewSharedDid` gives a browser a new shared DID without pairing. It is for DIDs created before the date in `src/identity-renewal-date.ts`, and for records without a date.
+**The date is not set yet**: until then `sharedDidRenewal` never asks and `renewSharedDid` refuses. It may be set only when every app of the origin runs a version that keeps the shared record in the key-value store.
+
+```ts
+const backend = await nodeStorageBackend();
+const { ask } = await sharedDidRenewal({ did, backend });   // did: the DID this app uses now
+// "Later":  postponeSharedDidRenewal({ did });              no app of the origin asks for 7 days
+// "Agree":  await renewSharedDid({ app, did, agreed: true, backend, signal });  then offer to reload
+```
+
+Tell the person all of this before you pass `agreed: true`:
+
+1. The DID changes in every app of this site, for good.
+2. Others see somebody else. Friends, permissions and paired devices have to be set up again. Grants name the old DID, so each paired device pairs again.
+3. The old key is not revoked: whoever has it can go on using the old DID. The person should give the new DID to others in a way that proves who they are.
+4. Data and shared links tied to the old key may stop working.
+
+mistseed neither announces the new DID with a signature of the old key nor accepts such an announcement, since the old key proves nothing here.
+
+- If it throws, the old DID stays. It first checks that the shared record can be written, and replaces everything as described above.
+- When several tabs renew at once, all get the same new DID.
+- Afterwards no mirror and no shared record holds the old private key. The non-extractable old key stays in `keys`.
+- Open rooms and signers use the old DID until their page is reloaded.
 
 ## Migrating the apps of an origin
 

@@ -32,6 +32,9 @@ function concatBytes(...parts: Uint8Array[]): Uint8Array {
   return output;
 }
 
+/** For a record without a date. Not the current time, which would make an old key look new in every copy written from it. */
+const UNKNOWN_CREATED_AT = "1970-01-01T00:00:00.000Z";
+
 /** Defensive parse of a raw stored identity payload; never throws. */
 export function parseStoredDidIdentity(raw: string | null | undefined): DidIdentity | undefined {
   try {
@@ -45,7 +48,7 @@ export function parseStoredDidIdentity(raw: string | null | undefined): DidIdent
         keyType: parsed.keyType,
         publicKeyMultibase: parsed.publicKeyMultibase,
         privateKeyPkcs8: parsed.privateKeyPkcs8,
-        createdAt: typeof parsed.createdAt === "string" ? parsed.createdAt : new Date().toISOString(),
+        createdAt: typeof parsed.createdAt === "string" ? parsed.createdAt : UNKNOWN_CREATED_AT,
       };
     }
   } catch { /* invalid or older payload */ }

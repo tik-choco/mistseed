@@ -1,20 +1,39 @@
 // Page for identity.test.ts.
 import "./main.js";
 import { storage_add, storage_get, setLogLevel } from "@tik-choco/mistlib-web";
-import { createDidIdentity, ensureSharedDidIdentity, nodeStorageBackend, SHARED_IDENTITY_CID_KEY } from "../../src/identity.js";
+import { createDidIdentity, ensureSharedDidIdentity, nodeStorageBackend, renewSharedDid, sharedDidRenewal, SHARED_IDENTITY_CID_KEY } from "../../src/identity.js";
 import { ensureNode } from "../../src/node.js";
 
 const identityPage = {
   /** Stores the record as mistseed 0.4 did. */
   async legacy() {
     await ensureNode();
-    const identity = await createDidIdentity(), json = JSON.stringify(identity);
+    const identity = { ...await createDidIdentity(), createdAt: "2026-01-01T00:00:00.000Z" }, json = JSON.stringify(identity);
     const cid = await storage_add("tc-shared", new TextEncoder().encode(json));
     localStorage.setItem(SHARED_IDENTITY_CID_KEY, cid);
     localStorage.setItem("identity-check-did-identity-v1", json);
     return { cid, did: identity.did };
   },
-  async resolve() { return (await ensureSharedDidIdentity({ app: "identity-check", backend: await nodeStorageBackend() })).did; },
+  /** Stores data that peers may read. */
+  async share(text: string) { return storage_add("check", new TextEncoder().encode(text)); },
+  async dropBlocks() { await (await navigator.storage.getDirectory()).removeEntry("mistlib-blocks", { recursive: true }); },
+  /** The names of stored blocks that contain a private key. */
+  async keyBlocks() {
+    const names: string[] = [];
+    const dir = await (await navigator.storage.getDirectory()).getDirectoryHandle("mistlib-blocks", { create: true });
+    for await (const [name, handle] of (dir as unknown as { entries(): AsyncIterable<[string, FileSystemFileHandle]> }).entries()) {
+      if ((await (await handle.getFile()).text()).includes("privateKeyPkcs8")) names.push(name);
+    }
+    return names;
+  },
+  /** Whether a plaintext copy of the private key of `did` is in localStorage or the shared record. */
+  async holds(did: string) {
+    const record = await (await nodeStorageBackend())!.retrieve(localStorage.getItem(SHARED_IDENTITY_CID_KEY)!);
+    return [...Object.values(localStorage) as string[], new TextDecoder().decode(record)].some(text => text.includes(did) && text.includes("privateKeyPkcs8"));
+  },
+  async renewal(did: string) { return sharedDidRenewal({ did, backend: await nodeStorageBackend() }); },
+  async renew(did: string) { return (await renewSharedDid({ app: "identity-check", did, agreed: true, backend: await nodeStorageBackend() })).identity.did; },
+  async resolve(app = "identity-check") { return (await ensureSharedDidIdentity({ app, backend: await nodeStorageBackend() })).did; },
   pointer: () => localStorage.getItem(SHARED_IDENTITY_CID_KEY),
   setPointer: (value: string) => localStorage.setItem(SHARED_IDENTITY_CID_KEY, value),
   /** Logs every QUERY that a peer sends. Before the node starts. */

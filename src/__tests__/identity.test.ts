@@ -1,6 +1,7 @@
+import { IDBFactory } from "fake-indexeddb";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { issueGrant } from "../auth/index.js";
-import { createDidIdentity, DEFAULT_LEGACY_KEYS, ensureSharedDidIdentity, getStoredDidIdentity, nodeStorageBackend, pairWithDevice, pairWithMistl, pairingError, requestGrants, SHARED_IDENTITY_CID_KEY, signStringWithDidIdentity, verifyStringWithDid } from "../identity.js";
+import { createDidIdentity, DEFAULT_LEGACY_KEYS, ensureSharedDidIdentity, ensureSharedDidSigner, getStoredDidIdentity, nodeStorageBackend, pairWithDevice, pairWithMistl, pairingError, requestGrants, SHARED_IDENTITY_CID_KEY, signStringWithDidIdentity, verifyStringWithDid } from "../identity.js";
 import { ensureNode, networkEnabled } from "../node.js";
 import { createSharedMistaiNode } from "../mistai-node.js";
 import { storage_add, storage_get, storage_kv_get, storage_kv_set } from "@tik-choco/mistlib-web";
@@ -52,7 +53,7 @@ describe("shared DID identity", () => {
     const cid = await backend.store(encoder.encode(JSON.stringify(identity))); backend.store.mockClear();
     storage.setItem(cidKey, ` ${cid} `); storage.setItem(mirrorKey, JSON.stringify(local));
     expect(await ensureSharedDidIdentity({ app, backend, storage })).toEqual(identity);
-    expect(backend.retrieve).toHaveBeenCalledExactlyOnceWith(cid);
+    expect(backend.retrieve).toHaveBeenCalledWith(cid);
     expect(getStoredDidIdentity({ app, storage })).toEqual(identity); expect(backend.store).not.toHaveBeenCalled();
   });
 
@@ -102,6 +103,38 @@ describe("shared DID identity", () => {
     expect(await ensureSharedDidIdentity({ app, backend, storage })).toEqual(identity);
     backend.retrieve.mockRejectedValue(new Error("blocked"));
     expect(await ensureSharedDidIdentity({ app, backend, storage })).toEqual(identity);
+  });
+
+  it("never overwrites a record that it cannot read, nor makes a new DID for it", async () => {
+    const storage = memoryStorage(), backend = memoryBackend(), identity = await createDidIdentity(), records = JSON.stringify(identity);
+    const cid = await backend.store(encoder.encode(records)); backend.store.mockClear();
+    storage.setItem(cidKey, cid);
+    backend.retrieve.mockRejectedValueOnce(new Error("blocked"));
+    await expect(ensureSharedDidIdentity({ app, backend, storage })).rejects.toMatchObject({ code: "KEY_STORE_UNAVAILABLE" });
+    await expect(ensureSharedDidIdentity({ app, storage })).rejects.toMatchObject({ code: "KEY_MISSING" });
+    const own = await createDidIdentity(); storage.setItem(mirrorKey, JSON.stringify(own));
+    backend.retrieve.mockRejectedValueOnce(new Error("blocked"));
+    expect(await ensureSharedDidIdentity({ app, backend, storage })).toEqual(own);
+    expect(backend.store).not.toHaveBeenCalled(); expect(storage.getItem(cidKey)).toBe(cid);
+    expect(await ensureSharedDidIdentity({ app, backend, storage })).toEqual(identity);
+  });
+
+  it("makes a new DID for a lost record only when that is allowed", async () => {
+    const storage = memoryStorage(), backend = memoryBackend(); storage.setItem(cidKey, "lost");
+    await expect(ensureSharedDidIdentity({ app, backend, storage })).rejects.toMatchObject({ code: "KEY_MISSING" });
+    expect(storage.getItem(mirrorKey)).toBeNull();
+    const { did } = await ensureSharedDidIdentity({ app, backend, storage, allowReplacement: true });
+    expect((await ensureSharedDidIdentity({ app: "another-app", backend, storage })).did).toBe(did);
+  });
+
+  it("keeps a missing date recognizable, and a present date, DID and key unchanged, in every copy", async () => {
+    const storage = memoryStorage(), backend = memoryBackend(), identity = await createDidIdentity(), { createdAt: _, ...noDate } = identity;
+    storage.setItem("tc-chat-did-identity-v1", JSON.stringify(noDate));
+    await ensureSharedDidIdentity({ app, backend, storage });
+    await ensureSharedDidIdentity({ app: "another-app", backend, storage });
+    const copies = [mirrorKey, "another-app-did-identity-v1"].map(key => JSON.parse(storage.getItem(key)!));
+    copies.push(JSON.parse(decoder.decode(backend.records.get(storage.getItem(cidKey)!)!)));
+    for (const copy of copies) expect(copy).toEqual({ ...identity, createdAt: "1970-01-01T00:00:00.000Z" });
   });
 
   it("preserves a migrated identity when backend writes fail", async () => {
@@ -213,6 +246,31 @@ describe("node storage backend", () => {
     expect(localStorage.getItem(cidKey)).toBe(kvPointer); expect(files.size).toBe(0);
   });
 
+  it("keeps the earlier DID when only apps without a mirror use it", async () => {
+    const kv = memoryKv(), { identity, signer } = await ensureSharedDidSigner({ app, backend: await nodeStorageBackend(), shareWithLegacyApps: true, indexedDB: new IDBFactory() });
+    expect(signer.did).toBe(identity.did);
+    localStorage.removeItem(mirrorKey);
+    const { root } = memoryBlocks(encoder.encode(JSON.stringify(await createDidIdentity())));
+    localStorage.setItem(cidKey, root);
+    await nodeStorageBackend();
+    expect(JSON.parse(decoder.decode(kv.get("tc-shared-did-identity-v1"))).did).toBe(identity.did);
+  });
+
+  it("finds the entry when the pointer is lost", async () => {
+    memoryKv();
+    const identity = await ensureSharedDidIdentity({ app, backend: await nodeStorageBackend() });
+    localStorage.clear();
+    expect(await ensureSharedDidIdentity({ app: "another-app", backend: await nodeStorageBackend() })).toEqual(identity);
+    expect(localStorage.getItem(cidKey)).toBe(kvPointer);
+  });
+
+  it("does not take unreadable blocks for missing ones", async () => {
+    const { root } = memoryBlocks(new Uint8Array()); localStorage.setItem(cidKey, root); memoryKv();
+    vi.stubGlobal("navigator", { storage: { getDirectory: async () => { throw new DOMException("x", "InvalidStateError"); } } });
+    await expect(ensureSharedDidIdentity({ app, backend: await nodeStorageBackend() })).rejects.toMatchObject({ code: "KEY_STORE_UNAVAILABLE" });
+    expect(storage_kv_set).not.toHaveBeenCalled(); expect(localStorage.getItem(cidKey)).toBe(root);
+  });
+
   it("follows an earlier version that replaced the DID in the record and every mirror", async () => {
     memoryKv();
     await ensureSharedDidIdentity({ app, backend: await nodeStorageBackend() });
@@ -236,14 +294,14 @@ describe("node storage backend", () => {
     expect(await nodeStorageBackend()).toBeUndefined();
   });
 
-  it("absorbs read failures, rejects writes, and rechecks the node on each operation", async () => {
+  it("reports read and write failures, and rechecks the node on each operation", async () => {
     const backend = await nodeStorageBackend();
     vi.mocked(storage_kv_get).mockRejectedValue(new Error("get blocked"));
-    expect(await backend!.retrieve(kvPointer)).toBeUndefined();
+    await expect(backend!.retrieve(kvPointer)).rejects.toThrow("get blocked");
     vi.mocked(storage_kv_set).mockRejectedValue(new Error("add blocked"));
     await expect(backend!.store(encoder.encode(JSON.stringify(await createDidIdentity())))).rejects.toThrow("add blocked");
     vi.mocked(storage_kv_get).mockClear(); vi.mocked(ensureNode).mockRejectedValue(new Error("offline"));
-    expect(await backend!.retrieve(kvPointer)).toBeUndefined(); expect(storage_kv_get).not.toHaveBeenCalled();
+    await expect(backend!.retrieve(kvPointer)).rejects.toThrow("offline"); expect(storage_kv_get).not.toHaveBeenCalled();
   });
 });
 

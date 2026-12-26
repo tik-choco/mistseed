@@ -102,7 +102,7 @@ describe("did:key", () => {
     expect(parseStoredDidIdentity(JSON.stringify(identity))).toEqual(identity);
     expect(parseStoredDidIdentity(JSON.stringify({ ...identity, extra: 1 }))).toEqual(identity);
     const { createdAt: _createdAt, ...noDate } = identity;
-    expect(parseStoredDidIdentity(JSON.stringify(noDate))?.createdAt).toMatch(/Z$/);
+    expect(parseStoredDidIdentity(JSON.stringify(noDate))).toEqual({ ...identity, createdAt: "1970-01-01T00:00:00.000Z" });
     for (const raw of [null, undefined, "", "{", "null", JSON.stringify({ ...identity, did: "did:key:z6MkhaXgBZDvotDkL5257faiztiGiC2QtKLGpbnnEGta2doK" }),
       JSON.stringify({ ...identity, keyType: "X25519" }), JSON.stringify({ ...identity, privateKeyPkcs8: 1 })]) {
       expect(parseStoredDidIdentity(raw)).toBeUndefined();

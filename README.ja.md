@@ -144,13 +144,15 @@ const createNode = createSharedNodeScope(id => {
 
 ## `./identity`
 
-`ensureSharedDidIdentity({ app, backend?, storage?, legacyKeys? })` はバックエンドが指定されていれば共有 CID のレコードを解決し、次にアプリ自身のミラーと旧キーを調べ、それでもなければ DID を生成する。結果の永続化とミラーへの書き込みはベストエフォートで行う。バックエンドがなければローカルだけで解決する。`legacyKeys` は既定の移行対象リストを置き換えるものであり、アプリ自身のミラーは置き換えない。`getStoredDidIdentity({ app, storage? })` はそのミラーを同期的に読む。オプションの storage は `getItem`/`setItem` の実装である。
+`ensureSharedDidIdentity({ app, backend?, storage?, legacyKeys?, allowReplacement? })` はバックエンドが指定されていれば共有 CID のレコードを解決し、次にアプリ自身のミラーと旧キーを調べ、それでもなければ DID を生成する。結果の永続化とミラーへの書き込みはベストエフォートで行う。バックエンドがなければローカルだけで解決する。共有レコードがあるのに読めず、代わりになるミラーもなければ、別の DID を作らずに `DidKeyStoreError` を投げる（`KEY_STORE_UNAVAILABLE` は後で再試行、`KEY_MISSING` は見つからない）。`allowReplacement: true` は、元の DID を失うことに利用者が同意した後にだけ渡す。`legacyKeys` は既定の移行対象リストを置き換えるものであり、アプリ自身のミラーは置き換えない。`getStoredDidIdentity({ app, storage? })` はそのミラーを同期的に読む。オプションの storage は `getItem`/`setItem` の実装である。
 
 `ensureSharedDidSigner({ app, shareWithLegacyApps, backend?, ... })` は同じ DID を解決するが、秘密鍵を取り出し不可の鍵として IndexedDB に置き、`{ identity, signer, persisted }` を返す。`signer` は `DidSigner` を受け取る関数にそのまま渡せる。同一オリジンの全アプリがこの関数に移るまでは `shareWithLegacyApps: true` にする。`false` では IndexedDB の外に秘密鍵を書かない。別の DID を黙って作ることはなく、代わりに `DidKeyStoreError`（`KEY_STORE_UNAVAILABLE`、`KEY_MISSING`）を投げる。`getStoredPublicDid({ app, storage? })` は公開情報を同期的に読む。[鍵ストアと移行手順](docs/identity-key-store.md) を参照。
 
 `await nodeStorageBackend()` はこの端末の mistlib の key-value 領域にレコードを保存し、共有ノードを利用できなければ `undefined` を返す。この領域は peer から読めない。以前の版が `storage_add` で保存したレコードはここへ移し、元のブロックを削除する。peer に問い合わせることはない。レコードは秘密鍵を含むため、`storage_add` に渡したり、CID や内容を通知バスや通信に載せたりしないこと。このレコード専用なので、プロフィールなど他のデータはアプリ自身の `storage_add` で保存する。
 
 `pairWithDevice({ code, leaf, app, use?, timeoutMs?, createNode? })` はルート鍵を持つデバイス（例: `mistl key pair`）とペアリングし、`leaf` に対する [Grant](docs/auth.md) を検証して保存し、返す。`use` は求める用途で、既定は `chat`、`profile`、`ai`、`escrow`。`createNode` の既定値は `createSharedMistaiNode`。`pairWithMistl` はエイリアスである。`pairingError(error)` は失敗を `"code" | "timeout" | "rejected" | "network" | "failed"` に対応づける。
+
+`sharedDidRenewal({ did, backend })` は、共有 DID の鍵の作り直しを利用者に案内するか（`ask`）を返す。`postponeSharedDidRenewal({ did })` は、同一オリジンの全アプリで案内を 7 日間止める。`renewSharedDid({ app, did, agreed: true, backend, signal? })` は、同一オリジンの全アプリで DID を置き換える。案内を出す版はまだない。[詳細](docs/identity-key-store.md#renewing-the-shared-did)。
 
 `pairAsNewDevice({ code, leaf, app, store, agreed: true, shareWithLegacyApps, backend?, signal?, ... })` は、root に解除された端末のためのもの。新しい DID でペアリングし、成功すると同一オリジンの全アプリで `leaf` を置き換えて、新しい `SharedDidSigner` を返す。失敗すれば何も変わらない。`agreed: true` は、利用者がこの変更に同意した後にだけ渡す。[詳細](docs/auth.md#using-a-removed-device-again)。
 

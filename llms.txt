@@ -69,6 +69,8 @@ Networking (`./node`) needs a browser page; open two tabs of the same app and ro
 - Never take a permission from a transport ID or a DID looked up by it. Use `createAuthRoom` (or `createPeer`) from `./auth` with the DID of an authenticated session, or a signed message.
 - Prefer `ensureSharedDidSigner` over `ensureSharedDidIdentity`: it keeps the private key non-extractable. Read the key store document before choosing `shareWithLegacyApps`.
 - A device that its root removed needs a new DID, which changes the identity in every app of the origin. Call `pairAsNewDevice` only after the person agreed; `<mist-device-status>` asks when `pairAsNew` is set.
+- `ensureSharedDidIdentity` and `ensureSharedDidSigner` throw `DidKeyStoreError` when an existing DID cannot be read. Never answer that by creating another DID without asking the person.
+- `renewSharedDid` replaces the shared DID in every app of the origin. Read [the consent it needs](docs/identity-key-store.md#renewing-the-shared-did) first.
 - The identity persisted by `ensureSharedDidIdentity` contains the private key. Never put it, or its CID, on the bus or the wire.
 - Storage keys and wire formats follow the tik-choco protocol data contracts and are never renamed.
 

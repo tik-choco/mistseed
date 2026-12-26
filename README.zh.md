@@ -144,13 +144,15 @@ const createNode = createSharedNodeScope(id => {
 
 ## `./identity`
 
-`ensureSharedDidIdentity({ app, backend?, storage?, legacyKeys? })` 在提供后端时先解析共享 CID 记录，再查找应用自身的镜像和旧版键，最后才生成 DID。它会尽力持久化结果，并写入镜像。没有后端时，仅在本地解析。`legacyKeys` 替换默认迁移列表，而非应用自身的镜像。`getStoredDidIdentity({ app, storage? })` 同步读取该镜像；可选的 storage 是实现 `getItem`/`setItem` 的对象。
+`ensureSharedDidIdentity({ app, backend?, storage?, legacyKeys?, allowReplacement? })` 在提供后端时先解析共享 CID 记录，再查找应用自身的镜像和旧版键，最后才生成 DID。它会尽力持久化结果，并写入镜像。没有后端时，仅在本地解析。如果共享记录存在但无法读取，且没有可替代的镜像，则抛出 `DidKeyStoreError`（`KEY_STORE_UNAVAILABLE`：稍后重试；`KEY_MISSING`：未找到），而不会生成另一个 DID。只有在用户同意失去原 DID 后才能传入 `allowReplacement: true`。`legacyKeys` 替换默认迁移列表，而非应用自身的镜像。`getStoredDidIdentity({ app, storage? })` 同步读取该镜像；可选的 storage 是实现 `getItem`/`setItem` 的对象。
 
 `ensureSharedDidSigner({ app, shareWithLegacyApps, backend?, ... })` 解析同一个 DID，但将私钥作为不可导出的密钥保存在 IndexedDB 中，并返回 `{ identity, signer, persisted }`。凡是接受 `DidSigner` 的地方都可以传入 `signer`。在同源的所有应用都改用此函数之前，请设置 `shareWithLegacyApps: true`；设为 `false` 时，绝不会在 IndexedDB 之外写入私钥。它不会悄悄创建另一个 DID，而是抛出 `DidKeyStoreError`（`KEY_STORE_UNAVAILABLE`、`KEY_MISSING`）。`getStoredPublicDid({ app, storage? })` 同步读取公开身份信息。详见[密钥存储与迁移步骤](docs/identity-key-store.md)。
 
 `await nodeStorageBackend()` 将记录保存在本设备 mistlib 的键值存储中，共享节点不可用时返回 `undefined`。peer 无法读取该存储。早期版本用 `storage_add` 保存的记录会移到这里，原有的块会被删除，且不会向 peer 查询。记录包含私钥：不要把它传给 `storage_add`，也不要把它的 CID 或内容放到通知总线或网络上。它只接受这条记录；个人资料等其他数据请由应用自行调用 `storage_add` 保存。
 
 `pairWithDevice({ code, leaf, app, use?, timeoutMs?, createNode? })` 与持有根密钥的设备配对（例如 `mistl key pair`），验证 `leaf` 的 [Grant](docs/auth.md)，保存并返回。`use` 为请求的用途，默认为 `chat`、`profile`、`ai` 和 `escrow`。`createNode` 默认为 `createSharedMistaiNode`。`pairWithMistl` 是别名。`pairingError(error)` 将失败映射为 `"code" | "timeout" | "rejected" | "network" | "failed"`。
+
+`sharedDidRenewal({ did, backend })` 返回是否应向用户提供更换共享 DID 密钥的选项（`ask`）；`postponeSharedDidRenewal({ did })` 让同源的所有应用在 7 天内不再询问；`renewSharedDid({ app, did, agreed: true, backend, signal? })` 在同源的所有应用中替换 DID。目前尚无版本提供此选项。[详情](docs/identity-key-store.md#renewing-the-shared-did)。
 
 `pairAsNewDevice({ code, leaf, app, store, agreed: true, shareWithLegacyApps, backend?, signal?, ... })` 用于已被 root 移除的设备。它以新 DID 配对，成功后在同源的所有应用中替换 `leaf`，并返回新的 `SharedDidSigner`；失败时不做任何更改。只有在用户同意此更改后才能传入 `agreed: true`。[详情](docs/auth.md#using-a-removed-device-again)。
 

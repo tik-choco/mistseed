@@ -1,12 +1,12 @@
 import { createDidIdentity, parseStoredDidIdentity, requestGrants, type DidIdentity, type RequestGrantsOptions } from "./identity/index.js";
 import { assertAppName } from "./app-name.js";
-import { DEFAULT_LEGACY_KEYS, MIRROR_SUFFIX, SHARED_IDENTITY_CID_KEY, SHARED_IDENTITY_KV_KEY, SHARED_IDENTITY_KV_POINTER, mirrorKey, safeLocalStorage, type JsonStorage, type SharedStorageBackend } from "./identity-storage.js";
+import { DEFAULT_LEGACY_KEYS, MIRROR_SUFFIX, PUBLIC_SUFFIX, SHARED_IDENTITY_CID_KEY, SHARED_IDENTITY_KV_KEY, SHARED_IDENTITY_KV_POINTER, mirrorKey, safeLocalStorage, storageKeys, type JsonStorage, type SharedStorageBackend } from "./identity-storage.js";
 import { deleteLocalFile, readLocalFile } from "./local-blocks.js";
 import type { GrantV1 } from "./auth/grant.js";
 import { saveGrants } from "./auth/grant-store.js";
 import { deviceStatus } from "./auth/device.js";
 import type { StateStore } from "./auth/state.js";
-import { replaceSharedDid, type ReplaceSharedDidOptions, type SharedDidSigner } from "./identity-signer.js";
+import { DidKeyStoreError, getStoredPublicDid, replaceSharedDid, resumeReplacement, type ReplaceSharedDidOptions, type SharedDidSigner } from "./identity-signer.js";
 import { createSharedMistaiNode } from "./mistai-node.js";
 import { ensureNode, networkEnabled } from "./node.js";
 
@@ -16,11 +16,16 @@ export { DEFAULT_LEGACY_KEYS, SHARED_IDENTITY_CID_KEY, type JsonStorage, type Sh
 export { DID_KEY_DB, DidKeyStoreError, ensureSharedDidSigner, getStoredPublicDid, SHARED_PUBLIC_DID_KEY,
   type DidKeyStoreErrorCode, type SharedDidSigner, type SharedDidSignerOptions } from "./identity-signer.js";
 
+export { postponeSharedDidRenewal, renewSharedDid, sharedDidRenewal,
+  type RenewSharedDidOptions, type SharedDidRenewal, type SharedDidRenewalOptions } from "./identity-renewal.js";
+
 export interface StoredIdentityOptions { app: string; storage?: JsonStorage }
 export interface SharedIdentityOptions extends StoredIdentityOptions {
   backend?: SharedStorageBackend;
   /** Replaces the default migration list; the app's own mirror is always checked first. */
   legacyKeys?: readonly string[];
+  /** Creates a new DID instead of throwing `KEY_MISSING`. Pass it only after the user accepts losing the old DID. */
+  allowReplacement?: boolean;
 }
 
 const encoder = new TextEncoder(), decoder = new TextDecoder();
@@ -33,30 +38,55 @@ function writeMirror(storage: JsonStorage | undefined, key: string, identity: Di
   try { storage?.setItem(key, JSON.stringify(identity)); } catch { /* best effort */ }
 }
 
+function writePointer(storage: JsonStorage, pointer: string): void {
+  try { storage.setItem(SHARED_IDENTITY_CID_KEY, pointer); } catch { /* best effort */ }
+}
+
 export function getStoredDidIdentity({ app, storage = safeLocalStorage() }: StoredIdentityOptions): DidIdentity | undefined {
   assertAppName(app);
   return readIdentity(storage, mirrorKey(app));
 }
 
-/** Shared CID first, then the app mirror and legacy keys, then a fresh DID. */
-export async function ensureSharedDidIdentity({ app, backend, storage = safeLocalStorage(), legacyKeys = DEFAULT_LEGACY_KEYS }: SharedIdentityOptions): Promise<DidIdentity> {
+/**
+ * Shared record first, then the app mirror and legacy keys. A fresh DID only when nothing records an earlier one: throws
+ * `DidKeyStoreError` when a record exists but cannot be read and no mirror stands in.
+ */
+export async function ensureSharedDidIdentity({ app, backend, storage = safeLocalStorage(), legacyKeys = DEFAULT_LEGACY_KEYS, allowReplacement = false }: SharedIdentityOptions): Promise<DidIdentity> {
   assertAppName(app);
   const mirror = mirrorKey(app);
-  if (backend && storage) {
+  await resumeReplacement({ backend, storage, legacyKeys });
+  let pointer: string | undefined, blocked = false, unreadable = false;
+  try { pointer = storage?.getItem(SHARED_IDENTITY_CID_KEY)?.trim(); } catch { blocked = true; }
+  if (backend && storage && !blocked) {
     try {
-      const cid = storage.getItem(SHARED_IDENTITY_CID_KEY)?.trim();
-      const bytes = cid ? await backend.retrieve(cid) : undefined;
+      // Without a pointer the entry may still be there, and storing another key would overwrite it.
+      const bytes = await backend.retrieve(pointer || SHARED_IDENTITY_KV_POINTER);
       const existing = bytes && parseStoredDidIdentity(decoder.decode(bytes));
-      if (existing) { writeMirror(storage, mirror, existing); return existing; }
-    } catch { /* try local migration instead */ }
+      if (existing) {
+        const json = JSON.stringify(existing);
+        if (storage.getItem(mirror) !== json) {
+          writeMirror(storage, mirror, existing);
+          // The DID may have been replaced since the read. A replacement changes this record before it looks at the mirrors.
+          const now = await backend.retrieve(storage.getItem(SHARED_IDENTITY_CID_KEY)?.trim() || SHARED_IDENTITY_KV_POINTER).catch(() => undefined);
+          const latest = now && parseStoredDidIdentity(decoder.decode(now));
+          if (latest && latest.did !== existing.did) { writeMirror(storage, mirror, latest); return latest; }
+        }
+        if (!pointer) writePointer(storage, SHARED_IDENTITY_KV_POINTER);
+        return existing;
+      }
+    } catch { unreadable = true; }
   }
   let identity: DidIdentity | undefined;
   for (const key of new Set([mirror, ...legacyKeys])) {
     identity = readIdentity(storage, key);
     if (identity) break;
   }
+  if (!identity && !allowReplacement) {
+    if (unreadable) throw new DidKeyStoreError("KEY_STORE_UNAVAILABLE", "The shared DID record could not be read");
+    if (pointer) throw new DidKeyStoreError("KEY_MISSING", "The private key of the recorded DID was not found");
+  }
   identity ??= await createDidIdentity();
-  if (backend && storage) {
+  if (backend && storage && !blocked && (!unreadable || allowReplacement)) {
     try {
       const cid = await backend.store(encoder.encode(JSON.stringify(identity)));
       storage.setItem(SHARED_IDENTITY_CID_KEY, cid);
@@ -71,10 +101,10 @@ export interface NodeStorageOptions {
   retrieve?: SharedStorageBackend["retrieve"];
 }
 
-/** Whether an app's plaintext mirror on this origin still holds `did`. */
-function mirrored(storage: Storage, did: string): boolean {
-  return Array.from({ length: storage.length }, (_, i) => storage.key(i) ?? "")
-    .some(key => key.endsWith(MIRROR_SUFFIX) && readIdentity(storage, key)?.did === did);
+/** Whether an app on this origin still uses `did`: its mirror, or the public record of an app without one, holds it. */
+function inUse(storage: Storage, did: string): boolean {
+  return storageKeys(storage).some(key => key.endsWith(MIRROR_SUFFIX) ? readIdentity(storage, key)?.did === did
+    : key.endsWith(PUBLIC_SUFFIX) && getStoredPublicDid({ app: key.slice(0, -PUBLIC_SUFFIX.length), storage })?.did === did);
 }
 
 /**
@@ -83,6 +113,8 @@ function mirrored(storage: Storage, did: string): boolean {
  *
  * Earlier versions, and apps that still use them, keep the record in content-addressed storage. Such a record is read from this
  * device, moved, and its blocks are deleted: on this call, or when `retrieve` gets its CID.
+ *
+ * `retrieve` resolves to undefined only when there is no record. A failed read rejects.
  */
 export async function nodeStorageBackend(_options: NodeStorageOptions = {}): Promise<SharedStorageBackend | undefined> {
   if (!networkEnabled()) return undefined;
@@ -108,8 +140,8 @@ export async function nodeStorageBackend(_options: NodeStorageOptions = {}): Pro
       if (pointerNow() !== cid) return bytes;
       const storage = safeLocalStorage() as Storage, kept = await saved(), before = parse(kept);
       // An app that could not read the entry may have published a DID of its own. The earlier DID stays while an app here uses it;
-      // after `pairAsNewDevice` no mirror holds it any more.
-      const keep = before && before.did !== old.did && mirrored(storage, before.did);
+      // after `pairAsNewDevice` or `renewSharedDid` no app holds it any more.
+      const keep = before && before.did !== old.did && inUse(storage, before.did);
       if (!keep) await store(bytes);
       const chosen = keep ? before : old, result = keep ? kept : bytes;
       // Delete the blocks only when the copy can be read back and the pointer leads to it.
@@ -121,14 +153,12 @@ export async function nodeStorageBackend(_options: NodeStorageOptions = {}): Pro
     };
     const retrieve = async (pointer: string) => {
       const current = pointerNow() === pointer;
-      try {
-        await ensureNode();
-        return await (pointer === SHARED_IDENTITY_KV_POINTER ? saved() : move(pointer, current));
-      } catch { return undefined; }
+      await ensureNode();
+      return pointer === SHARED_IDENTITY_KV_POINTER ? saved() : move(pointer, current);
     };
     // ensureSharedDidSigner does not read the shared record once its key is in IndexedDB.
     const pointer = pointerNow();
-    if (pointer && pointer !== SHARED_IDENTITY_KV_POINTER) await retrieve(pointer);
+    if (pointer && pointer !== SHARED_IDENTITY_KV_POINTER) await retrieve(pointer).catch(() => undefined); // tried again on the next read
     return { store, retrieve };
   } catch { return undefined; }
 }

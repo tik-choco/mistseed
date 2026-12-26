@@ -4,11 +4,20 @@ const CID = /^baf[a-z2-7]{20,80}$/;
 /** A CIDv1 of raw bytes with SHA-256, as a manifest lists its chunks. */
 const CHUNK_CID = /bafkrei[a-z2-7]{52}/g;
 
+/** Undefined only when there is no such entry. A failed read throws, so that nobody takes it for an empty store. */
+async function found<T>(entry: Promise<T>): Promise<T | undefined> {
+  try { return await entry; } catch (error) {
+    if ((error as Error | undefined)?.name === "NotFoundError") return undefined;
+    throw error;
+  }
+}
 async function openBlocks(): Promise<FileSystemDirectoryHandle | undefined> {
-  try { return await (await navigator.storage.getDirectory()).getDirectoryHandle(BLOCK_DIR); } catch { return undefined; }
+  const storage = globalThis.navigator?.storage;
+  return storage?.getDirectory && found((await storage.getDirectory()).getDirectoryHandle(BLOCK_DIR));
 }
 async function readBlock(dir: FileSystemDirectoryHandle, cid: string): Promise<Uint8Array | undefined> {
-  try { return new Uint8Array(await (await (await dir.getFileHandle(cid)).getFile()).arrayBuffer()); } catch { return undefined; }
+  const file = await found(dir.getFileHandle(cid));
+  return file && new Uint8Array(await (await file.getFile()).arrayBuffer());
 }
 /** Only for small files: the only chunk that the manifest `cid` lists. */
 async function findChunk(dir: FileSystemDirectoryHandle, cid: string): Promise<string | undefined> {
