@@ -32,7 +32,7 @@ English · [日本語](README.ja.md) · [简体中文](README.zh.md)
 ## Install
 
 ```sh
-npm install --save-exact @tik-choco/mistseed@0.4.3
+npm install --save-exact @tik-choco/mistseed@0.4.4
 ```
 
 This one package is all an app installs. It brings mistlib, mistai, mistvault, mistsign and mistlib-mcp at fixed versions and exports them under `@tik-choco/mistseed/...`; see [Bundled libraries](#bundled-libraries). The bundled MistLib engine is 0.8.0-beta.6, the engine of the hosted MistLib demos; every peer in a room must load the same engine version.

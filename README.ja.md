@@ -32,7 +32,7 @@
 ## 導入
 
 ```sh
-npm install --save-exact @tik-choco/mistseed@0.4.3
+npm install --save-exact @tik-choco/mistseed@0.4.4
 ```
 
 アプリに入れるパッケージはこれ 1 つでよい。mistlib、mistai、mistvault、mistsign、mistlib-mcp も固定した版で一緒に入り、`@tik-choco/mistseed/...` から import できる（[同梱ライブラリ](#同梱ライブラリ)）。同梱する MistLib エンジンは 0.8.0-beta.6 で、公開中の MistLib デモと同じである。同じルームのピアはすべて同じエンジン版を読み込む必要がある。

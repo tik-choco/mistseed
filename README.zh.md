@@ -32,7 +32,7 @@
 ## 安装
 
 ```sh
-npm install --save-exact @tik-choco/mistseed@0.4.3
+npm install --save-exact @tik-choco/mistseed@0.4.4
 ```
 
 应用只需安装这一个包。mistlib、mistai、mistvault、mistsign 和 mistlib-mcp 会以固定版本一起安装，并可从 `@tik-choco/mistseed/...` 导入（见[内置库](#内置库)）。内置的 MistLib 引擎为 0.8.0-beta.6，与公开的 MistLib 演示相同；同一房间内的所有对等端必须加载相同的引擎版本。
