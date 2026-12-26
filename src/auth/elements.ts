@@ -8,6 +8,7 @@ import type { AuthRoom } from "./room.js";
 export type AuthLocale = "en" | "ja" | "zh";
 const TEXT = {
   en: {
+    pending: "Waiting for approval in mistl", denied: "Tunnel request declined",
     until: "Until {date}", expired: "Reconnection needed", revoked: "This device was removed", reconnect: "Reconnect", reconnecting: "Reconnecting…",
     code: "Pairing code", pair: "Connect", pairing: "Connecting…", close: "Close", unconfirmed: "{name} (unconfirmed)",
     removed_title: "Connect under a new identity", removed_why: "This device was removed, so it can no longer be used under its current identity (DID).",
@@ -17,6 +18,7 @@ const TEXT = {
     error_code: "Check the code", error_timeout: "No answer", error_rejected: "Refused", error_network: "No network", error_failed: "Could not connect",
   },
   ja: {
+    pending: "mistl での承認待ち", denied: "トンネルの再開が拒否されました",
     until: "{date} まで", expired: "再接続が必要", revoked: "この端末は解除されました", reconnect: "つなぎ直す", reconnecting: "接続中…",
     code: "ペアリングコード", pair: "接続", pairing: "接続中…", close: "閉じる", unconfirmed: "{name}（未確認）",
     removed_title: "新しい名義でつなぎ直す", removed_why: "この端末は解除されたため、今の名義（DID）では使えません。",
@@ -26,6 +28,7 @@ const TEXT = {
     error_code: "コードを確認してください", error_timeout: "応答がありません", error_rejected: "拒否されました", error_network: "ネットワークに接続できません", error_failed: "接続できませんでした",
   },
   zh: {
+    pending: "正在等待 mistl 批准", denied: "隧道重开请求已被拒绝",
     until: "有效期至 {date}", expired: "需要重新连接", revoked: "此设备已被移除", reconnect: "重新连接", reconnecting: "正在连接…",
     code: "配对码", pair: "连接", pairing: "正在连接…", close: "关闭", unconfirmed: "{name}（未确认）",
     removed_title: "以新身份重新连接", removed_why: "此设备已被移除，无法再以当前身份（DID）使用。",
@@ -288,7 +291,8 @@ export class MistDeviceStatusElement extends MistElement {
     this.#busy = false;
     this.render();
     if (back || !this.isConnected || source !== this.#source || !this.#dialog || this.#dialog.open) return;
-    const { state } = source.status();
+    const { state, reopen } = source.status();
+    if (reopen === "denied" || reopen === "pending") return;
     if (!this.#pair || (state !== "expired" && state !== "replaced")) return;
     this.#dialog.showModal();
     this.#pairing.focus();
@@ -311,11 +315,12 @@ export class MistDeviceStatusElement extends MistElement {
     if (this.#consent.hidden) for (const name of ["aria-labelledby", "aria-describedby"]) this.#dialog.removeAttribute(name);
     else { this.#dialog.setAttribute("aria-labelledby", "title"); this.#dialog.setAttribute("aria-describedby", "consent"); }
     this.#button.textContent = this.#replaced ? text.reload : this.#busy ? text.reconnecting : text.reconnect;
-    this.#button.disabled = this.#busy;
+    this.#button.disabled = this.#busy || status.reopen === "pending";
 
     const broken = status.state === "expired" || status.state === "replaced";
     const button = broken || this.#replaced || (revoked && !!pairAsNew);
-    const label = this.#replaced ? text.reload_needed : broken ? text.expired : revoked ? text.revoked : status.state === "expiring" ? text.until.replace("{date}", () =>
+    const label = this.#replaced ? text.reload_needed : status.reopen === "pending" ? text.pending : status.reopen === "denied" ? text.denied :
+      broken ? text.expired : revoked ? text.revoked : status.state === "expiring" ? text.until.replace("{date}", () =>
       new Intl.DateTimeFormat(locale || localeOf(null), { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }).format(status.exp)) : "";
     const shown = `${status.state}\n${button}\n${label}`;
     if (shown === this.#shown) return; // keeps the focus on the button

@@ -119,6 +119,154 @@ describe("createAuthRoom", () => {
     expect(a.room.status().state).toBe("active");
   });
 
+  describe("reopening a tunnel", () => {
+    const scope = { aud: phone.did, use: "tunnel", rel: "device", act: ["connect"], res: "dummy/*",
+      to: [bob.did], lim: { period: "day", max_requests: 4 } } as const;
+    const tunnel = (nbf: number) => issueGrant(alice, { ...scope, nbf });
+    const requests = () => net.sent.filter(m => m.from === phone.did && m.text.includes("mist-reopen"));
+    async function setup(days = 1) {
+      const old = await tunnel(start);
+      saveGrants([old], start);
+      now = old.exp + days * DAY;
+      const a = await join(phone, { uses: ["tunnel"] }), root = await mistl();
+      root.enter();
+      await net.settle();
+      const reply = (state: string, from = root) => from.sessions.send(a.node, "capability",
+        bytes(JSON.stringify({ t: "mist-reopen", type: "result", use: "tunnel", v: 1, state })));
+      return { ...a, old, root, reply };
+    }
+
+    it("asks once at the 30-day boundary, waits for its root and accepts a signed narrower grant", async () => {
+      const { room, node, root, reply } = await setup(30), stranger = await mistl(mallory);
+      stranger.enter();
+      expect(requests()).toHaveLength(0);
+      const back = room.reconnect(), again = room.reconnect();
+      expect(requests()).toEqual([{ from: phone.did, to: alice.did, purpose: "capability",
+        text: '{"t":"mist-reopen","type":"request","use":"tunnel","v":1}' }]);
+      reply("denied", stranger);
+      reply("approved");
+      await net.settle();
+      expect(room.status().reopen).toBeUndefined();
+      reply("pending");
+      await net.settle();
+      expect(room.status()).toMatchObject({ state: "expired", restore: "confirm", reopen: "pending" });
+      const grant = await issueGrant(alice, { ...scope, res: "dummy/one", nbf: now });
+      root.give(node, grant);
+      expect(await Promise.all([back, again])).toEqual([true, true]);
+      expect(room.status().state).toBe("active");
+      expect(room.status().reopen).toBeUndefined();
+      expect(readSavedGrants()).toContainEqual(grant);
+    });
+
+    it("rejects wider actions, resources, recipients and limits, and requires a valid signature", async () => {
+      const { room, node, root, reply, old } = await setup();
+      const back = room.reconnect({ timeoutMs: 2000 });
+      reply("pending");
+      const valid = await tunnel(now);
+      root.give(node, ...await Promise.all([
+        issueGrant(alice, { ...scope, nbf: now, act: ["connect", "stdio"] }),
+        issueGrant(alice, { ...scope, nbf: now, res: "*" }),
+        issueGrant(alice, { ...scope, nbf: now, to: undefined }),
+        issueGrant(alice, { ...scope, nbf: now, lim: { period: "day", max_requests: 5 } }),
+        issueGrant(alice, { ...scope, nbf: now, lim: undefined }),
+      ]), { ...valid, sig: old.sig });
+      await net.settle();
+      expect(readSavedGrants()).toEqual([old]);
+      expect(room.status().reopen).toBe("pending");
+      root.give(node, valid);
+      expect(await back).toBe(true);
+      expect(readSavedGrants()).toEqual([valid]);
+    });
+
+    it.each(["denied", "unavailable"])("ends the wait on %s and ignores late replies", async state => {
+      const { room, node, root, reply, old } = await setup();
+      const back = room.reconnect();
+      reply("pending");
+      reply(state);
+      expect(await back).toBe(false);
+      reply("pending");
+      root.give(node, await tunnel(now));
+      await net.settle();
+      expect(room.status()).toMatchObject({ state: "expired", reopen: state });
+      expect(readSavedGrants()).toEqual([old]);
+    });
+
+    it.each(["grant", "device", "31 days"])("does not request or accept restoration after %s", async why => {
+      const { room, node, root, old } = await setup(why === "31 days" ? 31 : 1);
+      if (why !== "31 days") {
+        root.tell(node, await issueState(alice, undefined, why === "grant"
+          ? { revokeGrants: [{ id: old.id }] } : { revokeDevices: [{ did: phone.did }] }, now));
+        await net.settle();
+      }
+      const back = room.reconnect({ timeoutMs: 80 });
+      root.give(node, await tunnel(now));
+      await net.settle();
+      expect(await back).toBe(false);
+      expect(requests()).toHaveLength(0);
+      expect(readSavedGrants()).toEqual([old]);
+    });
+
+    it("keeps approval visible when an earlier chat expiry is renewed first", async () => {
+      saveGrants([await device(phone.did), await tunnel(start + 14 * DAY)], start);
+      now = start + 16 * DAY;
+      const { room, node } = await join(phone, { uses: ["chat", "tunnel"] }), root = await mistl();
+      root.enter();
+      const back = room.reconnect();
+      root.sessions.send(node, "capability", bytes('{"state":"pending","t":"mist-reopen","type":"result","use":"tunnel","v":1}'));
+      root.give(node, await device(phone.did, "chat", now));
+      await net.settle();
+      expect(room.status()).toMatchObject({ uses: ["tunnel"], reopen: "pending" });
+      root.give(node, await tunnel(now));
+      expect(await back).toBe(true);
+      expect(requests()).toHaveLength(1);
+    });
+
+    it("extends the default wait once on pending and clears it on timeout", async () => {
+      const { room, reply } = await setup();
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+      try {
+        const back = room.reconnect();
+        reply("pending");
+        await vi.advanceTimersByTimeAsync(100_000);
+        expect(room.status().reopen).toBe("pending");
+        reply("pending");
+        await vi.advanceTimersByTimeAsync(20_000);
+        expect(await back).toBe(false);
+        expect(room.status().reopen).toBeUndefined();
+        const retry = room.reconnect({ timeoutMs: 500 });
+        reply("pending");
+        await vi.advanceTimersByTimeAsync(500);
+        expect(await retry).toBe(false);
+        expect(requests()).toHaveLength(2);
+      } finally { vi.useRealTimers(); }
+    });
+
+    it("waits for the authenticated session and stops when the root leaves", async () => {
+      saveGrants([await tunnel(start)], start);
+      now += 2 * DAY;
+      const { room } = await join(phone, { uses: ["tunnel"] });
+      const root = await mistl();
+      const back = room.reconnect();
+      root.enter();
+      await net.settle();
+      expect(requests()).toHaveLength(1);
+      root.leave();
+      expect(await back).toBe(false);
+    });
+
+    it("rechecks revocation while approval is pending", async () => {
+      const { room, node, root, reply, old } = await setup();
+      const back = room.reconnect();
+      reply("pending");
+      root.tell(node, await issueState(alice, undefined, { revokeGrants: [{ id: old.id }] }, now));
+      root.give(node, await tunnel(now));
+      expect(await back).toBe(false);
+      await net.settle();
+      expect(room.status()).toMatchObject({ state: "expired", restore: "pair" });
+      expect(readSavedGrants()).toEqual([old]);
+    });
+  });
+
   it("lets a removal win over a renewal", async () => {
     saveGrants([await device(phone.did)], now);
     const a = await join(phone), root = await mistl();

@@ -189,7 +189,7 @@ status.source = auth;
 status.pair = code => pairWithDevice({ code, leaf: myDid, app: "my-app" });
 ```
 
-- `createAuthRoom(options)` は 1 つの部屋をまとめてつなぐ。Grant の提示と保存、失効の交換を行い、アプリのメッセージより先に検証を済ませる。`peer(node)` で `person` と `can(use)`、`status()` でこの端末がまだ本人の端末として扱われるかが分かり、`reconnect()` は root を探し直す。`sessions` には [`RoomSessions`](docs/auth.md#what-the-session-library-supplies) を渡す。mistseed には含まれない。
+- `createAuthRoom(options)` は 1 つの部屋をまとめてつなぐ。Grant の提示と保存、失効の交換を行い、アプリのメッセージより先に検証を済ませる。`peer(node)` で `person` と `can(use)`、`status()` でこの端末がまだ本人の端末として扱われるかが分かり、`reconnect()` は root を探し直す。期限切れの `tunnel` が `restore: "confirm"` なら mistl に再開を頼み、`status().reopen` で返答を確認できる。`sessions` には [`RoomSessions`](docs/auth.md#what-the-session-library-supplies) を渡す。mistseed には含まれない。
 - `openAuthState()` は、オリジンの状態記録を IndexedDB に保存する。読めないときは、空の状態で始めずに `AuthError` を投げる。
 - `peer.unconfirmed` は、Grant の期限が切れた端末が、最後に誰の端末だったかを示す。表示専用。`./auth/elements` の `peerLabel(peer, nameOf, locale?)` は、名前に「未確認」を付けて返す。
 - `deviceStatus(leaf, { uses?, store?, rootReachable? })` は、部屋が無くても状態を返す。値は `none`、`active`、`expiring`、`expired`、`revoked`、`replaced`。

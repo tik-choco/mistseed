@@ -1,23 +1,22 @@
 import { describe, expect, it } from "vitest";
 import { AuthError, createAuthGossip, StateStore } from "../auth/index.js";
 import { stateDigest } from "../auth/state.js";
-import { parseAuthMessage, type AuthMessage, type HaveEntry } from "../auth/message.js";
+import { parseAuthMessage, parseReopenMessage, REOPEN_REQUEST, type AuthMessage, type HaveEntry } from "../auth/message.js";
 import type { StateV1 } from "../auth/index.js";
 import { loadVectors } from "./auth-vectors.js";
 
-type ParseCase = { id: string; kind: "parse"; input: { message: string; padTo?: number }; expected: unknown };
+type ParseCase = { id: string; kind: "parse" | "reopen"; input: { message: string; padTo?: number }; expected: unknown };
 type ExchangeCase = {
   id: string; kind: "exchange"; expected: unknown;
   input: { knownRoots: string[]; sharedRoots: string[]; now: number; records: string[]; message: string | null };
 };
 type TakeoverCase = { id: string; kind: "takeover"; expected: unknown; input: { knownRoots: string[]; now: number; records: string[]; peer: string } };
-/** The request to reopen `tunnel`, which mistseed does not send or answer yet. */
-type ReopenCase = { id: string; kind: "reopen" };
-const { cases } = loadVectors<{ cases: (ParseCase | ExchangeCase | TakeoverCase | ReopenCase)[] }>("auth-message-v1.json");
+const { cases } = loadVectors<{ cases: (ParseCase | ExchangeCase | TakeoverCase)[] }>("auth-message-v1.json");
 const PEER = "did:key:z6Mko9hTggMwjSTEaJaPUfE6tqcy2xvU6BnNq3e3o8qVBiyH";
 
-function parse(message: string | Uint8Array): unknown {
+function parse(message: string | Uint8Array, kind: ParseCase["kind"] = "parse"): unknown {
   try {
+    if (kind === "reopen") return { accepted: true, ...parseReopenMessage(message) };
     const read = parseAuthMessage(message);
     const items = read.type === "have" ? read.states : read.type === "want" ? read.roots : read.type === "state" ? read.records : read.grants;
     return { accepted: true, type: read.type, count: items.length };
@@ -75,12 +74,13 @@ async function takeover({ knownRoots, now, records, peer }: TakeoverCase["input"
 }
 
 describe("auth-message-v1.json", () => {
-  it.each(cases.filter(c => c.kind === "parse"))("parse $id", ({ input: { message, padTo = 0 }, expected }) => {
+  it.each(cases.filter((c): c is ParseCase => c.kind === "parse" || c.kind === "reopen"))("$kind $id", ({ id, kind, input: { message, padTo = 0 }, expected }) => {
     const bytes = new TextEncoder().encode(message);
     const padded = new Uint8Array(Math.max(bytes.length, padTo)).fill(0x20);
     padded.set(bytes);
-    expect(parse(padded)).toEqual(expected);
-    expect(parse(new TextDecoder().decode(padded))).toEqual(expected);
+    if (id === "reopen-request") expect(JSON.stringify(REOPEN_REQUEST)).toBe(message);
+    expect(parse(padded, kind)).toEqual(expected);
+    expect(parse(new TextDecoder().decode(padded), kind)).toEqual(expected);
   });
 
   it.each(cases.filter(c => c.kind === "exchange"))("exchange $id", async ({ input, expected }) => {
@@ -92,7 +92,7 @@ describe("auth-message-v1.json", () => {
     expect(await takeover(input, true)).toEqual(expected);
   });
 
-  it("runs every case but `reopen`", () => expect(cases.every(c => ["parse", "exchange", "takeover", "reopen"].includes(c.kind))).toBe(true));
+  it("runs every case", () => expect(cases.every(c => ["parse", "exchange", "takeover", "reopen"].includes(c.kind))).toBe(true));
 
   it("counts bytes, not characters, and takes only a string as type", () => {
     const text = JSON.stringify({ t: "mist-auth", v: 1, type: "grant", grants: ["あ".repeat(200_000)] });

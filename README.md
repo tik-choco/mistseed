@@ -196,7 +196,7 @@ status.source = auth;
 status.pair = code => pairWithDevice({ code, leaf: myDid, app: "my-app" });
 ```
 
-- `createAuthRoom(options)` wires one room up: it presents and saves grants, exchanges revocations and orders the checks before your messages. `peer(node)` tells `person` and `can(use)`, `status()` whether this device still counts as its person's, and `reconnect()` looks for the root again. `sessions` is a [`RoomSessions`](docs/auth.md#what-the-session-library-supplies), which mistseed does not provide.
+- `createAuthRoom(options)` wires one room up: it presents and saves grants, exchanges revocations and orders the checks before your messages. `peer(node)` tells `person` and `can(use)`, `status()` whether this device still counts as its person's, and `reconnect()` looks for the root again. For an expired `tunnel` with `restore: "confirm"`, it requests approval in mistl. `status().reopen` reports the reply. `sessions` is a [`RoomSessions`](docs/auth.md#what-the-session-library-supplies), which mistseed does not provide.
 - `openAuthState()` keeps the state records of the origin in IndexedDB. It throws `AuthError` rather than starting empty.
 - `peer.unconfirmed` is the person a device last acted for, once its grant has expired. It is for display only; `peerLabel(peer, nameOf, locale?)` from `./auth/elements` writes the name with the mark.
 - `deviceStatus(leaf, { uses?, store?, rootReachable? })` tells the state without a room: `none`, `active`, `expiring`, `expired`, `revoked` or `replaced`.

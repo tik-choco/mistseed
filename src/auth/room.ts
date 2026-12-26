@@ -3,7 +3,8 @@ import { AuthError, check, isDid } from "./common.js";
 import { deviceStatus, rootOfDevice, type DeviceStatus } from "./device.js";
 import { createAuthGossip, type AuthLink } from "./gossip.js";
 import { readSavedGrants, saveGrants, subscribeGrants } from "./grant-store.js";
-import { checkGrant, type GrantPurpose, type GrantV1 } from "./grant.js";
+import { parseReopenMessage, REOPEN_REQUEST, type ReopenState } from "./message.js";
+import { checkGrant, grantScopeContains, GRANT_RESTORE_MS, GRANT_START_SKEW_MS, type GrantPurpose, type GrantV1 } from "./grant.js";
 import {
   createPeer, createPersonMemory, createSessionMemory, nodeIdsForDid,
   type Peer, type PeerPolicy, type PersonMemory, type SessionMemory, type SessionPurpose,
@@ -74,8 +75,8 @@ export interface AuthRoom {
   /** Calls back when a person, a permission or the status may have changed. */
   subscribe(cb: () => void): () => void;
   /**
-   * Looks for the root in this room and waits for it to renew the grants. False when it is not here or did not renew them
-   * in time: then offer pairing. A renewal that comes later still counts.
+   * Looks for the root and waits for new grants. For an expired tunnel with restore "confirm", requests
+   * approval once. See status().reopen for the reply. timeoutMs overrides both default waiting periods.
    */
   reconnect(options?: { timeoutMs?: number }): Promise<boolean>;
   close(): void;
@@ -83,6 +84,7 @@ export interface AuthRoom {
 
 const TICK_MS = 60_000;
 const RECONNECT_MS = 15_000;
+const APPROVAL_MS = 120_000;
 /** Messages waiting for the checks of earlier ones, per peer. */
 const MAX_WAITING = 1_024;
 /** Grants kept until the record of their issuer arrives, per peer. */
@@ -112,6 +114,13 @@ export function createAuthRoom(options: AuthRoomOptions): AuthRoom {
   const granted: GrantV1[] = [];
   const nodes = new Map<string, Node>(), listeners = new Set<() => void>();
   let closed = false;
+  type Reopen = {
+    root: string; node?: string; done: Promise<boolean>;
+    reply(state: ReopenState): void;
+    finish(ok: boolean): void;
+  };
+  let reopen: Reopen | undefined;
+  let lastReply: { root: string; exp?: number; state: ReopenState } | undefined;
 
   const failed = (error: unknown) => { if (options.onError) options.onError(error); else console.warn("mistseed: auth room", error); };
   function emit(): void { for (const cb of [...listeners]) try { cb(); } catch (error) { failed(error); } }
@@ -154,6 +163,19 @@ export function createAuthRoom(options: AuthRoomOptions): AuthRoom {
     saveGranted();
   }
 
+  // A capability session can renew an existing tunnel. Pairing establishes its initial scope.
+  async function acceptsTunnel(next: GrantV1): Promise<boolean> {
+    for (const old of readSavedGrants()) {
+      if (old.iss !== next.iss || old.aud !== self || old.rel !== "device" || old.par || !grantScopeContains(old, next)) continue;
+      if (!(await checkGrant(old)).signed[0]) continue;
+      const at = now(), record = store.get(next.iss);
+      if (closed || next.nbf > at + GRANT_START_SKEW_MS || next.exp <= at || record?.overflow || record?.evidence || record?.revokedGrants.has(next.id)) return false;
+      if (record?.revokedGrants.has(old.id) || at - old.exp > GRANT_RESTORE_MS) continue;
+      if (old.exp > at || (reopen?.root === next.iss && reopen.node && status().restore === "confirm")) return true;
+    }
+    return false;
+  }
+
   async function takeGrant(did: string, raw: string): Promise<void> {
     const { chain, signed } = await checkGrant(raw), first = chain[0]!;
     if (first.aud === did) {
@@ -174,6 +196,11 @@ export function createAuthRoom(options: AuthRoomOptions): AuthRoom {
     if (first.rel === "guest") { options.onGuestGrant?.(first); return; }
     // Anyone can name this device as theirs. Only a pairing, or the spare key of that root, decides whose it is.
     check(chain.length === 1, "untrusted-root");
+    if (first.use === "tunnel") {
+      check(await acceptsTunnel(first) && isRoot(did), "untrusted-root");
+      granted.push(first);
+      return;
+    }
     if (isRoot(did)) { granted.push(first); return; }
     if (!store.get(did)) for (const node of nodes.values()) if (node.linked === did) node.early = [...node.early, first].slice(-MAX_EARLY);
     throw new AuthError("untrusted-root");
@@ -223,6 +250,14 @@ export function createAuthRoom(options: AuthRoomOptions): AuthRoom {
     // In order, because a message may rely on the grant sent right before it.
     node.queue = node.queue.then(async () => {
       if (closed || nodes.get(id) !== node || sessions.did(id, purpose) !== did) return;
+      if (purpose === "capability" && reopen?.root === did && reopen.node === id && data.length <= 1024) {
+        let reply;
+        try { reply = parseReopenMessage(data); } catch (error) { if (!(error instanceof AuthError)) throw error; }
+        if (reply?.type === "result") {
+          reopen.reply(reply.state);
+          return;
+        }
+      }
       if (purpose === "capability") try { await node.link?.receive(data); } finally { saveGranted(); }
       else options.onMessage?.(node.peer, id, purpose, data);
     }).catch(failed).finally(() => { node.waiting--; });
@@ -248,38 +283,107 @@ export function createAuthRoom(options: AuthRoomOptions): AuthRoom {
     emit(); // expiry needs no message
   }, TICK_MS);
 
-  const rootReachable = () => {
+  const rootNode = (root: string) => [...nodes].find(([id, node]) => node.linked === root && sessions.did(id, "capability") === root)?.[0];
+  function status(): DeviceStatus {
     const root = rootOfDevice(self);
-    return root !== undefined && [...nodes].some(([id, node]) => node.linked === root && sessions.did(id, "capability") === root);
-  };
-  const status = () => deviceStatus(self, { uses, store, rootReachable: rootReachable(), now: now() });
+    const current = deviceStatus(self, { uses, store, rootReachable: !!root && rootNode(root) !== undefined, now: now() });
+    if (lastReply && current.restore === "confirm" && lastReply.root === root &&
+      (lastReply.state === "pending" || lastReply.exp === current.exp)) {
+      return { ...current, reopen: lastReply.state };
+    }
+    return current;
+  }
   function subscribe(cb: () => void): () => void { listeners.add(cb); return () => { listeners.delete(cb); }; }
+
+  function requestTunnel(root: string, timeoutMs?: number): Promise<boolean> {
+    if (reopen) return reopen.done;
+    let resolve!: (ok: boolean) => void;
+    const done = new Promise<boolean>(accept => { resolve = accept; });
+    const attempt: Reopen = { root, done, reply, finish };
+    reopen = attempt;
+    lastReply = undefined;
+    let timer = setTimeout(() => finish(false), timeoutMs ?? RECONNECT_MS);
+    const stop = subscribe(update);
+    function reply(state: ReopenState): void {
+      const current = status();
+      if (current.restore !== "confirm" || current.root !== root || lastReply?.state === state) return;
+      lastReply = { root, exp: current.exp, state };
+      if (state !== "pending") return finish(false);
+      if (timeoutMs === undefined) {
+        clearTimeout(timer);
+        timer = setTimeout(() => finish(false), APPROVAL_MS);
+      }
+      emit();
+    }
+    function finish(ok: boolean): void {
+      if (reopen !== attempt) return;
+      stop();
+      clearTimeout(timer);
+      reopen = undefined;
+      if (ok || lastReply?.state === "pending") lastReply = undefined;
+      resolve(ok);
+      emit();
+    }
+    function update(): void {
+      if (reopen !== attempt) return;
+      const current = status();
+      if (current.root !== root || closed) return finish(false);
+      if (current.state === "active" || current.state === "expiring") {
+        // Saving another purpose can also prune a tunnel that just passed the 30-day cutoff.
+        const tunnel = deviceStatus(self, { uses: ["tunnel"], store, rootReachable: true, now: now() });
+        return finish(tunnel.state === "active");
+      }
+      if (current.restore === "auto") return; // tunnel arrived first, still waiting for another purpose
+      if (current.restore !== "confirm") return finish(false);
+      if (attempt.node !== undefined) {
+        if (sessions.did(attempt.node, "capability") !== root) return finish(false);
+        return;
+      }
+      const id = rootNode(root);
+      if (id === undefined) return;
+      attempt.node = id;
+      try { sessions.send(id, "capability", new TextEncoder().encode(JSON.stringify(REOPEN_REQUEST))); }
+      catch { finish(false); }
+    }
+    update();
+    if (reopen === attempt && attempt.node === undefined) {
+      void nodeIdsForDid(root).then(async ({ legacy, k1 }) => {
+        if (reopen !== attempt) return;
+        await Promise.allSettled([legacy, k1].map(id => sessions.open(id, "capability")));
+        update();
+        if (attempt.node === undefined) finish(false);
+      }).catch(() => finish(false));
+    }
+    return done;
+  }
 
   return {
     peer: id => nodeOf(id).peer,
     send,
     requiresSession: (id, purpose) => memory.requires(id, purpose),
     status, subscribe,
-    async reconnect({ timeoutMs = RECONNECT_MS } = {}) {
-      const { root, state: before } = status();
+    async reconnect({ timeoutMs } = {}) {
+      const { root, state: before, restore } = status();
       if (!root || closed || before === "revoked" || before === "replaced") return false;
       if (before === "active") return true;
+      if (restore === "confirm") return requestTunnel(root, timeoutMs);
       const usable = () => { const { state } = status(); return state === "active" || state === "expiring"; };
       let stop = () => {}, timer: ReturnType<typeof setTimeout> | undefined;
       const renewed = new Promise<boolean>(resolve => {
         stop = subscribe(() => { if (usable()) resolve(true); });
-        timer = setTimeout(() => resolve(false), timeoutMs);
+        timer = setTimeout(() => resolve(false), timeoutMs ?? RECONNECT_MS);
       });
       try {
         const { legacy, k1 } = await nodeIdsForDid(root);
         const opened = Promise.allSettled([legacy, k1].map(id => sessions.open(id, "capability")));
-        const absent = opened.then(async results => results.some(r => r.status === "fulfilled") || rootReachable() ? await renewed : usable());
+        const absent = opened.then(async results => results.some(r => r.status === "fulfilled") || rootNode(root) !== undefined ? await renewed : usable());
         return await Promise.race([renewed, absent]);
       } finally { stop(); clearTimeout(timer); }
     },
     close() {
       if (closed) return;
       closed = true;
+      reopen?.finish(false);
       clearInterval(timer);
       for (const stop of stops) stop();
       for (const node of nodes.values()) { node.link?.close(); node.held = undefined; }

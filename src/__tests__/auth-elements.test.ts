@@ -142,3 +142,22 @@ it("aborts the replacement when the dialog is closed", async () => {
   await settle();
   expect([signal!.aborted, ui.error(), ui.text(), ui.button()?.textContent]).toEqual([true, "", "この端末は解除されました", "つなぎ直す"]);
 });
+
+it("shows pending tunnel approval without opening pairing, including on refusal", async () => {
+  const ui = mount(async () => undefined);
+  const tunnel = { ...expired, restore: "confirm", uses: ["tunnel"] } as const;
+  set(tunnel);
+  let finish!: (ok: boolean) => void;
+  reconnect.mockImplementation(() => new Promise(resolve => { finish = resolve; }));
+  ui.button()!.click();
+  set({ ...tunnel, reopen: "pending" });
+  expect(ui.text()).toBe("mistl での承認待ち");
+  expect(ui.button()?.disabled).toBe(true);
+  expect(ui.dialog.open).toBe(false);
+  set({ ...tunnel, reopen: "denied" });
+  finish(false);
+  await settle();
+  expect(ui.text()).toContain("拒否");
+  expect(ui.button()?.disabled).toBe(false);
+  expect(ui.dialog.open).toBe(false);
+});

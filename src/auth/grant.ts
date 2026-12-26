@@ -133,8 +133,12 @@ export function parseGrant(input: string | Uint8Array | GrantV1): GrantV1[] {
 }
 
 function attenuates(child: GrantV1, parent: GrantV1): boolean {
-  if (child.iss !== parent.aud || child.use !== parent.use || !child.act.every(a => parent.act.includes(a)) ||
-    !resourceContains(parent.res, child.res) || child.nbf < parent.nbf || child.exp > parent.exp) return false;
+  return child.iss === parent.aud && child.nbf >= parent.nbf && child.exp <= parent.exp && grantScopeContains(parent, child);
+}
+
+/** Compares purpose, actions, resource, verifiers and limits independently of identity and lifetime. */
+export function grantScopeContains(parent: GrantV1, child: GrantV1): boolean {
+  if (child.use !== parent.use || !child.act.every(a => parent.act.includes(a)) || !resourceContains(parent.res, child.res)) return false;
   if (parent.to && !child.to?.every(did => parent.to!.includes(did))) return false;
   if (!parent.lim) return true;
   const { lim } = child;

@@ -1,6 +1,7 @@
 // Whether this device still counts as its root's, for telling the person. Never a permission.
 import { readSavedGrants } from "./grant-store.js";
 import { GRANT_PURPOSES, GRANT_RESTORE_MS, grantNeedsRenewal, type GrantPurpose, type GrantRestore, type GrantV1 } from "./grant.js";
+import type { ReopenState } from "./message.js";
 import type { StateStore } from "./state.js";
 
 /**
@@ -21,6 +22,8 @@ export interface DeviceStatus {
   readonly exp?: number;
   /** For `expired`: what brings every expired purpose back. A root may still refuse, e.g. a deliberately short grant. */
   readonly restore?: GrantRestore;
+  /** The root's reply to a tunnel request in this room. Only a new grant restores access. */
+  readonly reopen?: ReopenState;
   /** The purposes in this state. */
   readonly uses: readonly GrantPurpose[];
 }

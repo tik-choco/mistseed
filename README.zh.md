@@ -189,7 +189,7 @@ status.source = auth;
 status.pair = code => pairWithDevice({ code, leaf: myDid, app: "my-app" });
 ```
 
-- `createAuthRoom(options)` 把一个房间的各部分连接起来：出示并保存 Grant、交换吊销记录，并在处理应用消息之前完成验证。`peer(node)` 给出 `person` 和 `can(use)`，`status()` 说明此设备是否仍算本人的设备，`reconnect()` 重新寻找 root。`sessions` 需传入 [`RoomSessions`](docs/auth.md#what-the-session-library-supplies)，mistseed 不包含它。
+- `createAuthRoom(options)` 把一个房间的各部分连接起来：出示并保存 Grant、交换吊销记录，并在处理应用消息之前完成验证。`peer(node)` 给出 `person` 和 `can(use)`，`status()` 说明此设备是否仍算本人的设备，`reconnect()` 重新寻找 root。若过期的 `tunnel` 显示 `restore: "confirm"`，则向 mistl 请求批准，可通过 `status().reopen` 查看回复。`sessions` 需传入 [`RoomSessions`](docs/auth.md#what-the-session-library-supplies)，mistseed 不包含它。
 - `openAuthState()` 把本源的状态记录保存在 IndexedDB 中。无法读取时抛出 `AuthError`，不会从空状态开始。
 - `peer.unconfirmed` 表示 Grant 已过期的设备最后代表的是谁，仅供显示。`./auth/elements` 的 `peerLabel(peer, nameOf, locale?)` 返回带“未确认”标记的名字。
 - `deviceStatus(leaf, { uses?, store?, rootReachable? })` 无需房间即可返回状态：`none`、`active`、`expiring`、`expired`、`revoked` 或 `replaced`。
