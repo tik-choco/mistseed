@@ -82,3 +82,20 @@ To add the stand-in relays to a test that opens its own browsers, launch them wi
 
 `npm run test:room` builds `e2e/app`, a minimal page on `./node`, and runs the check on it. It needs the
 browser once: `npx playwright-core install --only-shell chromium`. CI runs it on every push and pull request.
+
+### Release and adoption of `subscribeRoomMedia`
+
+Keep mistseed releases that include `subscribeRoomMedia` on hold. Audio and video apps should
+also wait to adopt it. The underlying mistlib reconnection issue was already reproducible in
+mistseed 0.4.2 using `onMediaEvent` directly.
+
+To reproduce, join the same room in two browsers, publish video from one of them, then reload
+the publishing page and rejoin while the other browser stays in the room. Repeat the sequence.
+Intermittently, WebRTC shows a connected link but the room never reports the peer as present.
+For example, when `a` publishes video, `reload a` can time out waiting for `a` to be ready.
+
+Resume release and adoption work only after mistseed bundles the mistlib fix and
+`npm run test:room` passes consistently across repeated runs **including the video reload case**.
+The current room check exchanges messages without publishing video, so a pass alone cannot
+verify the fix. Keep the existing timeouts and pass criteria, including peer presence and
+two-way messaging after each reload. Release approval remains a separate decision.
