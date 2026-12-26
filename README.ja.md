@@ -35,7 +35,7 @@
 npm install --save-exact @tik-choco/mistseed@0.4.4
 ```
 
-アプリに入れるパッケージはこれ 1 つでよい。mistlib、mistai、mistvault、mistsign、mistlib-mcp も固定した版で一緒に入り、`@tik-choco/mistseed/...` から import できる（[同梱ライブラリ](#同梱ライブラリ)）。同梱する MistLib エンジンは 0.8.0-beta.6 で、公開中の MistLib デモと同じである。同じルームのピアはすべて同じエンジン版を読み込む必要がある。
+アプリに入れるパッケージはこれ 1 つでよい。mistlib、mistai、mistvault、mistsign、mistlib-mcp も固定した版で一緒に入り、`@tik-choco/mistseed/...` から import できる（[同梱ライブラリ](#同梱ライブラリ)）。同梱する MistLib エンジンは 0.8.0-beta.10 である。同じルームのピアはすべて同じエンジン版を読み込む必要がある。
 
 これらのライブラリをすでに直接入れているアプリでは、それらをアンインストールし、mistseed からの import に置き換える。別の版が残るとエンジンが二重に読み込まれるが、mistlib が 1 ページで動かせるノードは 1 つだけである。
 
@@ -67,7 +67,7 @@ createSharedBus(app).publish("activity", "", { did: proof.did });
 
 | ライブラリ | 版 | `@tik-choco/mistseed` からの import |
 | --- | --- | --- |
-| mistlib | `@tik-choco/mistlib-web` 0.3.1-beta.7, `@tik-choco/mistlib` 0.8.0-beta.6 | `./mistlib`, `./mistlib/engine` |
+| mistlib | `@tik-choco/mistlib-web` 0.3.1-beta.9, `@tik-choco/mistlib` 0.8.0-beta.10 | `./mistlib`, `./mistlib/engine` |
 | mistai | `@tik-choco/mistai` 0.11.0 | `./mistai`, `./mistai/preact`, `./mistai/dom`, `./mistai/llm-config`, `./mistai/identity`, `./mistai/service-api`, `./mistai/ui.css` |
 | mistvault | `@tik-choco/mistvault` 0.4.1 | `./mistvault`, `./mistvault/preact`, `./mistvault/elements`, `./mistvault/testing`, `./mistvault/ui.css`, `./mistvault/elements.css` |
 | mistsign | `@tik-choco/mistsign` 0.1.2 | `./mistsign`, `./mistsign/trust`, `./mistsign/agreement`, `./mistsign/timestamp`, `./mistsign/testing` |

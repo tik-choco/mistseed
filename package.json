@@ -197,9 +197,9 @@
   },
   "dependencies": {
     "@tik-choco/mistai": "0.11.0",
-    "@tik-choco/mistlib": "0.8.0-beta.6",
+    "@tik-choco/mistlib": "0.8.0-beta.10",
     "@tik-choco/mistlib-mcp": "0.2.0",
-    "@tik-choco/mistlib-web": "0.3.1-beta.7",
+    "@tik-choco/mistlib-web": "0.3.1-beta.9",
     "@tik-choco/mistsign": "0.1.2",
     "@tik-choco/mistvault": "0.4.1"
   },

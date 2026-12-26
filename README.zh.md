@@ -35,7 +35,7 @@
 npm install --save-exact @tik-choco/mistseed@0.4.4
 ```
 
-应用只需安装这一个包。mistlib、mistai、mistvault、mistsign 和 mistlib-mcp 会以固定版本一起安装，并可从 `@tik-choco/mistseed/...` 导入（见[内置库](#内置库)）。内置的 MistLib 引擎为 0.8.0-beta.6，与公开的 MistLib 演示相同；同一房间内的所有对等端必须加载相同的引擎版本。
+应用只需安装这一个包。mistlib、mistai、mistvault、mistsign 和 mistlib-mcp 会以固定版本一起安装，并可从 `@tik-choco/mistseed/...` 导入（见[内置库](#内置库)）。内置的 MistLib 引擎为 0.8.0-beta.10。同一房间内的所有对等端必须加载相同的引擎版本。
 
 如果应用已经直接安装了这些库，请将其卸载，改为从 mistseed 导入。若残留其他版本，会加载第二个引擎，而 mistlib 在每个页面只支持一个活动节点。
 
@@ -67,7 +67,7 @@ createSharedBus(app).publish("activity", "", { did: proof.did });
 
 | 库 | 版本 | 从 `@tik-choco/mistseed` 导入 |
 | --- | --- | --- |
-| mistlib | `@tik-choco/mistlib-web` 0.3.1-beta.7, `@tik-choco/mistlib` 0.8.0-beta.6 | `./mistlib`, `./mistlib/engine` |
+| mistlib | `@tik-choco/mistlib-web` 0.3.1-beta.9, `@tik-choco/mistlib` 0.8.0-beta.10 | `./mistlib`, `./mistlib/engine` |
 | mistai | `@tik-choco/mistai` 0.11.0 | `./mistai`, `./mistai/preact`, `./mistai/dom`, `./mistai/llm-config`, `./mistai/identity`, `./mistai/service-api`, `./mistai/ui.css` |
 | mistvault | `@tik-choco/mistvault` 0.4.1 | `./mistvault`, `./mistvault/preact`, `./mistvault/elements`, `./mistvault/testing`, `./mistvault/ui.css`, `./mistvault/elements.css` |
 | mistsign | `@tik-choco/mistsign` 0.1.2 | `./mistsign`, `./mistsign/trust`, `./mistsign/agreement`, `./mistsign/timestamp`, `./mistsign/testing` |

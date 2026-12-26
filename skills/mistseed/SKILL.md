@@ -45,7 +45,7 @@ Rules:
 - Do not install `@tik-choco/mistlib`, `mistlib-web`, `mistai`, `mistvault`, `mistsign` or
   `mistlib-mcp` next to mistseed. If the app already has them, uninstall them and import from the entries above; a second
   version would load a second engine.
-- The bundled MistLib engine is 0.8.0-beta.6, the engine of the hosted MistLib demos. Every peer in
+- The bundled MistLib engine is 0.8.0-beta.10 (mistlib-web 0.3.1-beta.9). Every peer in
   a room must load the same engine version.
 - Import the narrowest entry. The package root exports mistseed's own API, not the bundled libraries.
 - Preact entries use the app's own `preact`; `./mistvault/testing` needs `vitest`.

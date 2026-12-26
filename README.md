@@ -35,7 +35,7 @@ English · [日本語](README.ja.md) · [简体中文](README.zh.md)
 npm install --save-exact @tik-choco/mistseed@0.4.4
 ```
 
-This one package is all an app installs. It brings mistlib, mistai, mistvault, mistsign and mistlib-mcp at fixed versions and exports them under `@tik-choco/mistseed/...`; see [Bundled libraries](#bundled-libraries). The bundled MistLib engine is 0.8.0-beta.6, the engine of the hosted MistLib demos; every peer in a room must load the same engine version.
+This one package is all an app installs. It brings mistlib, mistai, mistvault, mistsign and mistlib-mcp at fixed versions and exports them under `@tik-choco/mistseed/...`; see [Bundled libraries](#bundled-libraries). The bundled MistLib engine is 0.8.0-beta.10. Every peer in a room must load the same engine version.
 
 If your app already installs any of these libraries, uninstall them and import them from mistseed instead. A second copy at another version would load a second engine, and mistlib supports only one active node per page.
 
@@ -67,7 +67,7 @@ createSharedBus(app).publish("activity", "", { did: proof.did });
 
 | Library | Version | Import from `@tik-choco/mistseed` |
 | --- | --- | --- |
-| mistlib | `@tik-choco/mistlib-web` 0.3.1-beta.7, `@tik-choco/mistlib` 0.8.0-beta.6 | `./mistlib`, `./mistlib/engine` |
+| mistlib | `@tik-choco/mistlib-web` 0.3.1-beta.9, `@tik-choco/mistlib` 0.8.0-beta.10 | `./mistlib`, `./mistlib/engine` |
 | mistai | `@tik-choco/mistai` 0.11.0 | `./mistai`, `./mistai/preact`, `./mistai/dom`, `./mistai/llm-config`, `./mistai/identity`, `./mistai/service-api`, `./mistai/ui.css` |
 | mistvault | `@tik-choco/mistvault` 0.4.1 | `./mistvault`, `./mistvault/preact`, `./mistvault/elements`, `./mistvault/testing`, `./mistvault/ui.css`, `./mistvault/elements.css` |
 | mistsign | `@tik-choco/mistsign` 0.1.2 | `./mistsign`, `./mistsign/trust`, `./mistsign/agreement`, `./mistsign/timestamp`, `./mistsign/testing` |
