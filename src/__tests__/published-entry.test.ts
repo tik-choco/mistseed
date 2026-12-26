@@ -45,7 +45,7 @@ const imageTypes = normalize(resolve("dist/profile/image.d.ts"));
 const profileBusDeps = ["bus", "app-name"].map(name => normalize(resolve(`dist/${name}.js`)));
 const isProfileModule = (id: string) => (normalize(id).startsWith(profileDir) && normalize(id) !== imageEntry) || isAvatarCoreModule(id) ||
   isEnvelopeModule(id) || profileBusDeps.includes(normalize(id));
-const nodeDeps = ["node", "node-id", "app-name", "signaling"].map(name => normalize(resolve(`dist/${name}.js`)));
+const nodeDeps = ["node", "app-name", "signaling"].map(name => normalize(resolve(`dist/${name}.js`)));
 const isImageModule = (id: string) => normalize(id) === imageEntry || isProfileModule(id) || nodeDeps.includes(normalize(id));
 const isAvatarModule = (id: string) => isAvatarCoreModule(id) || [avatarEntry, metaEntry, usageEntry, ...nodeDeps].includes(normalize(id));
 const mistlibWeb = "@tik-choco/mistlib-web";

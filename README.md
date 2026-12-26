@@ -32,7 +32,7 @@ English · [日本語](README.ja.md) · [简体中文](README.zh.md)
 ## Install
 
 ```sh
-npm install --save-exact @tik-choco/mistseed@0.4.2
+npm install --save-exact @tik-choco/mistseed@0.4.3
 ```
 
 This one package is all an app installs. It brings mistlib, mistai, mistvault, mistsign and mistlib-mcp at fixed versions and exports them under `@tik-choco/mistseed/...`; see [Bundled libraries](#bundled-libraries). The bundled MistLib engine is 0.8.0-beta.6, the engine of the hosted MistLib demos; every peer in a room must load the same engine version.
@@ -93,25 +93,9 @@ const transport = fromMistseed(node); // mistlib-mcp on the shared node
 
 ## `./node`
 
-- `configureNode({ app, nodeId?, nodeIdKey?, config?, onReady?, onError? })` — call before obtaining a node or node ID. Configuration locks on first use. `config` is shallow-merged over `mistSignalingConfig()`; `onReady(node)` can be async and runs on every successful initialization. Do not await `ensureNode()` from within the hook. `onError(error)` observes initialization failures in the current enabled generation (not cancellations); it does not replace the original rejection.
-- `nodeId` chooses the node ID. It stays the same for as long as the page is open, also across `setNetworkEnabled`.
-  - `"tab"` (default): random, kept in `sessionStorage` under `nodeIdKey` (default `<app>:node-id`), so a reload keeps it. In memory if storage is blocked.
-  - `"page"`: random for every page load; nothing is stored. For apps whose peers must not take a reloaded page for the earlier one.
-  - `{ did }`: derived from an Ed25519 `did:key`, the same ID as mistai's `nodeIdForDid(did)`. Load the DID before `configureNode`, with a storage that does not need the node. Two pages open at the same time, tabs included, must not use the same DID: their node IDs would collide.
-- `ensureNode()` lazily loads and initializes the single real node; concurrent calls await the same initialization. `currentNodeId()` returns its ID, before or after initialization.
+- `configureNode({ app, nodeIdKey?, config?, onReady?, onError? })` — call before obtaining a node or node ID. Configuration locks on first use. `config` is shallow-merged over `mistSignalingConfig()`; `onReady(node)` can be async and runs on every successful initialization. Do not await `ensureNode()` from within the hook. `onError(error)` observes initialization failures in the current enabled generation (not cancellations); it does not replace the original rejection.
+- `ensureNode()` lazily loads and initializes the single real node; concurrent calls await the same initialization. `currentNodeId()` returns its session-storage-backed, per-tab ID (in-memory fallback if storage is blocked).
 - `subscribeRoom(roomId, handler)` returns an unsubscribe function. Only events tagged with that room reach it; unattributed topology hints become `(4, "", null)` refreshes, not data. Do not replace the node's `onEvent`/`onRawMessage` slot yourself.
-- `subscribeRoomMedia(roomId, handler)` returns an unsubscribe function. Any number of subscribers receive `(eventType, payload)` for the tracks of peers connected in that room: `100` added, `101` removed (`MEDIA_EVENT_TRACK_ADDED` / `_REMOVED` of `./mistlib`), with mistlib's `MediaEventPayload`. Call it before `acquireRoom()`; tracks that arrived before the page's first call are lost, while later subscribers get the live tracks right after the call returns. Do not use the node's `onMediaEvent`/`onRemoteTrack` next to it.
-  - mistlib does not say which room a track came through, and publishes local tracks to every joined room. A peer who shares several rooms with this page therefore appears in each of them, and the same `trackId` can arrive once per shared room with different `track` objects. Do not use the room as a permission; limit who receives a track with `node.setLocalTrackAudience()`.
-  - Choose the recipients before you publish. `registerLocalTrack` publishes at once by default, to everyone. Join the rooms first, then:
-
-    ```ts
-    node.registerLocalTrack("camera", track, { publish: false });
-    node.setLocalTrackAudience("camera", allowedNodeIds); // [] for nobody
-    node.publishLocalTrack("camera");
-    ```
-
-    Authenticate a peer (see [`./auth`](#auth)) before adding its node ID to the list; being in the room or giving a name is not enough. Remove it when it disconnects, and authenticate it again when it returns. Before joining another room, call `node.unpublishLocalTrack()`; after joining, start again from the registration.
-  - When a peer disconnects, mistlib usually reports no `101`. Drop its tracks on `EVENT_PEER_DISCONNECTED` in `subscribeRoom`. After a reconnect they are reported as added again.
 - After `ensureNode()`, `acquireRoom(roomId)` returns a lease `{ ready: Promise<void> | null, release(): void }`. Await `ready` before sending. Release is idempotent; the last lease leaves an owned room, but never a room the node already joined independently. Pass `{ timeoutMs }` as the second argument to bound an asynchronous join: if it has not settled in time, that lease's `ready` rejects with `RoomJoinTimeoutError` and the lease releases itself; once no lease is still waiting, the hung join is left so a later acquire starts afresh. Without `timeoutMs` a lease waits as long as mistlib does. `acquireExtraRoom(node, roomId, options?)` is the lower-level structural helper.
 - Networking starts enabled. `setNetworkEnabled(false)` calls `onNetworkDisabled(callback)` listeners in reverse registration order, invalidates pending initialization/leases and tears down the node with `leaveAllRooms()`. Re-enable before calling `ensureNode()` again. Call the unsubscribe returned by `onNetworkDisabled` when no longer interested.
 - `toBytes(payload)` normalizes typed views, ArrayBuffers and valid byte arrays, or returns `null`.
@@ -124,7 +108,7 @@ Pass optional `{ raw, connected, disconnected }` event codes as the second argum
 
 `MistNodeLike` is a structural transport interface, the same shape as `@tik-choco/mistai`'s, so handles work with either package. `EVENT_RAW`, `EVENT_PEER_CONNECTED`, `EVENT_PEER_DISCONNECTED` and `DELIVERY_*` mirror mistlib-web's values. Pass `createSharedMistaiNode` as a `createNode` factory (mistai's `Network`, or `pairWithDevice`). Each call returns a fresh `MistNodeLike` handle over the shared node, not a separate engine. The requested ID is ignored in favor of `currentNodeId()`. Handles share room leases, route events and sends by room, and buffer up to 32 outgoing messages per room during asynchronous joins. Pass `joinTimeoutMs` in the second argument to give each room join a deadline; a timed-out room drops its buffered sends and is joined again by the next `joinRoom()`. Leaving a handle never tears down other consumers.
 
-Handles implement mistai's optional `requireNodeId(nodeId)`. `Network` with `peerAuth` calls it with the DID-derived node ID, and it throws unless that is `currentNodeId()`, instead of letting every remote peer reject the DID hello (`node_mismatch`). To use `peerAuth`, pass `nodeId: { did }` to `configureNode`. Without `peerAuth` the requested ID is still ignored.
+Handles implement mistai's optional `requireNodeId(nodeId)`. `Network` with `peerAuth` calls it with the DID-derived node ID, and it throws unless that is `currentNodeId()`, instead of letting every remote peer reject the DID hello (`node_mismatch`). To use `peerAuth`, preset the page ID (`<app>:node-id` or your `nodeIdKey` in `sessionStorage`) to `nodeIdForDid(did)`. Without `peerAuth` the requested ID is still ignored.
 
 mistai also works without mistseed. mistai's own `createSharedNodeScope(createRealNode)` solves a different problem:
 
@@ -357,7 +341,7 @@ These modules implement the tik-choco protocol's existing data contracts; no wir
 
 | Module | Contract / storage |
 | --- | --- |
-| `./node` | One page-wide MistNode; sessionStorage `${app}:node-id` (or `nodeIdKey`) with `nodeId: "tab"` only |
+| `./node` | One page-wide MistNode; sessionStorage `${app}:node-id` (or `nodeIdKey`) |
 | `./signaling` | Canonical discovery settings: `nostr_auto` mode (meets `nostr` peers; protocol reference still says `nostr`), public `tik-choco-v1` / `tik-choco-public-v1` invite pair; no storage |
 | `./mistai` | `MistNodeLike` adapter (mistai-compatible shape) and `@tik-choco/mistai`; the adapter adds no storage keys |
 | `./mistlib`, `./mistvault`, `./mistsign`, `./mistlib-mcp` | Unchanged re-exports; contracts and storage are those of each library |

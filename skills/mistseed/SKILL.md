@@ -12,11 +12,11 @@ which part to use and how to check it. If they disagree, the README and `package
 
 ## 1. Pick entry points and install
 
-Version facts for mistseed 0.4.2. Re-read `package.json` (`version`, `dependencies`) if the
+Version facts for mistseed 0.4.3. Re-read `package.json` (`version`, `dependencies`) if the
 repository is newer.
 
 ```sh
-npm install --save-exact @tik-choco/mistseed@0.4.2
+npm install --save-exact @tik-choco/mistseed@0.4.3
 ```
 
 This is the only install. mistlib, mistai, mistvault, mistsign and mistlib-mcp are regular dependencies.
@@ -55,10 +55,7 @@ Rules:
 - Networking: copy the README [quick start](../../README.md#quick-start). Call `configureNode({ app })`
   once before anything else, `await ensureNode()`, `subscribeRoom` before `acquireRoom`, and
   `await lease.ready` before sending. On leaving, call the unsubscribe and `lease.release()`.
-- Do not replace the node's `onEvent` / `onRawMessage` / `onMediaEvent` yourself; use `subscribeRoom` and
-  `subscribeRoomMedia`.
-- The node ID is per tab by default. `configureNode({ app, nodeId })` also takes `"page"` (new on every load)
-  or `{ did }` (needed for mistai's `peerAuth`; never the same DID in two open tabs).
+- Do not replace the node's `onEvent` / `onRawMessage` yourself; use `subscribeRoom`.
 - Identity: `ensureSharedDidIdentity({ app, backend: await nodeStorageBackend() })`, or
   `ensureSharedDidSigner` to keep the private key non-extractable (read the
   [migration steps](../../docs/identity-key-store.md) first). App names are
@@ -70,11 +67,6 @@ Rules:
 
 - Verify peer proofs and peer envelopes with the real room and the sender ID the transport
   reported, never IDs claimed inside the message.
-- Audio and video: choose the recipients before publishing. Join the rooms, then call
-  `registerLocalTrack(id, track, { publish: false })`, `setLocalTrackAudience(id, nodeIds)` and
-  `publishLocalTrack(id)`, in this order. Authenticate a peer before adding its node ID; being in the room is not
-  a permission. Before joining another room, unpublish; after joining, start again from the registration
-  (README [`./node`](../../README.md#node)).
 - The stored identity contains the private key. Never publish it or its CID on the bus or the wire.
 - Bus records and manifests are unsigned and only trusted within the same origin.
 - Do not rename storage keys or wire fields; they are shared with other tik-choco apps

@@ -1,6 +1,6 @@
 {
   "name": "@tik-choco/mistseed",
-  "version": "0.4.2",
+  "version": "0.4.3",
   "private": false,
   "description": "The single install for the tik-choco P2P ecosystem: shared node, signaling, bus, DID identity and peer proofs, plus mistlib, mistai, mistvault, mistsign and mistlib-mcp.",
   "type": "module",

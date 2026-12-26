@@ -73,16 +73,6 @@ describe("Network with peerAuth over createSharedMistaiNode", () => {
     network.destroy();
   });
 
-  it("joins when configureNode derives the page id from the DID", async () => {
-    const identity = await createDidIdentity();
-    const api = await import("../src/node.js"), { createSharedMistaiNode } = await import("../src/mistai-node.js");
-    api.configureNode({ app: "example", nodeId: { did: identity.did } });
-    const network = new Network({ createNode: createSharedMistaiNode, peerAuth: { identity } });
-    await network.join("room-a");
-    expect(fake.instances[0].id).toBe(await nodeIdForDid(identity.did));
-    network.destroy();
-  });
-
   it("still accepts a different requested id without peerAuth", async () => {
     const { api, createSharedMistaiNode } = await seed();
     const network = new Network({ createNode: createSharedMistaiNode, nodeId: "something-else" });
