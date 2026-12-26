@@ -15,12 +15,12 @@ updates:
       - dependency-name: "@tik-choco/mistlib"
       - dependency-name: "@tik-choco/mistlib-web"
     ignore:
-      # Web beta.7 requires engine beta.6. Lift both caps together only after
+      # Web beta.9 requires engine beta.10. Lift both caps together only after
       # the next exact pair is on npm and installs cleanly.
       - dependency-name: "@tik-choco/mistlib"
-        versions: [">=0.8.0-beta.7"]
+        versions: [">=0.8.0-beta.11"]
       - dependency-name: "@tik-choco/mistlib-web"
-        versions: [">=0.3.1-beta.8"]
+        versions: [">=0.3.1-beta.10"]
     groups:
       # Grouping only puts both in one PR; scripts/check-mistlib-pair.mjs checks that they match.
       mistlib-engine-web:
