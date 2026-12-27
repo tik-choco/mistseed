@@ -256,6 +256,22 @@ describe("node storage backend", () => {
     expect(JSON.parse(decoder.decode(kv.get("tc-shared-did-identity-v1"))).did).toBe(identity.did);
   });
 
+  it.each([true, false])("keeps the earlier DID when the entry cannot be read while another CID is published (own mirror: %s)", async own => {
+    const kv = memoryKv(), other = own ? app : "another-app";
+    const identity = await ensureSharedDidIdentity({ app, backend: await nodeStorageBackend() }), entry = kv.get("tc-shared-did-identity-v1");
+    const { files, root } = memoryBlocks(encoder.encode(JSON.stringify(await createDidIdentity())));
+    localStorage.setItem(cidKey, root);
+    vi.mocked(storage_kv_set).mockClear(); vi.mocked(storage_kv_get).mockRejectedValue(new Error("get blocked"));
+    const reading = ensureSharedDidIdentity({ app: other, backend: await nodeStorageBackend(), legacyKeys: [] });
+    if (own) expect(await reading).toEqual(identity);
+    else await expect(reading).rejects.toMatchObject({ code: "KEY_STORE_UNAVAILABLE" });
+    expect(storage_kv_set).not.toHaveBeenCalled(); expect(kv.get("tc-shared-did-identity-v1")).toEqual(entry);
+    expect(localStorage.getItem(cidKey)).toBe(root); expect(files.size).toBe(2);
+    vi.mocked(storage_kv_get).mockImplementation(async key => kv.get(key));
+    expect(await ensureSharedDidIdentity({ app: other, backend: await nodeStorageBackend(), legacyKeys: [] })).toEqual(identity);
+    expect(kv.get("tc-shared-did-identity-v1")).toEqual(entry); expect(localStorage.getItem(cidKey)).toBe(kvPointer);
+  });
+
   it("finds the entry when the pointer is lost", async () => {
     memoryKv();
     const identity = await ensureSharedDidIdentity({ app, backend: await nodeStorageBackend() });
