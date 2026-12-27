@@ -153,6 +153,18 @@ describe("shared DID identity", () => {
   });
 });
 
+function deleteBinding(factory: IDBFactory, key: string): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const request = factory.open("tc-shared-did-keys", 1);
+    request.onerror = () => reject(request.error);
+    request.onsuccess = () => {
+      const tx = request.result.transaction("bindings", "readwrite");
+      tx.objectStore("bindings").delete(key);
+      tx.oncomplete = () => { request.result.close(); resolve(); };
+    };
+  });
+}
+
 describe("node storage backend", () => {
   const kvPointer = "kv:tc-shared-did-identity-v1";
   function memoryKv() {
@@ -364,6 +376,55 @@ describe("node storage backend", () => {
     localStorage.setItem(cidKey, root);
     await nodeStorageBackend();
     expect(JSON.parse(decoder.decode(kv.get("tc-shared-did-identity-v1"))).did).toBe(identity.did);
+  });
+
+  const clearPublic = () => { for (const name of ["tc-shared", app]) localStorage.removeItem(`${name}-did-public-v1`); };
+
+  it.each(["app", "shared"])("keeps the earlier DID when only the %s binding of the key store holds it", async binding => {
+    const kv = memoryKv(), indexedDB = new IDBFactory(), earlier = encoder.encode(JSON.stringify(await createDidIdentity()));
+    vi.stubGlobal("indexedDB", indexedDB);
+    if (binding === "app") await ensureSharedDidSigner({ app: "first", shareWithLegacyApps: false }); // has the shared binding, with another DID
+    localStorage.clear();
+    kv.set("tc-shared-did-identity-v1", earlier); localStorage.setItem(cidKey, kvPointer);
+    const { identity } = await ensureSharedDidSigner({ app, backend: await nodeStorageBackend(), shareWithLegacyApps: false });
+    expect(identity.did).toBe(JSON.parse(decoder.decode(earlier)).did);
+    if (binding === "shared") await deleteBinding(indexedDB, `app:${app}`);
+    clearPublic();
+    const { files, root } = memoryBlocks(encoder.encode(JSON.stringify(await createDidIdentity())));
+    localStorage.setItem(cidKey, root);
+    expect((await ensureSharedDidIdentity({ app: "older", backend: await nodeStorageBackend() })).did).toBe(identity.did);
+    expect(kv.get("tc-shared-did-identity-v1")).toEqual(earlier); expect(files.size).toBe(0);
+  });
+
+  it("changes neither record while the key store cannot say whether the earlier DID is in use", async () => {
+    const kv = memoryKv(), earlier = encoder.encode(JSON.stringify(await createDidIdentity()));
+    kv.set("tc-shared-did-identity-v1", earlier);
+    const { files, root } = memoryBlocks(encoder.encode(JSON.stringify(await createDidIdentity())));
+    localStorage.setItem(cidKey, root);
+    vi.stubGlobal("indexedDB", { open: () => { throw new DOMException("x", "InvalidStateError"); } });
+    await expect(ensureSharedDidIdentity({ app, backend: await nodeStorageBackend() })).rejects.toMatchObject({ code: "KEY_STORE_UNAVAILABLE" });
+    expect(kv.get("tc-shared-did-identity-v1")).toEqual(earlier); expect(files.size).toBe(2); expect(localStorage.getItem(cidKey)).toBe(root);
+  });
+
+  it.each(["public record", "key store"])("makes no new DID when only the %s of ensureSharedDidSigner names one", async place => {
+    const kv = memoryKv();
+    vi.stubGlobal("indexedDB", new IDBFactory());
+    const { identity } = await ensureSharedDidSigner({ app, shareWithLegacyApps: false });
+    if (place === "key store") clearPublic(); else vi.stubGlobal("indexedDB", undefined);
+    const before = localStorage.length;
+    for (const name of [app, "older"]) await expect(ensureSharedDidIdentity({ app: name, backend: await nodeStorageBackend() })).rejects.toMatchObject({ code: "KEY_MISSING" });
+    expect(kv.size).toBe(0); expect(localStorage.length).toBe(before);
+    expect((await ensureSharedDidIdentity({ app: "older", backend: await nodeStorageBackend(), allowReplacement: true })).did).not.toBe(identity.did);
+  });
+
+  it("makes no new DID while the key store cannot be asked, but does when it is empty", async () => {
+    const kv = memoryKv(), backend = await nodeStorageBackend();
+    vi.stubGlobal("indexedDB", { open: () => { throw new DOMException("x", "InvalidStateError"); } });
+    await expect(ensureSharedDidIdentity({ app, backend })).rejects.toMatchObject({ code: "KEY_STORE_UNAVAILABLE" });
+    expect(kv.size).toBe(0); expect(localStorage.length).toBe(0);
+    vi.stubGlobal("indexedDB", new IDBFactory());
+    const identity = await ensureSharedDidIdentity({ app, backend });
+    expect(await ensureSharedDidIdentity({ app: "older", backend })).toEqual(identity);
   });
 
   it.each([true, false])("keeps the earlier DID when the entry cannot be read while another CID is published (own mirror: %s)", async own => {

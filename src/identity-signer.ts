@@ -41,8 +41,8 @@ export class DidKeyStoreError extends Error {
 export interface SharedDidSignerOptions {
   app: string;
   /**
-   * `true` while any app on this origin still reads the plaintext record: a newly created key is then also
-   * written to the app's mirror, and the shared record is published if the browser has none.
+   * `true` while any app on this origin still reads the plaintext record: a key that is created, or taken over from another
+   * plaintext copy, is then also written to the app's mirror if it has none, and the shared record is published if the browser has none.
    * `false` never writes a private key outside IndexedDB.
    */
   shareWithLegacyApps: boolean;
@@ -146,6 +146,47 @@ const getValue = (db: IDBDatabase, store: string, key: string): Promise<unknown>
     request.onsuccess = () => done(request.result);
   });
 
+/** The DIDs that apps on this origin are bound to in the key store. Rejects when it cannot be read; without IndexedDB there is none. */
+export async function boundDids(): Promise<Set<string>> {
+  const factory = globalThis.indexedDB as IDBFactory | undefined; // throws where storage is blocked
+  if (!factory) return new Set();
+  const db = await openDb(factory);
+  try {
+    const entries = await transact<Map<string, unknown>>(db, "readonly", (tx, attempt, done) => {
+      const found = new Map<string, unknown>(), cursors = tx.objectStore(BINDINGS).openCursor();
+      done(found);
+      cursors.onsuccess = () => attempt(() => {
+        const cursor = cursors.result;
+        if (!cursor) return;
+        found.set(String(cursor.key), cursor.value);
+        cursor.continue();
+      });
+    });
+    const dids = new Set<string>();
+    for (const [key, value] of entries) {
+      if ((key !== SHARED && !key.startsWith(appBinding(""))) || typeof value !== "string") continue;
+      // An app that was bound during a replacement follows it on its next call.
+      let did = value;
+      for (const seen = new Set<string>(); !seen.has(did);) {
+        seen.add(did);
+        const next = entries.get(replacedBy(did));
+        if (typeof next === "string") did = next;
+      }
+      dids.add(did);
+    }
+    return dids;
+  } finally { db.close(); }
+}
+
+/** Whether a public record or the key store names a DID of this origin. Throws `KEY_STORE_UNAVAILABLE` when that cannot be told. */
+export async function signerRecordsDid(app: string, storage: JsonStorage | undefined): Promise<boolean> {
+  const keys = [publicKey(app), SHARED_PUBLIC_DID_KEY, ...storageKeys(storage).filter(key => key.endsWith(PUBLIC_SUFFIX))];
+  if (keys.some(key => parsePublic(read(storage, key)))) return true;
+  try { return (await boundDids()).size > 0; } catch (cause) {
+    throw new DidKeyStoreError("KEY_STORE_UNAVAILABLE", "The DID key store is unavailable", { cause });
+  }
+}
+
 async function getDid(db: IDBDatabase, binding: string): Promise<string | undefined> {
   const value = await getValue(db, BINDINGS, binding);
   return typeof value === "string" ? value : undefined;
@@ -213,7 +254,7 @@ async function createRecord(extractable: boolean): Promise<{ record: KeyRecord; 
 
 /**
  * Resolves the shared DID and signs with a non-extractable key. An existing plaintext key is imported
- * under the same DID and left in place; a new DID is created only when nothing records an earlier one.
+ * under the same DID and left in place; with `shareWithLegacyApps` the app also gets a mirror of it. A new DID is created only when nothing records an earlier one.
  */
 export async function ensureSharedDidSigner(options: SharedDidSignerOptions): Promise<SharedDidSigner> {
   assertAppName(options.app);
@@ -268,6 +309,20 @@ async function resolveSigner(options: SharedDidSignerOptions, db: IDBDatabase | 
     return { identity, signer: didSignerFromCryptoKey(did, privateKey), persisted: true };
   };
 
+  /**
+   * Keeps the plaintext key that this app takes over in its own mirror, so that neither a lost shared record nor one with another DID
+   * takes it away from older versions. False when the DID was replaced meanwhile.
+   */
+  const keepMirror = async (plaintext: DidIdentity, store?: IDBDatabase): Promise<boolean> => {
+    const own = () => parseStoredDidIdentity(read(storage, mirrorKey(app)))?.did;
+    if (!shareWithLegacyApps || own()) return true; // never overwrites another DID's key: it may be the only copy
+    write(storage, mirrorKey(app), JSON.stringify(plaintext));
+    if (!store || !await getDid(store, replacedBy(plaintext.did))) return true;
+    // The replacement may have looked at the mirrors before that write.
+    if (own() === plaintext.did) write(storage, mirrorKey(app), "");
+    return false;
+  };
+
   const unusable = new Set<string>();
   if (db && target) {
     try {
@@ -283,6 +338,11 @@ async function resolveSigner(options: SharedDidSignerOptions, db: IDBDatabase | 
           const winner = bound === target ? target : await saveRecord(db, app, record, false, unusable);
           const chosen = winner === target ? record : await loadRecord(db, winner);
           if (!chosen) throw missing();
+          if (shareWithLegacyApps && !bound && !mirror && winner === target) {
+            // Another app imported the key before, but this one takes it over only now.
+            const plaintext = [...legacy, await sharedRecord].find(identity => identity?.did === target);
+            if (plaintext && await importRecord(plaintext) && !await keepMirror(plaintext, db)) return await resolveSigner(options, db, cause);
+          }
           return await finish(db, chosen);
         }
       } catch (error) {
@@ -301,9 +361,11 @@ async function resolveSigner(options: SharedDidSignerOptions, db: IDBDatabase | 
           const winner = await saveRecord(db, app, record, false, unusable);
           const chosen = winner === target ? record : await loadRecord(db, winner);
           if (!chosen) throw missing();
+          if (winner === target && !await keepMirror(plaintext, db)) return await resolveSigner(options, db, cause);
           return await finish(db, chosen, plaintext);
         } catch (error) { if (error instanceof DidKeyStoreError) throw error; }
       }
+      await keepMirror(plaintext);
       return { identity: record.identity, signer: didSignerFromCryptoKey(target, record.privateKey), persisted: false };
     }
     if (!db) throw unavailable(cause);

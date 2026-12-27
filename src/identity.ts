@@ -6,7 +6,7 @@ import type { GrantV1 } from "./auth/grant.js";
 import { saveGrants } from "./auth/grant-store.js";
 import { deviceStatus } from "./auth/device.js";
 import type { StateStore } from "./auth/state.js";
-import { DidKeyStoreError, getStoredPublicDid, replaceSharedDid, resumeReplacement, type ReplaceSharedDidOptions, type SharedDidSigner } from "./identity-signer.js";
+import { boundDids, DidKeyStoreError, getStoredPublicDid, replaceSharedDid, resumeReplacement, signerRecordsDid, type ReplaceSharedDidOptions, type SharedDidSigner } from "./identity-signer.js";
 import { createSharedMistaiNode } from "./mistai-node.js";
 import { ensureNode, networkEnabled } from "./node.js";
 
@@ -49,7 +49,8 @@ export function getStoredDidIdentity({ app, storage = safeLocalStorage() }: Stor
 
 /**
  * Shared record first, then the app mirror and legacy keys. A fresh DID only when nothing records an earlier one: throws
- * `DidKeyStoreError` when a record exists but cannot be read and no mirror stands in.
+ * `DidKeyStoreError` when no mirror stands in and a record exists but cannot be read, or `ensureSharedDidSigner` recorded a DID here
+ * (`KEY_MISSING`), or the key store cannot be asked for one (`KEY_STORE_UNAVAILABLE`).
  */
 export async function ensureSharedDidIdentity({ app, backend, storage = safeLocalStorage(), legacyKeys = DEFAULT_LEGACY_KEYS, allowReplacement = false }: SharedIdentityOptions): Promise<DidIdentity> {
   assertAppName(app);
@@ -91,7 +92,7 @@ export async function ensureSharedDidIdentity({ app, backend, storage = safeLoca
   }
   if (!identity && !allowReplacement) {
     if (unreadable) throw new DidKeyStoreError("KEY_STORE_UNAVAILABLE", "The shared DID record could not be read");
-    if (pointer || damaged) throw new DidKeyStoreError("KEY_MISSING", "The private key of the recorded DID was not found");
+    if (pointer || damaged || await signerRecordsDid(app, storage)) throw new DidKeyStoreError("KEY_MISSING", "The private key of the recorded DID was not found");
   }
   identity ??= await createDidIdentity();
   if (backend && storage && !blocked && (!unreadable || allowReplacement)) {
@@ -109,10 +110,14 @@ export interface NodeStorageOptions {
   retrieve?: SharedStorageBackend["retrieve"];
 }
 
-/** Whether an app on this origin still uses `did`: its mirror, or the public record of an app without one, holds it. */
-function inUse(storage: Storage, did: string): boolean {
-  return storageKeys(storage).some(key => key.endsWith(MIRROR_SUFFIX) ? readIdentity(storage, key)?.did === did
+/**
+ * Whether an app on this origin still uses `did`: its mirror, the public record of an app without one, or the key store holds it.
+ * Rejects when only the key store could tell and it cannot be read.
+ */
+async function inUse(storage: Storage, did: string): Promise<boolean> {
+  const recorded = storageKeys(storage).some(key => key.endsWith(MIRROR_SUFFIX) ? readIdentity(storage, key)?.did === did
     : key.endsWith(PUBLIC_SUFFIX) && getStoredPublicDid({ app: key.slice(0, -PUBLIC_SUFFIX.length), storage })?.did === did);
+  return recorded || (await boundDids()).has(did);
 }
 
 /**
@@ -181,7 +186,7 @@ export async function nodeStorageBackend(_options: NodeStorageOptions = {}): Pro
       const storage = safeLocalStorage() as Storage, kept = await saved(), before = parse(kept);
       // An app that could not read the entry may have published a DID of its own. The earlier DID stays while an app here uses it;
       // after `pairAsNewDevice` or `renewSharedDid` no app holds it any more.
-      const keep = before && before.did !== old.did && inUse(storage, before.did);
+      const keep = before && before.did !== old.did && await inUse(storage, before.did);
       if (!keep) await store(bytes);
       const chosen = keep ? before : old, result = keep ? kept : bytes;
       // Delete the blocks only when the copy can be read back and the pointer leads to it.

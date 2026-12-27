@@ -289,6 +289,7 @@ describe("createAuthRoom", () => {
     it.each(["record first", "grant first"])("becomes the device of the new root, %s, and moves no permission", async order => {
       saveGrants([await device(phone.did)], now);
       const watcher = await join(bob, { allow: person => person === alice.did }), a = await join(phone), root = await mistl(spare);
+      await net.settle(); // the watcher learns the root from the phone's grant
       for (const { store } of [watcher, a]) await store.add(await commit(), now);
       root.enter();
       await net.settle();

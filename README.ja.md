@@ -160,7 +160,7 @@ const createNode = createSharedNodeScope(id => {
 
 ## `./identity`
 
-`ensureSharedDidIdentity({ app, backend?, storage?, legacyKeys?, allowReplacement? })` はバックエンドが指定されていれば共有 CID のレコードを解決し、次にアプリ自身のミラーと旧キーを調べ、それでもなければ DID を生成する。結果の永続化とミラーへの書き込みはベストエフォートで行う。バックエンドがなければローカルだけで解決する。共有レコードがあるのに読めず、代わりになるミラーもなければ、別の DID を作らずに `DidKeyStoreError` を投げる（`KEY_STORE_UNAVAILABLE` は後で再試行、`KEY_MISSING` は見つからない）。`allowReplacement: true` は、元の DID を失うことに利用者が同意した後にだけ渡す。`legacyKeys` は既定の移行対象リストを置き換えるものであり、アプリ自身のミラーは置き換えない。`getStoredDidIdentity({ app, storage? })` はそのミラーを同期的に読む。オプションの storage は `getItem`/`setItem` の実装である。
+`ensureSharedDidIdentity({ app, backend?, storage?, legacyKeys?, allowReplacement? })` はバックエンドが指定されていれば共有 CID のレコードを解決し、次にアプリ自身のミラーと旧キーを調べ、それでもなければ DID を生成する。結果の永続化とミラーへの書き込みはベストエフォートで行う。バックエンドがなければローカルだけで解決する。代わりになるミラーがなく、共有レコードがあるのに読めない場合、`ensureSharedDidSigner` が記録した DID がある場合、IndexedDB の失敗でその有無を確かめられない場合は、別の DID を作らずに `DidKeyStoreError` を投げる（`KEY_STORE_UNAVAILABLE` は後で再試行、`KEY_MISSING` は見つからない）。`allowReplacement: true` は、元の DID を失うことに利用者が同意した後にだけ渡す。`legacyKeys` は既定の移行対象リストを置き換えるものであり、アプリ自身のミラーは置き換えない。`getStoredDidIdentity({ app, storage? })` はそのミラーを同期的に読む。オプションの storage は `getItem`/`setItem` の実装である。
 
 `ensureSharedDidSigner({ app, shareWithLegacyApps, backend?, ... })` は同じ DID を解決するが、秘密鍵を取り出し不可の鍵として IndexedDB に置き、`{ identity, signer, persisted }` を返す。`signer` は `DidSigner` を受け取る関数にそのまま渡せる。同一オリジンの全アプリがこの関数に移るまでは `shareWithLegacyApps: true` にする。`false` では IndexedDB の外に秘密鍵を書かない。別の DID を黙って作ることはなく、代わりに `DidKeyStoreError`（`KEY_STORE_UNAVAILABLE`、`KEY_MISSING`）を投げる。`getStoredPublicDid({ app, storage? })` は公開情報を同期的に読む。[鍵ストアと移行手順](docs/identity-key-store.md) を参照。
 

@@ -20,7 +20,8 @@ It deletes them only after the entry was read back. Before the pointer changes, 
 and stays there until the blocks are gone, so a deletion that failed or was cut off is repeated on the next call. Up to 0.4.4 it was not repeated.
 Those blocks are found again only while the entry is still an exact copy of them, not after the DID was replaced or when the entry of another DID was kept.
 An app with such a version cannot read the entry: it uses its mirrors or the legacy ones, or else creates a DID of its own, and publishes a CID again.
-Deploy the apps of an origin together. If the two records differ, the earlier DID stays as long as any app's mirror or public record holds it.
+Deploy the apps of an origin together. If the two records differ, the earlier DID stays as long as any app's mirror or public record, or an `app:<app>` or `shared` binding, holds it.
+If only the key store could tell and it cannot be read, both records stay as they are and the read fails (`KEY_STORE_UNAVAILABLE` unless a mirror stands in).
 
 A record without `createdAt` is read as `1970-01-01T00:00:00.000Z`, so copies written from it stay recognizable as undated.
 
@@ -39,6 +40,9 @@ The first match wins:
 
 An existing plaintext key is imported under the same DID. It is stored only after a test signature verifies against that DID. Signatures are byte-identical to those of the plaintext key, so secrets derived from a signature stay the same.
 
+With `shareWithLegacyApps: true`, an app that takes over a DID from the shared record or a legacy mirror also writes that key to its own mirror, unless the mirror holds a key already.
+This happens only when the app first takes the DID over, not on later calls. With `false`, no plaintext is written.
+
 ## Failures
 
 No failure leads to a new DID by itself.
@@ -51,6 +55,13 @@ No failure leads to a new DID by itself.
 | A DID or a pointer is recorded but the key cannot be had, or the shared record is damaged, even without a pointer | `DidKeyStoreError` `KEY_MISSING` |
 
 `ensureSharedDidIdentity` throws the same errors when a shared record exists but cannot be read and no mirror stands in. With a mirror it uses that. It then repairs a damaged record, but leaves one that it failed to read untouched.
+It also looks for a DID of `ensureSharedDidSigner` before it creates one, that is, when there is neither a shared record nor a mirror:
+
+| Found | Result |
+| --- | --- |
+| A public record of any app, or an `app:<app>` or `shared` binding | `KEY_MISSING`. The key in IndexedDB cannot be exported, so this function cannot return it |
+| No public record, and IndexedDB fails | `KEY_STORE_UNAVAILABLE`. Retry later. This includes browsers that block IndexedDB, where a first start used to create a DID |
+| Neither, or the browser has no IndexedDB at all | A new DID |
 
 For `KEY_MISSING`, first retry with a `backend`, since the shared record may only be out of reach. If the key is really lost, tell the user that the old DID cannot be recovered, and call again with `allowReplacement: true` only when they agree.
 
@@ -105,8 +116,8 @@ mistseed neither announces the new DID with a signature of the old key nor accep
 
 Apps on one origin share the DID, and older apps know only the plaintext records. An app that finds none creates a different DID.
 
-1. Move each app to `ensureSharedDidSigner({ app, backend, shareWithLegacyApps: true })`. A key created in this phase is also written to the app's mirror, and published as the shared record if the browser has none. An existing shared record is never stored again.
+1. Move each app to `ensureSharedDidSigner({ app, backend, shareWithLegacyApps: true })`. A key created or taken over in this phase is also written to the app's mirror, and published as the shared record if the browser has none. An existing shared record is never stored again.
 2. When every app on the origin has been deployed with the new call, switch to `shareWithLegacyApps: false`. From then on private keys are not written outside IndexedDB.
 3. Removing the old plaintext records comes last and cannot be undone. mistseed does not do it.
 
-`ensureSharedDidIdentity` still behaves as before and still writes plaintext. An app that resolves its own mirror before the shared record (tc-storage) must check that both hold the same DID before it switches.
+`ensureSharedDidIdentity` still writes plaintext. An app that resolves its own mirror before the shared record (tc-storage) must check that both hold the same DID before it switches.

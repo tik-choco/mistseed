@@ -35,6 +35,13 @@ function rawGet(store: string, key: string): Promise<unknown> {
     };
   });
 }
+function openRaw(): Promise<IDBDatabase> {
+  return new Promise((resolve, reject) => {
+    const request = indexedDB.open(DID_KEY_DB, 1);
+    request.onerror = () => reject(request.error);
+    request.onsuccess = () => resolve(request.result);
+  });
+}
 
 beforeEach(() => { storage = memoryStorage(); indexedDB = new IDBFactory(); });
 afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
@@ -96,6 +103,43 @@ describe("ensureSharedDidSigner", () => {
     await share(cid, backend);
     expect((await open({ backend, shareWithLegacyApps: true })).identity.did).toBe(cid.did);
     expect(backend.store).not.toHaveBeenCalled();
+  });
+
+  it.each([true, false])("keeps a copy of a key taken over from the shared record only with shareWithLegacyApps: %s", async shareWithLegacyApps => {
+    const backend = memoryBackend(), identity = await createDidIdentity(), apps = [app, "tc-second"]; // the second finds the key imported
+    await share(identity, backend);
+    for (const name of apps) expect((await open({ app: name, backend, shareWithLegacyApps })).identity.did).toBe(identity.did);
+    for (const name of apps) {
+      const copy = storage.getItem(`${name}-did-identity-v1`);
+      if (shareWithLegacyApps) expect(JSON.parse(copy!)).toEqual(identity); else expect(copy).toBeNull();
+    }
+    if (!shareWithLegacyApps) expect(dump()).not.toContain("privateKey");
+    expect(backend.store).not.toHaveBeenCalled();
+  });
+
+  it("keeps the copy also while IndexedDB fails, and never over the key of another DID", async () => {
+    const backend = memoryBackend(), identity = await createDidIdentity(), own = await createDidIdentity();
+    await share(identity, backend);
+    expect(await open({ backend, shareWithLegacyApps: true, indexedDB: null })).toMatchObject({ persisted: false, identity: { did: identity.did } });
+    expect(JSON.parse(storage.getItem(mirrorKey)!)).toEqual(identity);
+    putMirror(own, "tc-second-did-identity-v1");
+    expect((await open({ app: "tc-second", backend, shareWithLegacyApps: true })).identity.did).toBe(identity.did);
+    expect(JSON.parse(storage.getItem("tc-second-did-identity-v1")!)).toEqual(own);
+  });
+
+  it("does not leave a copy of a key that was replaced during the call", async () => {
+    const backend = memoryBackend(), identity = await createDidIdentity();
+    const next = (await open({ app: "tc-other" })).identity.did;
+    await share(identity, backend);
+    const setItem = storage.setItem;
+    const db = await openRaw(); // open already, so that the replacement is committed before the call looks for one
+    storage.setItem = (key, value) => {
+      setItem(key, value);
+      if (key === mirrorKey && value) db.transaction("bindings", "readwrite").objectStore("bindings").put(next, `replaced:${identity.did}`);
+    };
+    expect((await open({ backend, shareWithLegacyApps: true })).identity.did).toBe(next);
+    db.close();
+    expect(dump()).not.toContain("privateKey");
   });
 
   it("keeps each app's DID once bound, whatever other apps record later", async () => {
