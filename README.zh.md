@@ -160,7 +160,7 @@ const createNode = createSharedNodeScope(id => {
 
 ## `./identity`
 
-`ensureSharedDidIdentity({ app, backend?, storage?, legacyKeys?, allowReplacement? })` 在提供后端时先解析共享 CID 记录，再查找应用自身的镜像和旧版键，最后才生成 DID。它会尽力持久化结果，并写入镜像。没有后端时，仅在本地解析。如果没有可替代的镜像，并且共享记录存在但无法读取、`ensureSharedDidSigner` 已在此记录 DID，或因 IndexedDB 出错而无法确认是否有此记录，则抛出 `DidKeyStoreError`（`KEY_STORE_UNAVAILABLE`：稍后重试；`KEY_MISSING`：未找到），而不会生成另一个 DID。只有在用户同意失去原 DID 后才能传入 `allowReplacement: true`。`legacyKeys` 替换默认迁移列表，而非应用自身的镜像。`getStoredDidIdentity({ app, storage? })` 同步读取该镜像；可选的 storage 是实现 `getItem`/`setItem` 的对象。
+`ensureSharedDidIdentity({ app, backend?, storage?, legacyKeys?, allowReplacement? })` 在提供后端时先解析共享 CID 记录，再查找应用自身的镜像和旧版键，最后才生成 DID。它会尽力持久化结果，并写入镜像。没有后端时，仅在本地解析。如果没有可替代的镜像，并且共享记录存在但无法读取、`ensureSharedDidSigner` 已在此记录 DID，或因 localStorage 或 IndexedDB 出错而无法确认是否有此记录，则抛出 `DidKeyStoreError`（`KEY_STORE_UNAVAILABLE`：稍后重试；`KEY_MISSING`：未找到），而不会生成另一个 DID。只有在用户同意失去原 DID 后才能传入 `allowReplacement: true`。`legacyKeys` 替换默认迁移列表，而非应用自身的镜像。`getStoredDidIdentity({ app, storage? })` 同步读取该镜像；可选的 storage 是实现 `getItem`/`setItem` 的对象。
 
 `ensureSharedDidSigner({ app, shareWithLegacyApps, backend?, ... })` 解析同一个 DID，但将私钥作为不可导出的密钥保存在 IndexedDB 中，并返回 `{ identity, signer, persisted }`。凡是接受 `DidSigner` 的地方都可以传入 `signer`。在同源的所有应用都改用此函数之前，请设置 `shareWithLegacyApps: true`；设为 `false` 时，绝不会在 IndexedDB 之外写入私钥。它不会悄悄创建另一个 DID，而是抛出 `DidKeyStoreError`（`KEY_STORE_UNAVAILABLE`、`KEY_MISSING`）。`getStoredPublicDid({ app, storage? })` 同步读取公开身份信息。详见[密钥存储与迁移步骤](docs/identity-key-store.md)。
 

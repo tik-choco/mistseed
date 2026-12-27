@@ -50,7 +50,7 @@ export function getStoredDidIdentity({ app, storage = safeLocalStorage() }: Stor
 /**
  * Shared record first, then the app mirror and legacy keys. A fresh DID only when nothing records an earlier one: throws
  * `DidKeyStoreError` when no mirror stands in and a record exists but cannot be read, or `ensureSharedDidSigner` recorded a DID here
- * (`KEY_MISSING`), or the key store cannot be asked for one (`KEY_STORE_UNAVAILABLE`).
+ * (`KEY_MISSING`), or localStorage or the key store cannot be asked for one (`KEY_STORE_UNAVAILABLE`).
  */
 export async function ensureSharedDidIdentity({ app, backend, storage = safeLocalStorage(), legacyKeys = DEFAULT_LEGACY_KEYS, allowReplacement = false }: SharedIdentityOptions): Promise<DidIdentity> {
   assertAppName(app);
@@ -92,7 +92,7 @@ export async function ensureSharedDidIdentity({ app, backend, storage = safeLoca
   }
   if (!identity && !allowReplacement) {
     if (unreadable) throw new DidKeyStoreError("KEY_STORE_UNAVAILABLE", "The shared DID record could not be read");
-    if (pointer || damaged || await signerRecordsDid(app, storage)) throw new DidKeyStoreError("KEY_MISSING", "The private key of the recorded DID was not found");
+    if (pointer || damaged || await signerRecordsDid(app, storage, legacyKeys)) throw new DidKeyStoreError("KEY_MISSING", "The private key of the recorded DID was not found");
   }
   identity ??= await createDidIdentity();
   if (backend && storage && !blocked && (!unreadable || allowReplacement)) {
@@ -112,12 +112,18 @@ export interface NodeStorageOptions {
 
 /**
  * Whether an app on this origin still uses `did`: its mirror, the public record of an app without one, or the key store holds it.
- * Rejects when only the key store could tell and it cannot be read.
+ * Rejects when none of those that can be read holds it, but another one cannot be read.
  */
 async function inUse(storage: Storage, did: string): Promise<boolean> {
-  const recorded = storageKeys(storage).some(key => key.endsWith(MIRROR_SUFFIX) ? readIdentity(storage, key)?.did === did
-    : key.endsWith(PUBLIC_SUFFIX) && getStoredPublicDid({ app: key.slice(0, -PUBLIC_SUFFIX.length), storage })?.did === did);
-  return recorded || (await boundDids()).has(did);
+  let failure: { error: unknown } | undefined;
+  const recorded = storageKeys(storage).some(key => {
+    if (!key.endsWith(MIRROR_SUFFIX) && !key.endsWith(PUBLIC_SUFFIX)) return false;
+    try { storage.getItem(key); } catch (error) { failure ??= { error }; return false; } // the readers below take that for a missing record
+    return (key.endsWith(MIRROR_SUFFIX) ? readIdentity(storage, key) : getStoredPublicDid({ app: key.slice(0, -PUBLIC_SUFFIX.length), storage }))?.did === did;
+  });
+  if (recorded || (await boundDids()).has(did)) return true;
+  if (failure) throw failure.error;
+  return false;
 }
 
 /**

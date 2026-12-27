@@ -21,7 +21,7 @@ and stays there until the blocks are gone, so a deletion that failed or was cut 
 Those blocks are found again only while the entry is still an exact copy of them, not after the DID was replaced or when the entry of another DID was kept.
 An app with such a version cannot read the entry: it uses its mirrors or the legacy ones, or else creates a DID of its own, and publishes a CID again.
 Deploy the apps of an origin together. If the two records differ, the earlier DID stays as long as any app's mirror or public record, or an `app:<app>` or `shared` binding, holds it.
-If only the key store could tell and it cannot be read, both records stay as they are and the read fails (`KEY_STORE_UNAVAILABLE` unless a mirror stands in).
+If none of them holds it but one of them cannot be read, both records stay as they are and the read fails (`KEY_STORE_UNAVAILABLE` unless a mirror stands in).
 
 A record without `createdAt` is read as `1970-01-01T00:00:00.000Z`, so copies written from it stay recognizable as undated.
 
@@ -52,16 +52,17 @@ No failure leads to a new DID by itself.
 | IndexedDB fails, plaintext key of the same DID exists | Signs with that key, `persisted: false` |
 | IndexedDB fails, no such key | `DidKeyStoreError` `KEY_STORE_UNAVAILABLE`. Retry later |
 | The shared record cannot be read at the moment, and neither a pointer nor anything else records a DID | `DidKeyStoreError` `KEY_STORE_UNAVAILABLE`. Retry later |
-| A DID or a pointer is recorded but the key cannot be had, or the shared record is damaged, even without a pointer | `DidKeyStoreError` `KEY_MISSING` |
+| localStorage cannot be read, in whole or for a key that may record a DID, and no other record names one | `DidKeyStoreError` `KEY_STORE_UNAVAILABLE`. Retry later |
+| A DID or a pointer is recorded but the key cannot be had, or the shared record or a public record is damaged, even without a pointer | `DidKeyStoreError` `KEY_MISSING` |
 
 `ensureSharedDidIdentity` throws the same errors when a shared record exists but cannot be read and no mirror stands in. With a mirror it uses that. It then repairs a damaged record, but leaves one that it failed to read untouched.
 It also looks for a DID of `ensureSharedDidSigner` before it creates one, that is, when there is neither a shared record nor a mirror:
 
 | Found | Result |
 | --- | --- |
-| A public record of any app, or an `app:<app>` or `shared` binding | `KEY_MISSING`. The key in IndexedDB cannot be exported, so this function cannot return it |
-| No public record, and IndexedDB fails | `KEY_STORE_UNAVAILABLE`. Retry later. This includes browsers that block IndexedDB, where a first start used to create a DID |
-| Neither, or the browser has no IndexedDB at all | A new DID |
+| A public record of any app, even a damaged one, or an `app:<app>` or `shared` binding | `KEY_MISSING`. The key in IndexedDB cannot be exported, so this function cannot return it |
+| Neither, but IndexedDB or a read of localStorage fails | `KEY_STORE_UNAVAILABLE`. Retry later. This includes browsers that block either of them, where a first start used to create a DID |
+| Neither, and everything could be read, or the browser has no IndexedDB at all and localStorage could be read | A new DID |
 
 For `KEY_MISSING`, first retry with a `backend`, since the shared record may only be out of reach. If the key is really lost, tell the user that the old DID cannot be recovered, and call again with `allowReplacement: true` only when they agree.
 

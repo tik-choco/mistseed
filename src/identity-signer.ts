@@ -4,7 +4,7 @@ import { base64ToBytes } from "./identity/bytes.js";
 import { createDidIdentity, didKeyFromPublicKeyMultibase, didSignerFromCryptoKey,
   parseStoredDidIdentity, publicDidIdentity, publicKeyMultibaseFromEd25519, signStringWithDidIdentity, verifyStringWithDid,
   type DidIdentity, type DidSigner, type PublicDidIdentity } from "./identity/didKey.js";
-import { DEFAULT_LEGACY_KEYS, MIRROR_SUFFIX, PUBLIC_SUFFIX, SHARED_IDENTITY_CID_KEY, SHARED_IDENTITY_KV_POINTER, mirrorKey, rememberSharedCid, safeLocalStorage, storageKeys, withIdentityLocks, type JsonStorage, type SharedStorageBackend } from "./identity-storage.js";
+import { DEFAULT_LEGACY_KEYS, MIRROR_SUFFIX, PUBLIC_SUFFIX, SHARED_IDENTITY_CID_KEY, SHARED_IDENTITY_KV_POINTER, localStorageBlocked, mirrorKey, rememberSharedCid, safeLocalStorage, storageKeys, withIdentityLocks, type JsonStorage, type SharedStorageBackend } from "./identity-storage.js";
 
 export const SHARED_PUBLIC_DID_KEY = "tc-shared-did-public-v1";
 export const DID_KEY_DB = "tc-shared-did-keys";
@@ -178,13 +178,30 @@ export async function boundDids(): Promise<Set<string>> {
   } finally { db.close(); }
 }
 
+/**
+ * What localStorage says when neither a mirror nor the shared record gave a DID: `recorded` when any app has a public record, even a
+ * damaged one, `unknown` when there is none but a key that could hold a DID could not be read, and `none` only when all were read.
+ */
+function publicRecords(app: string, storage: JsonStorage | undefined, legacyKeys: readonly string[]): "recorded" | "unknown" | "none" {
+  let failed = !storage && localStorageBlocked(), listed: string[] = [];
+  const has = (key: string): boolean => {
+    try { return !!storage?.getItem(key)?.trim(); } catch { failed = true; return false; }
+  };
+  try { listed = storageKeys(storage).filter(key => key.endsWith(PUBLIC_SUFFIX)); } catch { failed = true; }
+  if ([publicKey(app), SHARED_PUBLIC_DID_KEY, ...listed].some(has)) return "recorded";
+  // The caller found nothing usable in these; what counts here is whether it could read them.
+  for (const key of [SHARED_IDENTITY_CID_KEY, mirrorKey(app), ...legacyKeys]) has(key);
+  return failed ? "unknown" : "none";
+}
+
 /** Whether a public record or the key store names a DID of this origin. Throws `KEY_STORE_UNAVAILABLE` when that cannot be told. */
-export async function signerRecordsDid(app: string, storage: JsonStorage | undefined): Promise<boolean> {
-  const keys = [publicKey(app), SHARED_PUBLIC_DID_KEY, ...storageKeys(storage).filter(key => key.endsWith(PUBLIC_SUFFIX))];
-  if (keys.some(key => parsePublic(read(storage, key)))) return true;
-  try { return (await boundDids()).size > 0; } catch (cause) {
-    throw new DidKeyStoreError("KEY_STORE_UNAVAILABLE", "The DID key store is unavailable", { cause });
-  }
+export async function signerRecordsDid(app: string, storage: JsonStorage | undefined, legacyKeys: readonly string[]): Promise<boolean> {
+  const unavailable = (cause?: unknown) => new DidKeyStoreError("KEY_STORE_UNAVAILABLE", "The records of the shared DID could not be read", { cause });
+  const local = publicRecords(app, storage, legacyKeys);
+  if (local === "recorded") return true;
+  const bound = await boundDids().catch(error => { throw unavailable(error); });
+  if (!bound.size && local === "unknown") throw unavailable();
+  return bound.size > 0;
 }
 
 async function getDid(db: IDBDatabase, binding: string): Promise<string | undefined> {
@@ -374,8 +391,9 @@ async function resolveSigner(options: SharedDidSignerOptions, db: IDBDatabase | 
   }
   if (!db) throw unavailable(cause);
   if (!target && !allowReplacement) {
-    if (read(storage, SHARED_IDENTITY_CID_KEY) || damaged) throw missing();
-    if (unreadable) throw unavailable(undefined);
+    const local = publicRecords(app, storage, legacyKeys);
+    if (read(storage, SHARED_IDENTITY_CID_KEY) || damaged || local === "recorded") throw missing();
+    if (unreadable || local === "unknown") throw unavailable(undefined);
   }
 
   let record: KeyRecord | undefined, plaintext: DidIdentity | undefined;

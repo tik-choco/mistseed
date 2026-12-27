@@ -54,6 +54,11 @@ export function storageKeys(storage: JsonStorage | undefined): string[] {
   return length && key ? Array.from({ length }, (_, i) => key.call(storage, i) ?? "") : [];
 }
 
+/** Whether the browser refuses localStorage, so that nobody can tell what it holds. False where there is none. */
+export function localStorageBlocked(): boolean {
+  try { void globalThis.localStorage; return false; } catch { return true; }
+}
+
 export function safeLocalStorage(): JsonStorage | undefined {
   try { return globalThis.localStorage; } catch { return undefined; }
 }
