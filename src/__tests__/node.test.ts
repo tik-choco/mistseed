@@ -8,6 +8,8 @@ const fake = vi.hoisted(() => {
     event: Handler | undefined;
     init = vi.fn(async () => { await state.initGate; this.initialized = true; });
     setConfig = vi.fn(() => true);
+    media: ((event: number, payload: any) => void) | undefined;
+    onMediaEvent = vi.fn((handler: (event: number, payload: any) => void) => { this.media = handler; });
     onEvent = vi.fn((handler: Handler) => { this.event = handler; });
     leaveAllRooms = vi.fn(() => { this.initialized = false; });
     joinRoom = vi.fn<(room: string) => void>();
@@ -202,6 +204,162 @@ describe("page node", () => {
     expect(() => api.setNetworkEnabled(false)).toThrow("stop failed");
     expect(stop).toHaveBeenCalledOnce();
     expect(fake.instances[0].leaveAllRooms).toHaveBeenCalledOnce();
+  });
+});
+
+describe("node id modes", () => {
+  const DID = "did:key:z6MkiTBz1ymuepAQ4HEHYSF1H8quG5GLVVQR3djdX3mDooWp";
+
+  it("makes a new id for every page load and stores nothing", async () => {
+    sessionStorage.setItem("example:node-id", "persisted-tab");
+    const ids = [];
+    for (let load = 0; load < 2; load++) {
+      vi.resetModules();
+      const api = await import("../node.js");
+      api.configureNode({ app: "example", nodeId: "page" });
+      expect(api.currentNodeId()).toBe(api.currentNodeId());
+      expect((await api.ensureNode() as any).id).toBe(api.currentNodeId());
+      ids.push(api.currentNodeId());
+    }
+    expect(ids[0]).toMatch(/^[\da-f-]{36}$/);
+    expect(ids[1]).not.toBe(ids[0]);
+    expect(sessionStorage.getItem("example:node-id")).toBe("persisted-tab");
+    expect(sessionStorage).toHaveLength(1);
+  });
+
+  it("derives the id from a DID before the node exists, like nodeIdsForDid", async () => {
+    const { nodeIdsForDid } = await import("../auth/index.js"), { createDidIdentity } = await import("../identity/index.js");
+    for (const did of [DID, ...await Promise.all(Array.from({ length: 20 }, async () => (await createDidIdentity()).did))]) {
+      vi.resetModules();
+      const api = await import("../node.js");
+      api.configureNode({ app: "example", nodeId: { did } });
+      expect(api.currentNodeId()).toBe((await nodeIdsForDid(did)).legacy);
+    }
+    expect(sessionStorage).toHaveLength(0);
+  });
+
+  it("rejects unknown modes, other DIDs and an unused storage key, keeping the earlier configuration", async () => {
+    const api = await import("../node.js");
+    api.configureNode({ app: "example", nodeId: { did: DID } });
+    const id = (await (await import("../auth/index.js")).nodeIdsForDid(DID)).legacy;
+    for (const nodeId of ["session", null, {}, { did: "did:web:example.com" }, { did: `${DID}x` }] as any[]) {
+      expect(() => api.configureNode({ app: "example", nodeId })).toThrow(TypeError);
+    }
+    expect(() => api.configureNode({ app: "example", nodeId: "page", nodeIdKey: "key" })).toThrow(/nodeIdKey/);
+    expect(api.currentNodeId()).toBe(id);
+  });
+});
+
+describe("room media routing", () => {
+  const ADDED = 100, REMOVED = 101;
+  const media = (fromId: string, trackId = "cam") =>
+    ({ fromId, trackId, kind: "video", track: { id: trackId, readyState: "live" } as { id: string; readyState: string } });
+  async function setup() {
+    const api = await configured(); await api.ensureNode();
+    return { api, instance: fake.instances[0] };
+  }
+
+  it("requires the node", async () => {
+    const api = await configured();
+    expect(() => api.subscribeRoomMedia("r", vi.fn())).toThrow(/ensureNode/);
+  });
+
+  it("holds a track until its sender is connected in a room, then tells every subscriber of that room", async () => {
+    const { api, instance } = await setup();
+    const order: string[] = [], one = vi.fn(() => { order.push("track"); }), two = vi.fn(), other = vi.fn();
+    api.subscribeRoom("r1", () => { order.push("peer"); });
+    api.subscribeRoomMedia("r1", one); api.subscribeRoomMedia("r1", two); api.subscribeRoomMedia("r2", other);
+    const cam = media("bob");
+    instance.media!(ADDED, cam);
+    expect(one).not.toHaveBeenCalled();
+    instance.event!(2, "bob", null, "r1");
+    expect(order).toEqual(["peer", "track"]);
+    const mic = media("bob", "mic");
+    instance.media!(ADDED, mic);
+    for (const handler of [one, two]) expect(handler.mock.calls).toEqual([[ADDED, cam], [ADDED, mic]]);
+    instance.media!(REMOVED, { ...cam, track: undefined });
+    instance.media!(REMOVED, { ...cam, track: undefined });
+    for (const handler of [one, two]) expect(handler.mock.calls.slice(2)).toEqual([[REMOVED, cam]]);
+    expect(other).not.toHaveBeenCalled();
+    expect(instance.onMediaEvent).toHaveBeenCalledOnce();
+  });
+
+  it("unsubscribes one without the others, even the same handler", async () => {
+    const { api, instance } = await setup(), handler = vi.fn();
+    const off = api.subscribeRoomMedia("r", handler), off2 = api.subscribeRoomMedia("r", handler);
+    instance.event!(2, "bob", null, "r");
+    off(); off();
+    instance.media!(ADDED, media("bob"));
+    expect(handler).toHaveBeenCalledOnce();
+    off2();
+    instance.media!(ADDED, media("bob", "mic"));
+    expect(handler).toHaveBeenCalledOnce();
+  });
+
+  it("gives a later subscriber the live tracks once, after the call returns", async () => {
+    const { api, instance } = await setup(), first = vi.fn(), late = vi.fn();
+    api.subscribeRoomMedia("r", first);
+    instance.event!(2, "bob", null, "r");
+    const live = media("bob"), ended = media("bob", "old");
+    instance.media!(ADDED, live); instance.media!(ADDED, ended);
+    ended.track.readyState = "ended";
+    api.subscribeRoomMedia("r", late);
+    expect(late).not.toHaveBeenCalled();
+    await flush();
+    expect(late.mock.calls).toEqual([[ADDED, live]]);
+    expect(first).toHaveBeenCalledTimes(2);
+  });
+
+  it("reports the track of a new connection even when the old one is reported closed afterwards", async () => {
+    const { api, instance } = await setup(), handler = vi.fn();
+    api.subscribeRoomMedia("r", handler);
+    const old = media("bob"), fresh = media("bob");
+    instance.media!(ADDED, old); instance.event!(2, "bob", null, "r");
+    old.track.readyState = "ended";
+    instance.event!(12, "", null, "r");
+    instance.media!(ADDED, fresh);
+    instance.event!(3, "bob", null, "r");
+    expect(handler).toHaveBeenCalledOnce();
+    instance.event!(2, "bob", null, "r");
+    expect(handler.mock.calls).toEqual([[ADDED, old], [ADDED, fresh]]);
+    expect(handler.mock.calls[1]![1]).toBe(fresh);
+  });
+
+  it("gives the tracks of a peer in two rooms to both, and removes the one that ended", async () => {
+    const { api, instance } = await setup(), one = vi.fn(), two = vi.fn();
+    api.subscribeRoomMedia("r1", one); api.subscribeRoomMedia("r2", two);
+    const a = media("bob"), b = media("bob");
+    instance.media!(ADDED, a); instance.event!(2, "bob", null, "r1");
+    instance.media!(ADDED, b); instance.event!(2, "bob", null, "r2");
+    for (const handler of [one, two]) expect(handler.mock.calls.map(call => call[1])).toEqual([a, b]);
+    b.track.readyState = "ended";
+    instance.media!(REMOVED, { ...b, track: undefined });
+    for (const handler of [one, two]) expect(handler.mock.calls[2]![1].track).toBe(b.track);
+    instance.event!(3, "bob", null, "r1");
+    instance.media!(ADDED, media("bob", "mic"));
+    expect(one).toHaveBeenCalledTimes(3); expect(two).toHaveBeenCalledTimes(4);
+  });
+
+  it("keeps telling the others when a subscriber throws", async () => {
+    const { api, instance } = await setup(), other = vi.fn(), thrown = new Error("subscriber failed");
+    const queue = vi.spyOn(globalThis, "queueMicrotask").mockImplementation(() => {});
+    api.subscribeRoomMedia("r", () => { throw thrown; }); api.subscribeRoomMedia("r", other);
+    instance.event!(2, "bob", null, "r");
+    instance.media!(ADDED, media("bob"));
+    expect(other).toHaveBeenCalledOnce();
+    expect(() => queue.mock.calls.at(-1)![0]()).toThrow(thrown);
+  });
+
+  it("forgets peers and tracks when networking is disabled, but keeps the subscribers", async () => {
+    const { api, instance } = await setup(), handler = vi.fn();
+    api.subscribeRoomMedia("r", handler);
+    instance.event!(2, "bob", null, "r");
+    instance.media!(ADDED, media("bob"));
+    api.setNetworkEnabled(false); api.setNetworkEnabled(true); await api.ensureNode();
+    instance.media!(ADDED, media("bob", "mic"));
+    expect(handler).toHaveBeenCalledOnce();
+    instance.event!(2, "bob", null, "r");
+    expect(handler).toHaveBeenCalledTimes(2);
   });
 });
 
