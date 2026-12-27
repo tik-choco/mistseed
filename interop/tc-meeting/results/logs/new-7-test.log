@@ -9,6 +9,6 @@ $ npm run test
 
  Test Files  54 passed (54)
       Tests  479 passed (479)
-   Start at  03:36:03
-   Duration  4.09s (transform 21.67s, setup 0ms, import 35.35s, tests 9.17s, environment 34.23s)
+   Start at  04:23:51
+   Duration  4.37s (transform 22.43s, setup 0ms, import 39.79s, tests 9.58s, environment 35.13s)
 [exit code 0]

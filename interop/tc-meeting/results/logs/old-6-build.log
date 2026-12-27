@@ -13,6 +13,6 @@ dist/assets/mistlib_wasm_bg-Djay8eI1.wasm  2,086.11 kB │ gzip: 772.77 kB
 dist/assets/index-BQaCNX8j.css                77.79 kB │ gzip:  11.29 kB
 dist/assets/index-C1jXSz77.js                481.52 kB │ gzip: 150.86 kB
 
-✓ built in 337ms
+✓ built in 358ms
 wrote dist/version.json {"commit":"99cf530e242572b6017cff0e54cb2fcf32e93626","mistlib":"0.8.0-beta.6","mistlib-web":"0.3.0","mistai":"0.11.0-beta.3"}
 [exit code 0]

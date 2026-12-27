@@ -16,11 +16,20 @@ const commits = {
 };
 const ENGINE = ["@tik-choco/mistlib", "@tik-choco/mistlib-web", "@tik-choco/mistai"];
 
+// Every file this script writes below --out. Nothing else there is touched.
+const STEPS = {
+  old: ["1-clone", "2-checkout", "3-commit", "4-npm-ci", "6-build", "8-status"],
+  new: ["1-clone", "2-checkout", "3-commit", "4-npm-ci", "5-npm-ls", "6-build", "7-test", "8-status"],
+};
+const OUTPUTS = ["results.json", "logs/browser.log",
+  ...Object.entries(STEPS).flatMap(([version, names]) => names.map(name => `logs/${version}-${name}.log`))];
+
 const here = fileURLToPath(new URL(".", import.meta.url));
 const { values } = parseArgs({ options: { out: { type: "string", default: join(here, "results") } } });
 const out = values.out;
-await rm(join(out, "logs"), { recursive: true, force: true });
 await mkdir(join(out, "logs"), { recursive: true });
+// A run that stops early must not leave the files of an earlier run behind as if they were its own.
+for (const file of OUTPUTS) await rm(join(out, file), { force: true });
 const work = await mkdtemp(join(tmpdir(), "tc-meeting-check-"));
 const checkouts = { old: join(work, "old"), new: join(work, "new") };
 const sha256 = data => createHash("sha256").update(data).digest("hex");
@@ -38,6 +47,7 @@ function capture(command, args, cwd) {
   });
 }
 async function record(version, name, command, args, cwd = checkouts[version]) {
+  if (!STEPS[version].includes(name)) throw new Error(`${version}-${name} is missing in STEPS`);
   const startedAt = new Date();
   const { exitCode, output } = await capture(command, args, cwd);
   const line = clean([command, ...args].join(" ")), log = `logs/${version}-${name}.log`;

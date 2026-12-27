@@ -12,7 +12,8 @@ npx playwright-core install --only-shell chromium   # once
 node interop/tc-meeting/run.mjs                     # about a minute; exit code 0 when everything passes
 ```
 
-`--out <directory>` writes somewhere else than `results/`. Git, npm and access to GitHub and the npm registry are needed.
+`--out <directory>` writes somewhere else than `results/`. Only the files listed under [Results](#results) are replaced
+there; other files, also those in its `logs/`, are kept. Git, npm and access to GitHub and the npm registry are needed.
 Nothing is pushed or published, and the clones are deleted at the end.
 
 ## What it does
@@ -40,7 +41,7 @@ invite code the old and new versions did not connect, and with `ensureNode()` ad
 
 - `results/results.json`: overall `ok`, commits, every command with exit code and log hash, installed versions, SHA-256 of
   each built file, tool versions, hashes of these scripts, and every browser step.
-- `results/logs/`: full output of each command, and `browser.log`. Only the temporary and home directories are replaced
+- `results/logs/`: full output of each command (`old-*.log` and `new-*.log`, listed in `results.json`), and `browser.log`. Only the temporary and home directories are replaced
   in them, by `<work>` and `~`, and terminal colors are removed.
 
 ## What it does not show
