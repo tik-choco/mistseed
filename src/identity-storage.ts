@@ -54,9 +54,29 @@ export function storageKeys(storage: JsonStorage | undefined): string[] {
   return length && key ? Array.from({ length }, (_, i) => key.call(storage, i) ?? "") : [];
 }
 
-/** Whether the browser refuses localStorage, so that nobody can tell what it holds. False where there is none. */
-export function localStorageBlocked(): boolean {
-  try { void globalThis.localStorage; return false; } catch { return true; }
+/**
+ * Reads localStorage for one call and remembers every key whose read failed, even when a later read of it works. A decision made
+ * without that key must not create, publish or overwrite a DID.
+ */
+export class LocalRecords {
+  readonly storage: JsonStorage | undefined;
+  readonly failed = new Set<string>();
+  /** The browser refuses localStorage, so nobody can tell what it holds. False where there is none. */
+  readonly #blocked: boolean = false;
+  constructor(storage?: JsonStorage) {
+    try { this.storage = storage ?? globalThis.localStorage; } catch { this.#blocked = true; }
+  }
+  get(key: string): string | undefined {
+    try {
+      if (this.#blocked) throw new Error("localStorage is blocked");
+      return this.storage?.getItem(key)?.trim() || undefined;
+    } catch { this.failed.add(key); return undefined; }
+  }
+}
+
+/** Whether `key` is known to be empty. False when it cannot be read. */
+export function isEmpty(storage: JsonStorage | undefined, key: string): boolean {
+  try { return !!storage && !storage.getItem(key)?.trim(); } catch { return false; }
 }
 
 export function safeLocalStorage(): JsonStorage | undefined {

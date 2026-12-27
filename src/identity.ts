@@ -1,12 +1,12 @@
 import { createDidIdentity, parseStoredDidIdentity, requestGrants, type DidIdentity, type RequestGrantsOptions } from "./identity/index.js";
 import { assertAppName } from "./app-name.js";
-import { DEFAULT_LEGACY_KEYS, MIRROR_SUFFIX, PUBLIC_SUFFIX, SHARED_IDENTITY_CID_KEY, SHARED_IDENTITY_KV_KEY, SHARED_IDENTITY_KV_POINTER, forgetSharedCid, mirrorKey, oldSharedCids, rememberSharedCid, safeLocalStorage, storageKeys, type JsonStorage, type SharedStorageBackend } from "./identity-storage.js";
+import { DEFAULT_LEGACY_KEYS, MIRROR_SUFFIX, PUBLIC_SUFFIX, SHARED_IDENTITY_CID_KEY, SHARED_IDENTITY_KV_KEY, SHARED_IDENTITY_KV_POINTER, LocalRecords, forgetSharedCid, mirrorKey, oldSharedCids, rememberSharedCid, safeLocalStorage, storageKeys, type JsonStorage, type SharedStorageBackend } from "./identity-storage.js";
 import { deleteLocalFile, localFileCid, readLocalFile } from "./local-blocks.js";
 import type { GrantV1 } from "./auth/grant.js";
 import { saveGrants } from "./auth/grant-store.js";
 import { deviceStatus } from "./auth/device.js";
 import type { StateStore } from "./auth/state.js";
-import { boundDids, DidKeyStoreError, getStoredPublicDid, replaceSharedDid, resumeReplacement, signerRecordsDid, type ReplaceSharedDidOptions, type SharedDidSigner } from "./identity-signer.js";
+import { boundDids, DidKeyStoreError, parsePublic, replaceSharedDid, resumeReplacement, signerRecordsDid, type ReplaceSharedDidOptions, type SharedDidSigner } from "./identity-signer.js";
 import { createSharedMistaiNode } from "./mistai-node.js";
 import { ensureNode, networkEnabled } from "./node.js";
 
@@ -52,14 +52,14 @@ export function getStoredDidIdentity({ app, storage = safeLocalStorage() }: Stor
  * `DidKeyStoreError` when no mirror stands in and a record exists but cannot be read, or `ensureSharedDidSigner` recorded a DID here
  * (`KEY_MISSING`), or localStorage or the key store cannot be asked for one (`KEY_STORE_UNAVAILABLE`).
  */
-export async function ensureSharedDidIdentity({ app, backend, storage = safeLocalStorage(), legacyKeys = DEFAULT_LEGACY_KEYS, allowReplacement = false }: SharedIdentityOptions): Promise<DidIdentity> {
+export async function ensureSharedDidIdentity({ app, backend, storage: given, legacyKeys = DEFAULT_LEGACY_KEYS, allowReplacement = false }: SharedIdentityOptions): Promise<DidIdentity> {
   assertAppName(app);
-  const mirror = mirrorKey(app);
+  const mirror = mirrorKey(app), local = new LocalRecords(given), { storage } = local;
   const unfinished = await resumeReplacement({ backend, storage, legacyKeys });
   /** The key that replaced the one in `record`, when the shared record could not follow yet. */
   const latestOf = (record: DidIdentity) => unfinished?.from.includes(record.did) ? unfinished.plaintext : record;
-  let pointer: string | undefined, blocked = false, unreadable = false, damaged = false;
-  try { pointer = storage?.getItem(SHARED_IDENTITY_CID_KEY)?.trim(); } catch { blocked = true; }
+  let unreadable = false, damaged = false;
+  const pointer = local.get(SHARED_IDENTITY_CID_KEY), blocked = local.failed.has(SHARED_IDENTITY_CID_KEY);
   if (backend && storage && !blocked) {
     try {
       // Without a pointer the entry may still be there, and storing another key would overwrite it.
@@ -73,7 +73,8 @@ export async function ensureSharedDidIdentity({ app, backend, storage = safeLoca
       }
       if (existing) {
         const json = JSON.stringify(existing);
-        if (storage.getItem(mirror) !== json) {
+        // A mirror that cannot be read is left alone; this record comes first anyway.
+        if (local.get(mirror) !== json && !local.failed.has(mirror)) {
           writeMirror(storage, mirror, existing);
           // The DID may have been replaced since the read. A replacement changes this record before it looks at the mirrors.
           const now = await backend.retrieve(storage.getItem(SHARED_IDENTITY_CID_KEY)?.trim() || SHARED_IDENTITY_KV_POINTER).catch(() => undefined);
@@ -87,21 +88,26 @@ export async function ensureSharedDidIdentity({ app, backend, storage = safeLoca
   }
   let identity: DidIdentity | undefined;
   for (const key of new Set([mirror, ...legacyKeys])) {
-    identity = readIdentity(storage, key);
+    identity = parseStoredDidIdentity(local.get(key));
     if (identity) { identity = latestOf(identity); break; }
+    // This key may hold another DID than the ones after it, which would then be published and written over it.
+    if (local.failed.has(key) && !allowReplacement) break;
   }
   if (!identity && !allowReplacement) {
-    if (unreadable) throw new DidKeyStoreError("KEY_STORE_UNAVAILABLE", "The shared DID record could not be read");
-    if (pointer || damaged || await signerRecordsDid(app, storage, legacyKeys)) throw new DidKeyStoreError("KEY_MISSING", "The private key of the recorded DID was not found");
+    // The key of a lost shared record may be in a mirror that could not be read.
+    if (unreadable || ((pointer || damaged) && local.failed.size)) throw new DidKeyStoreError("KEY_STORE_UNAVAILABLE", "The shared DID record could not be read");
+    if (pointer || damaged || await signerRecordsDid(app, local)) throw new DidKeyStoreError("KEY_MISSING", "The private key of the recorded DID was not found");
   }
   identity ??= await createDidIdentity();
-  if (backend && storage && !blocked && (!unreadable || allowReplacement)) {
+  // With `allowReplacement`, the mirror may still hold a key that could not be read. A shared record with another DID would overwrite it later.
+  const mirrorUnread = local.failed.has(mirror);
+  if (backend && storage && !blocked && !mirrorUnread && (!unreadable || allowReplacement)) {
     try {
       const cid = await backend.store(encoder.encode(JSON.stringify(identity)));
       storage.setItem(SHARED_IDENTITY_CID_KEY, cid);
     } catch { /* the mirror remains available */ }
   }
-  writeMirror(storage, mirror, identity);
+  if (!mirrorUnread) writeMirror(storage, mirror, identity);
   return identity;
 }
 
@@ -111,15 +117,17 @@ export interface NodeStorageOptions {
 }
 
 /**
- * Whether an app on this origin still uses `did`: its mirror, the public record of an app without one, or the key store holds it.
+ * Whether an app on this origin still uses `did`: its mirror, its public record or the key store holds it.
  * Rejects when none of those that can be read holds it, but another one cannot be read.
  */
 async function inUse(storage: Storage, did: string): Promise<boolean> {
   let failure: { error: unknown } | undefined;
   const recorded = storageKeys(storage).some(key => {
     if (!key.endsWith(MIRROR_SUFFIX) && !key.endsWith(PUBLIC_SUFFIX)) return false;
-    try { storage.getItem(key); } catch (error) { failure ??= { error }; return false; } // the readers below take that for a missing record
-    return (key.endsWith(MIRROR_SUFFIX) ? readIdentity(storage, key) : getStoredPublicDid({ app: key.slice(0, -PUBLIC_SUFFIX.length), storage }))?.did === did;
+    try {
+      const raw = storage.getItem(key) ?? undefined;
+      return (key.endsWith(MIRROR_SUFFIX) ? parseStoredDidIdentity(raw) : parsePublic(raw))?.did === did;
+    } catch (error) { failure ??= { error }; return false; }
   });
   if (recorded || (await boundDids()).has(did)) return true;
   if (failure) throw failure.error;
@@ -161,7 +169,7 @@ export async function nodeStorageBackend(_options: NodeStorageOptions = {}): Pro
       if (!record || !parse(record)) return;
       // Up to 0.4.4 the CID was lost when the deletion failed. The entry is an exact copy of that file, which gives its CID again.
       for (const cid of new Set([...oldSharedCids(storage), await localFileCid("tc-shared", record)])) {
-        if (pointerNow() === cid) continue; // published again, so it has to be moved first
+        if (storage.getItem(SHARED_IDENTITY_CID_KEY)?.trim() === cid) continue; // published again, so it has to be moved first
         try {
           const bytes = await readLocalFile(cid);
           if (!bytes || parse(bytes)) await deleteLocalFile(cid);

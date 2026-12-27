@@ -459,6 +459,91 @@ describe("node storage backend", () => {
     } finally { again(); }
   });
 
+  /** Fails the `n`th read of localStorage, or of `key` in it, and no other. Returns whether that read happened. */
+  function failOnce(n: number, key?: string) {
+    const storage = localStorage, getItem = storage.getItem;
+    let reads = 0;
+    storage.getItem = name => {
+      if ((key === undefined || name === key) && ++reads === n) throw new DOMException("x", "UnknownError");
+      return getItem(name);
+    };
+    return () => { storage.getItem = getItem; return reads >= n; };
+  }
+  type Call = (more?: { allowReplacement?: boolean }) => Promise<{ did: string }>;
+  const functions: [string, (backend: Awaited<ReturnType<typeof nodeStorageBackend>>) => Call][] = [
+    ["ensureSharedDidIdentity", backend => more => ensureSharedDidIdentity({ app, backend, ...more })],
+    ["ensureSharedDidSigner", backend => async more => (await ensureSharedDidSigner({ app, backend, shareWithLegacyApps: true, ...more })).identity],
+  ];
+  const places = ["the mirror", "the mirror, with the shared record lost", "the mirror, before a legacy one of another DID", "a legacy mirror", "the shared record", "the shared record of an earlier version"];
+
+  it.each(functions.flatMap(([name, bind]) => places.map(place => [name, place, bind] as const)))("%s never replaces the DID of %s when any single read fails", async (_name, place, bind) => {
+    const old = await createDidIdentity(), other = await createDidIdentity(), json = JSON.stringify(old), entry = "tc-shared-did-identity-v1";
+    let failures = 0;
+    for (let n = 1, reached = true; reached; n++) {
+      vi.stubGlobal("localStorage", memoryStorage()); vi.stubGlobal("indexedDB", new IDBFactory());
+      const kv = memoryKv(), holder = place === "a legacy mirror" ? DEFAULT_LEGACY_KEYS[0]! : mirrorKey, shared = place.startsWith("the shared record");
+      const { root } = memoryBlocks(encoder.encode(json));
+      if (!shared) localStorage.setItem(holder, json);
+      if (place.includes("another DID")) localStorage.setItem(DEFAULT_LEGACY_KEYS[0]!, JSON.stringify(other));
+      const backend = await nodeStorageBackend(), call = bind(backend);
+      if (place.endsWith("record lost")) localStorage.setItem(cidKey, kvPointer);
+      if (place === "the shared record") { kv.set(entry, encoder.encode(json)); localStorage.setItem(cidKey, kvPointer); }
+      if (place.endsWith("earlier version")) localStorage.setItem(cidKey, root);
+      const restore = failOnce(n);
+      const result = await call().catch((error: { code?: string }) => error);
+      reached = restore();
+      if ("did" in result) expect(result.did).toBe(old.did);
+      else { expect(result.code).toBe("KEY_STORE_UNAVAILABLE"); failures++; }
+      if (!shared) expect(localStorage.getItem(holder)).toBe(json);
+      const record = kv.get(entry);
+      if (record) expect(JSON.parse(decoder.decode(record)).did).toBe(old.did);
+      expect((await call()).did).toBe(old.did); // the next call finds everything as it was
+    }
+    if (place.startsWith("the mirror")) expect(failures).toBeGreaterThan(0);
+  });
+
+  it.each(functions)("%s creates no DID when the browser refuses localStorage once", async (_name, bind) => {
+    const kv = memoryKv(), call = bind(await nodeStorageBackend()), storage = localStorage, json = JSON.stringify(await createDidIdentity());
+    let failures = 0;
+    for (let n = 1, accesses = n; accesses >= n; n++) {
+      storage.clear(); kv.clear(); storage.setItem(mirrorKey, json);
+      vi.stubGlobal("indexedDB", new IDBFactory());
+      accesses = 0;
+      Object.defineProperty(globalThis, "localStorage", { configurable: true, get() { if (++accesses === n) throw new DOMException("x", "SecurityError"); return storage; } });
+      const result = await call().catch((error: { code?: string }) => error);
+      Object.defineProperty(globalThis, "localStorage", { configurable: true, writable: true, value: storage });
+      if ("did" in result) expect(result.did).toBe(JSON.parse(json).did);
+      else { expect(result.code).toBe("KEY_STORE_UNAVAILABLE"); expect(kv.size).toBe(0); failures++; }
+      expect(storage.getItem(mirrorKey)).toBe(json);
+      expect((await call()).did).toBe(JSON.parse(json).did);
+    }
+    expect(failures).toBeGreaterThan(0);
+  });
+
+  it.each(functions)("%s with allowReplacement leaves a mirror that it could not read", async (_name, bind) => {
+    const kv = memoryKv(), call = bind(await nodeStorageBackend()), json = JSON.stringify(await createDidIdentity());
+    vi.stubGlobal("indexedDB", new IDBFactory());
+    localStorage.setItem(mirrorKey, json);
+    const restore = failOnce(1, mirrorKey);
+    await call({ allowReplacement: true });
+    expect(restore()).toBe(true);
+    expect(localStorage.getItem(mirrorKey)).toBe(json); expect(kv.size).toBe(0);
+  });
+
+  it("does not bind an app to another DID when only its public record failed to read, nor call a key lost that the mirror may hold", async () => {
+    memoryKv();
+    const backend = await nodeStorageBackend(), own = await createDidIdentity(), other = await createDidIdentity(), { privateKeyPkcs8: _key, ...publicPart } = own;
+    localStorage.setItem(mirrorKey, JSON.stringify(own)); localStorage.setItem(`${app}-did-public-v1`, JSON.stringify(publicPart));
+    await backend!.store(encoder.encode(JSON.stringify(other))); localStorage.setItem(cidKey, kvPointer);
+    vi.stubGlobal("indexedDB", new IDBFactory()); // the browser evicted the key store
+    for (const key of [`${app}-did-public-v1`, mirrorKey]) {
+      const restore = failOnce(1, key);
+      await expect(ensureSharedDidSigner({ app, backend, shareWithLegacyApps: true })).rejects.toMatchObject({ code: "KEY_STORE_UNAVAILABLE" });
+      expect(restore()).toBe(true);
+    }
+    expect((await ensureSharedDidSigner({ app, backend, shareWithLegacyApps: true })).identity.did).toBe(own.did);
+  });
+
   it("takes a damaged public record for a recorded DID", async () => {
     const kv = memoryKv(), backend = await nodeStorageBackend();
     vi.stubGlobal("indexedDB", new IDBFactory());
@@ -466,6 +551,20 @@ describe("node storage backend", () => {
     await expect(ensureSharedDidIdentity({ app, backend })).rejects.toMatchObject({ code: "KEY_MISSING" });
     await expect(ensureSharedDidSigner({ app, backend, shareWithLegacyApps: true })).rejects.toMatchObject({ code: "KEY_MISSING" });
     expect(kv.size).toBe(0); expect(localStorage.length).toBe(1);
+  });
+
+  it("changes neither record when the public record that names the earlier DID fails to read once", async () => {
+    for (let n = 1, reached = true; reached; n++) {
+      vi.stubGlobal("localStorage", memoryStorage());
+      const kv = memoryKv(), earlier = await createDidIdentity(), bytes = encoder.encode(JSON.stringify(earlier)), { privateKeyPkcs8: _key, ...publicPart } = earlier;
+      kv.set("tc-shared-did-identity-v1", bytes); localStorage.setItem("signer-did-public-v1", JSON.stringify(publicPart));
+      const { root } = memoryBlocks(encoder.encode(JSON.stringify(await createDidIdentity())));
+      localStorage.setItem(cidKey, root);
+      const restore = failOnce(n, "signer-did-public-v1");
+      await nodeStorageBackend();
+      reached = restore();
+      expect(kv.get("tc-shared-did-identity-v1")).toEqual(bytes);
+    }
   });
 
   it("changes neither record while a public record that may name the earlier DID cannot be read", async () => {

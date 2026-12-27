@@ -56,7 +56,12 @@ No failure leads to a new DID by itself.
 | A DID or a pointer is recorded but the key cannot be had, or the shared record or a public record is damaged, even without a pointer | `DidKeyStoreError` `KEY_MISSING` |
 
 `ensureSharedDidIdentity` throws the same errors when a shared record exists but cannot be read and no mirror stands in. With a mirror it uses that. It then repairs a damaged record, but leaves one that it failed to read untouched.
-It also looks for a DID of `ensureSharedDidSigner` before it creates one, that is, when there is neither a shared record nor a mirror:
+
+Both functions remember a read of localStorage that failed until they return, even when a later read of the same key works. Without the shared record, they do not go on to
+the records after an app mirror or legacy mirror that failed, since those may name another DID. `ensureSharedDidSigner` does the same for its public records. They throw `KEY_STORE_UNAVAILABLE` and change nothing;
+the next call reads everything again. Even with `allowReplacement: true`, neither overwrites a mirror that it could not read. `ensureSharedDidIdentity` then does not store the new DID anywhere, so a later call finds the old one if the mirror can be read again.
+
+`ensureSharedDidIdentity` also looks for a DID of `ensureSharedDidSigner` before it creates one, that is, when there is neither a shared record nor a mirror:
 
 | Found | Result |
 | --- | --- |

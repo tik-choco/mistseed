@@ -4,7 +4,7 @@ import { base64ToBytes } from "./identity/bytes.js";
 import { createDidIdentity, didKeyFromPublicKeyMultibase, didSignerFromCryptoKey,
   parseStoredDidIdentity, publicDidIdentity, publicKeyMultibaseFromEd25519, signStringWithDidIdentity, verifyStringWithDid,
   type DidIdentity, type DidSigner, type PublicDidIdentity } from "./identity/didKey.js";
-import { DEFAULT_LEGACY_KEYS, MIRROR_SUFFIX, PUBLIC_SUFFIX, SHARED_IDENTITY_CID_KEY, SHARED_IDENTITY_KV_POINTER, localStorageBlocked, mirrorKey, rememberSharedCid, safeLocalStorage, storageKeys, withIdentityLocks, type JsonStorage, type SharedStorageBackend } from "./identity-storage.js";
+import { DEFAULT_LEGACY_KEYS, MIRROR_SUFFIX, PUBLIC_SUFFIX, SHARED_IDENTITY_CID_KEY, SHARED_IDENTITY_KV_POINTER, LocalRecords, isEmpty, mirrorKey, rememberSharedCid, safeLocalStorage, storageKeys, withIdentityLocks, type JsonStorage, type SharedStorageBackend } from "./identity-storage.js";
 
 export const SHARED_PUBLIC_DID_KEY = "tc-shared-did-public-v1";
 export const DID_KEY_DB = "tc-shared-did-keys";
@@ -76,7 +76,7 @@ function write(storage: JsonStorage | undefined, key: string, value: string): vo
 
 /** The shared record's bytes. Without a pointer the entry may still be there. A failed read rejects. */
 async function readShared(storage: JsonStorage | undefined, backend: SharedStorageBackend | undefined): Promise<Uint8Array | undefined> {
-  return storage && backend?.retrieve(read(storage, SHARED_IDENTITY_CID_KEY) ?? SHARED_IDENTITY_KV_POINTER);
+  return storage && backend?.retrieve(storage.getItem(SHARED_IDENTITY_CID_KEY)?.trim() || SHARED_IDENTITY_KV_POINTER);
 }
 const parseBytes = (bytes: Uint8Array | undefined) => bytes && parseStoredDidIdentity(decoder.decode(bytes));
 /** Rejects unless the shared record then reads back as `bytes`. */
@@ -85,7 +85,7 @@ async function publish(storage: JsonStorage | undefined, backend: SharedStorageB
   if (parseBytes(await readShared(storage, backend))?.did !== parseBytes(bytes)?.did) throw new Error("The shared DID record was not written");
 }
 
-function parsePublic(raw: string | undefined): PublicDidIdentity | undefined {
+export function parsePublic(raw: string | undefined): PublicDidIdentity | undefined {
   try {
     const value = JSON.parse(raw ?? "") as PublicDidIdentity;
     if (value.method === "did:key" && value.keyType === "Ed25519" && typeof value.createdAt === "string" &&
@@ -180,24 +180,20 @@ export async function boundDids(): Promise<Set<string>> {
 
 /**
  * What localStorage says when neither a mirror nor the shared record gave a DID: `recorded` when any app has a public record, even a
- * damaged one, `unknown` when there is none but a key that could hold a DID could not be read, and `none` only when all were read.
+ * damaged one, `unknown` when there is none but any read of this call failed, and `none` only when all worked. The caller has read
+ * the pointer and the mirrors through `local`.
  */
-function publicRecords(app: string, storage: JsonStorage | undefined, legacyKeys: readonly string[]): "recorded" | "unknown" | "none" {
-  let failed = !storage && localStorageBlocked(), listed: string[] = [];
-  const has = (key: string): boolean => {
-    try { return !!storage?.getItem(key)?.trim(); } catch { failed = true; return false; }
-  };
-  try { listed = storageKeys(storage).filter(key => key.endsWith(PUBLIC_SUFFIX)); } catch { failed = true; }
-  if ([publicKey(app), SHARED_PUBLIC_DID_KEY, ...listed].some(has)) return "recorded";
-  // The caller found nothing usable in these; what counts here is whether it could read them.
-  for (const key of [SHARED_IDENTITY_CID_KEY, mirrorKey(app), ...legacyKeys]) has(key);
-  return failed ? "unknown" : "none";
+function publicRecords(app: string, local: LocalRecords): "recorded" | "unknown" | "none" {
+  let listed: string[] = [];
+  try { listed = storageKeys(local.storage).filter(key => key.endsWith(PUBLIC_SUFFIX)); } catch { local.failed.add(PUBLIC_SUFFIX); }
+  if ([publicKey(app), SHARED_PUBLIC_DID_KEY, ...listed].some(key => local.get(key))) return "recorded";
+  return local.failed.size ? "unknown" : "none";
 }
 
 /** Whether a public record or the key store names a DID of this origin. Throws `KEY_STORE_UNAVAILABLE` when that cannot be told. */
-export async function signerRecordsDid(app: string, storage: JsonStorage | undefined, legacyKeys: readonly string[]): Promise<boolean> {
+export async function signerRecordsDid(app: string, records: LocalRecords): Promise<boolean> {
   const unavailable = (cause?: unknown) => new DidKeyStoreError("KEY_STORE_UNAVAILABLE", "The records of the shared DID could not be read", { cause });
-  const local = publicRecords(app, storage, legacyKeys);
+  const local = publicRecords(app, records);
   if (local === "recorded") return true;
   const bound = await boundDids().catch(error => { throw unavailable(error); });
   if (!bound.size && local === "unknown") throw unavailable();
@@ -285,16 +281,19 @@ export async function ensureSharedDidSigner(options: SharedDidSignerOptions): Pr
 }
 
 async function resolveSigner(options: SharedDidSignerOptions, db: IDBDatabase | undefined, cause: unknown): Promise<SharedDidSigner> {
-  const { app, backend, shareWithLegacyApps, storage = safeLocalStorage(), legacyKeys = DEFAULT_LEGACY_KEYS, allowReplacement = false } = options;
+  const { app, backend, shareWithLegacyApps, legacyKeys = DEFAULT_LEGACY_KEYS, allowReplacement = false } = options;
+  const local = new LocalRecords(options.storage), { storage } = local;
   const unavailable = (error: unknown) => new DidKeyStoreError("KEY_STORE_UNAVAILABLE", "The DID key store is unavailable", { cause: error });
   const missing = () => new DidKeyStoreError("KEY_MISSING", "The private key of the recorded DID was not found");
 
-  const mirror = parseStoredDidIdentity(read(storage, mirrorKey(app)));
-  const legacy = legacyKeys.flatMap(key => parseStoredDidIdentity(read(storage, key)) ?? []);
+  const pointer = local.get(SHARED_IDENTITY_CID_KEY), mirror = parseStoredDidIdentity(local.get(mirrorKey(app)));
+  const legacy = legacyKeys.flatMap(key => parseStoredDidIdentity(local.get(key)) ?? []);
   let sharedRecord: Promise<DidIdentity | undefined> | undefined, unreadable = false, damaged = false;
   const readSharedRecord = () => sharedRecord ??= (async () => {
     try {
-      const bytes = await readShared(storage, backend), record = parseBytes(bytes);
+      const now = local.get(SHARED_IDENTITY_CID_KEY); // another tab may have moved the record
+      if (local.failed.has(SHARED_IDENTITY_CID_KEY)) throw new Error("The pointer to the shared DID record could not be read");
+      const bytes = await (storage && backend?.retrieve(now ?? SHARED_IDENTITY_KV_POINTER)), record = parseBytes(bytes);
       damaged = !!bytes && !record;
       return record;
     } catch { unreadable = true; return undefined; }
@@ -306,37 +305,44 @@ async function resolveSigner(options: SharedDidSignerOptions, db: IDBDatabase | 
     catch (error) { db = undefined; cause = error; }
   }
   // An app keeps the DID it already uses. The order after the first line matches ensureSharedDidIdentity.
-  let target = bound ?? parsePublic(read(storage, publicKey(app)))?.did
-    ?? (await readSharedRecord())?.did ?? mirror?.did
-    ?? shared ?? parsePublic(read(storage, SHARED_PUBLIC_DID_KEY))?.did
-    ?? legacy[0]?.did;
+  // A record that could not be read may name another DID than the ones after it, and the app would be bound to those for good.
+  const mustHaveRead = (...keys: string[]) => { if (!allowReplacement && keys.some(key => local.failed.has(key))) throw unavailable(undefined); };
+  let target = bound ?? parsePublic(local.get(publicKey(app)))?.did;
+  if (!target) { mustHaveRead(publicKey(app)); target = (await readSharedRecord())?.did; }
+  if (!target) { mustHaveRead(mirrorKey(app)); target = mirror?.did ?? shared ?? parsePublic(local.get(SHARED_PUBLIC_DID_KEY))?.did; }
+  if (!target) { mustHaveRead(SHARED_PUBLIC_DID_KEY, ...legacyKeys); target = legacy[0]?.did; }
 
   const finish = async (store: IDBDatabase, record: KeyRecord, plaintext = mirror): Promise<SharedDidSigner> => {
     const { identity, privateKey } = record, { did } = identity;
     write(storage, publicKey(app), JSON.stringify(identity));
     const isShared = await getDid(store, SHARED).catch(() => undefined) === did;
     if (isShared) write(storage, SHARED_PUBLIC_DID_KEY, JSON.stringify(identity));
-    if (shareWithLegacyApps && isShared && backend && storage && plaintext?.did === did && !read(storage, SHARED_IDENTITY_CID_KEY) &&
+    if (shareWithLegacyApps && isShared && backend && storage && plaintext?.did === did && !local.failed.size && isEmpty(storage, SHARED_IDENTITY_CID_KEY) &&
       !await readSharedRecord() && !unreadable) {
       try {
         const cid = await backend.store(encoder.encode(JSON.stringify(plaintext)));
-        if (!read(storage, SHARED_IDENTITY_CID_KEY)) storage.setItem(SHARED_IDENTITY_CID_KEY, cid);
+        if (isEmpty(storage, SHARED_IDENTITY_CID_KEY)) storage.setItem(SHARED_IDENTITY_CID_KEY, cid);
       } catch { /* the mirror remains available */ }
     }
     return { identity, signer: didSignerFromCryptoKey(did, privateKey), persisted: true };
   };
 
+  /** Writes the app's mirror unless it holds a key, perhaps the only copy of another DID's, or cannot be read. */
+  const addMirror = (plaintext: DidIdentity): boolean => {
+    try {
+      if (!storage || parseStoredDidIdentity(storage.getItem(mirrorKey(app)))) return false;
+      storage.setItem(mirrorKey(app), JSON.stringify(plaintext));
+      return true;
+    } catch { return false; }
+  };
   /**
    * Keeps the plaintext key that this app takes over in its own mirror, so that neither a lost shared record nor one with another DID
    * takes it away from older versions. False when the DID was replaced meanwhile.
    */
   const keepMirror = async (plaintext: DidIdentity, store?: IDBDatabase): Promise<boolean> => {
-    const own = () => parseStoredDidIdentity(read(storage, mirrorKey(app)))?.did;
-    if (!shareWithLegacyApps || own()) return true; // never overwrites another DID's key: it may be the only copy
-    write(storage, mirrorKey(app), JSON.stringify(plaintext));
-    if (!store || !await getDid(store, replacedBy(plaintext.did))) return true;
+    if (!shareWithLegacyApps || !addMirror(plaintext) || !store || !await getDid(store, replacedBy(plaintext.did))) return true;
     // The replacement may have looked at the mirrors before that write.
-    if (own() === plaintext.did) write(storage, mirrorKey(app), "");
+    if (parseStoredDidIdentity(read(storage, mirrorKey(app)))?.did === plaintext.did) write(storage, mirrorKey(app), "");
     return false;
   };
 
@@ -386,14 +392,15 @@ async function resolveSigner(options: SharedDidSignerOptions, db: IDBDatabase | 
       return { identity: record.identity, signer: didSignerFromCryptoKey(target, record.privateKey), persisted: false };
     }
     if (!db) throw unavailable(cause);
-    if (!allowReplacement) throw missing();
+    if (!allowReplacement) throw local.failed.size ? unavailable(undefined) : missing(); // the key may be in a record that could not be read
     unusable.add(target);
   }
   if (!db) throw unavailable(cause);
   if (!target && !allowReplacement) {
-    const local = publicRecords(app, storage, legacyKeys);
-    if (read(storage, SHARED_IDENTITY_CID_KEY) || damaged || local === "recorded") throw missing();
-    if (unreadable || local === "unknown") throw unavailable(undefined);
+    mustHaveRead(SHARED_IDENTITY_CID_KEY);
+    const recorded = publicRecords(app, local);
+    if (pointer || damaged || recorded === "recorded") throw missing();
+    if (unreadable || recorded === "unknown") throw unavailable(undefined);
   }
 
   let record: KeyRecord | undefined, plaintext: DidIdentity | undefined;
@@ -408,8 +415,7 @@ async function resolveSigner(options: SharedDidSignerOptions, db: IDBDatabase | 
     }
   } catch (error) { throw unavailable(error); }
   if (!record) throw missing();
-  // Never overwrite a different DID's key: it may be the only copy.
-  if (plaintext && !mirror) write(storage, mirrorKey(app), JSON.stringify(plaintext));
+  if (plaintext) addMirror(plaintext);
   return finish(db, record, plaintext);
 }
 
@@ -631,7 +637,7 @@ export async function replaceSharedDid(from: string, pair: (leaf: string) => Pro
         write(storage, SHARED_IDENTITY_CID_KEY, "");
       }
       await finishReplacement(db, options, held).catch(() => undefined); // tried again on the next call
-      if (!read(storage, mirrorKey(app))) write(storage, mirrorKey(app), JSON.stringify(plaintext));
+      if (isEmpty(storage, mirrorKey(app))) write(storage, mirrorKey(app), JSON.stringify(plaintext));
     };
     try { await (locked ? change(true) : withIdentityLocks(change)); } catch (error) { await discard(); throw unavailable(error); }
     if (winner !== did) await discard();
