@@ -1,0 +1,17 @@
+$ npm ci
+
+added 130 packages, and audited 131 packages in 2s
+
+33 packages are looking for funding
+  run `npm fund` for details
+
+17 vulnerabilities (8 moderate, 8 high, 1 critical)
+
+To address issues that do not require attention, run:
+  npm audit fix
+
+To address all issues (including breaking changes), run:
+  npm audit fix --force
+
+Run `npm audit` for details.
+[exit code 0]

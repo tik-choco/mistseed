@@ -1,0 +1,3 @@
+$ git -c advice.detachedHead=false checkout --detach a82d1ded2f553fb36f45123e2f0232b377bf776f
+HEAD is now at a82d1de fix: mistseedとネットワークエンジンの整合性を保つ
+[exit code 0]

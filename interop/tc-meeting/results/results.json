@@ -1,0 +1,529 @@
+{
+  "ok": true,
+  "startedAt": "2026-12-27T18:35:55.841Z",
+  "finishedAt": "2026-12-27T18:36:47.480Z",
+  "environment": {
+    "node": "v22.22.1",
+    "npm": "9.2.0",
+    "platform": "linux x64",
+    "mistseedCommit": "ab58f203ea21b2158c216759235c84f08850d8c0",
+    "mistseedSourceChanges": "",
+    "playwrightCore": "1.65.2",
+    "scripts": {
+      "run.mjs": "56d69c34d9bc1b2170dd5f8d2d066284d221b72414ce277acb3275fee4c96720",
+      "browser.mjs": "5bd1e474e8166145d8575ab6fb0eb2535a17d94cfbf1c85473ed49fe3b75ed66",
+      "probe/index.html": "f0197bbf329ff9462bdc2bd1e78ff68b455c0afbd89148449eef82dd4ca2f22d",
+      "probe/probe.js": "a9adabc0486e329369332fc19f193a91eb686849f32ce3af6d3b4c6f6fa3a0ec"
+    }
+  },
+  "commands": [
+    {
+      "version": "new",
+      "command": "git clone --no-checkout https://github.com/tik-choco/tc-meeting.git <work>/new",
+      "exitCode": 0,
+      "startedAt": "2026-12-27T18:35:55.846Z",
+      "ms": 654,
+      "log": "logs/new-1-clone.log",
+      "sha256": "b573b6604f05c747c0518cf503b36844673f803d6ca6add0508d9297fde82bba"
+    },
+    {
+      "version": "new",
+      "command": "git -c advice.detachedHead=false checkout --detach a82d1ded2f553fb36f45123e2f0232b377bf776f",
+      "exitCode": 0,
+      "startedAt": "2026-12-27T18:35:56.501Z",
+      "ms": 9,
+      "log": "logs/new-2-checkout.log",
+      "sha256": "a0d48f3a2934baf27504afff056a02f434ede8ee20cca7ab72ba2ce22357b0c1"
+    },
+    {
+      "version": "new",
+      "command": "git rev-parse HEAD",
+      "exitCode": 0,
+      "startedAt": "2026-12-27T18:35:56.510Z",
+      "ms": 4,
+      "log": "logs/new-3-commit.log",
+      "sha256": "fcc117a353fb9e37c5853acd2b8251f6514e466adbec1afded6c10251bd98a0d"
+    },
+    {
+      "version": "new",
+      "command": "npm ci",
+      "exitCode": 0,
+      "startedAt": "2026-12-27T18:35:56.514Z",
+      "ms": 1932,
+      "log": "logs/new-4-npm-ci.log",
+      "sha256": "56b2f5cf0ce3f9af9704a2be7592a7418851a15420a597d282cdc4449e3de786"
+    },
+    {
+      "version": "new",
+      "command": "npm ls @tik-choco/mistseed @tik-choco/mistlib @tik-choco/mistlib-web @tik-choco/mistai",
+      "exitCode": 0,
+      "startedAt": "2026-12-27T18:35:58.446Z",
+      "ms": 322,
+      "log": "logs/new-5-npm-ls.log",
+      "sha256": "7723169ccd9753872231918ebf9b5011a4cee5ea0c7b4a3cb9b04f63e4f56e1c"
+    },
+    {
+      "version": "new",
+      "command": "npm run build",
+      "exitCode": 0,
+      "startedAt": "2026-12-27T18:35:58.768Z",
+      "ms": 4174,
+      "log": "logs/new-6-build.log",
+      "sha256": "ac002b4ef496de2a9dca526d1356e2e7afa0d573a601d1d7bf7b28e2b0f1de66"
+    },
+    {
+      "version": "new",
+      "command": "npm run test",
+      "exitCode": 0,
+      "startedAt": "2026-12-27T18:36:02.942Z",
+      "ms": 4741,
+      "log": "logs/new-7-test.log",
+      "sha256": "eac2bdd7fb7d5f7c47086fddd4316c8811167d86b521c4a5336ea45749870f8e"
+    },
+    {
+      "version": "new",
+      "command": "git status --porcelain",
+      "exitCode": 0,
+      "startedAt": "2026-12-27T18:36:07.683Z",
+      "ms": 13,
+      "log": "logs/new-8-status.log",
+      "sha256": "a4f2700e3c8ae71b2f171a461aae490e4bb1e3ce50ad386f8f0aab259f263b21"
+    },
+    {
+      "version": "old",
+      "command": "git clone --no-checkout https://github.com/tik-choco/tc-meeting.git <work>/old",
+      "exitCode": 0,
+      "startedAt": "2026-12-27T18:35:55.841Z",
+      "ms": 709,
+      "log": "logs/old-1-clone.log",
+      "sha256": "c2065b4d0c55b56e9db723cedf05d264789bca74ea7f815fd537cbb350328641"
+    },
+    {
+      "version": "old",
+      "command": "git -c advice.detachedHead=false checkout --detach 99cf530e242572b6017cff0e54cb2fcf32e93626",
+      "exitCode": 0,
+      "startedAt": "2026-12-27T18:35:56.550Z",
+      "ms": 10,
+      "log": "logs/old-2-checkout.log",
+      "sha256": "8e0303d686d7f3085227f59e40b7b7df5f18d018553247dac55359c5960a8312"
+    },
+    {
+      "version": "old",
+      "command": "git rev-parse HEAD",
+      "exitCode": 0,
+      "startedAt": "2026-12-27T18:35:56.560Z",
+      "ms": 3,
+      "log": "logs/old-3-commit.log",
+      "sha256": "798587c0b8dd9c1e00143cbce8b5a7dcf77293db8ec2e52043f4b9ba130c54ef"
+    },
+    {
+      "version": "old",
+      "command": "npm ci",
+      "exitCode": 0,
+      "startedAt": "2026-12-27T18:35:56.563Z",
+      "ms": 1822,
+      "log": "logs/old-4-npm-ci.log",
+      "sha256": "2c5cab046f048fcb991d80682dd3153b955ae3523b7a198ea045a6741388721d"
+    },
+    {
+      "version": "old",
+      "command": "npm run build",
+      "exitCode": 0,
+      "startedAt": "2026-12-27T18:35:58.385Z",
+      "ms": 4243,
+      "log": "logs/old-6-build.log",
+      "sha256": "38cdad53406443ff43e55bf351f8dc608c2b1887b9878ba74f14b36ebd0c2f2d"
+    },
+    {
+      "version": "old",
+      "command": "git status --porcelain",
+      "exitCode": 0,
+      "startedAt": "2026-12-27T18:36:02.628Z",
+      "ms": 7,
+      "log": "logs/old-8-status.log",
+      "sha256": "a4f2700e3c8ae71b2f171a461aae490e4bb1e3ce50ad386f8f0aab259f263b21"
+    }
+  ],
+  "repository": "https://github.com/tik-choco/tc-meeting.git",
+  "versions": {
+    "old": {
+      "commit": "99cf530e242572b6017cff0e54cb2fcf32e93626",
+      "engine": [
+        {
+          "name": "@tik-choco/mistai",
+          "version": "0.11.0-beta.3",
+          "path": "node_modules/@tik-choco/mistai"
+        },
+        {
+          "name": "@tik-choco/mistlib",
+          "version": "0.8.0-beta.6",
+          "path": "node_modules/@tik-choco/mistlib"
+        },
+        {
+          "name": "@tik-choco/mistlib-web",
+          "version": "0.3.0",
+          "path": "node_modules/@tik-choco/mistlib-web"
+        }
+      ],
+      "dist": {
+        "assets/index-BQaCNX8j.css": "9698535ea9b52828cc0d937538b16f47ac15e0a00b121b0f5e6cab8098980432",
+        "assets/index-C1jXSz77.js": "1367ab9fc6c6ad327b425fa4ec2ddba22ac51876374b4b9caa83a642cf888945",
+        "assets/mistlib_wasm_bg-Djay8eI1.wasm": "f78bee8a8034b45ddce222847291faf7973952dc1135b905e30a73d5df6b588a",
+        "assets/sample-meeting-BS4pN1n9.mp3": "f815b00e43b7fc1fbec2eb37ace46b47fba0dad0889189c79aae1fd356ccd1e5",
+        "favicon.svg": "dd23da8badf1a11b751534b466d23024387723efbbb017f95172d1a821366a59",
+        "index.html": "4fca47a590a6af4d6a6a566e7ae792cd1519fedfc127fe985d288db4bb4f5729",
+        "version.json": "d8ea063cd53c02a902fe092559373d6d36ddbf32455ec5ea8cd17d6c3bd35b14"
+      }
+    },
+    "new": {
+      "commit": "a82d1ded2f553fb36f45123e2f0232b377bf776f",
+      "engine": [
+        {
+          "name": "@tik-choco/mistai",
+          "version": "0.11.0",
+          "path": "node_modules/@tik-choco/mistai"
+        },
+        {
+          "name": "@tik-choco/mistlib",
+          "version": "0.8.0-beta.6",
+          "path": "node_modules/@tik-choco/mistlib"
+        },
+        {
+          "name": "@tik-choco/mistlib-web",
+          "version": "0.3.1-beta.7",
+          "path": "node_modules/@tik-choco/mistlib-web"
+        }
+      ],
+      "dist": {
+        "assets/index-BQaCNX8j.css": "9698535ea9b52828cc0d937538b16f47ac15e0a00b121b0f5e6cab8098980432",
+        "assets/index-DUi4D-Eq.js": "d270210b4fa2e4d4b8ccf03c72c0d7dfa54a0c2c005558902218be9a2eec1ca7",
+        "assets/mistlib_wasm_bg-Djay8eI1.wasm": "f78bee8a8034b45ddce222847291faf7973952dc1135b905e30a73d5df6b588a",
+        "assets/sample-meeting-BS4pN1n9.mp3": "f815b00e43b7fc1fbec2eb37ace46b47fba0dad0889189c79aae1fd356ccd1e5",
+        "favicon.svg": "dd23da8badf1a11b751534b466d23024387723efbbb017f95172d1a821366a59",
+        "index.html": "16d2d9aa91d98d71379980296b1c776c9f38917407a6b1730eb361ce2780309b",
+        "version.json": "4242b0a4c1e1c2761e1025590a2b60ecf17768a4cdc8d112c8042d4382a65fda"
+      }
+    }
+  },
+  "browser": {
+    "ok": true,
+    "chromium": "159.0.8154.6",
+    "scenarios": [
+      {
+        "name": "consumer old, provider old",
+        "ok": true,
+        "steps": [
+          {
+            "step": "the consumer imports a recording",
+            "ok": true,
+            "ms": 340
+          },
+          {
+            "step": "AI answer through the room",
+            "ok": true,
+            "ms": 1258,
+            "detail": "\"answer-2 about token-f65ca2d4-243f-43cf-9610-cc2dd9a16d90\""
+          },
+          {
+            "step": "the consumer leaves",
+            "ok": true,
+            "ms": 103
+          },
+          {
+            "step": "the consumer enters again and gets an answer",
+            "ok": true,
+            "ms": 8970,
+            "detail": "\"answer-3 about token-f65ca2d4-243f-43cf-9610-cc2dd9a16d90\""
+          },
+          {
+            "step": "the provider leaves",
+            "ok": true,
+            "ms": 103
+          },
+          {
+            "step": "the provider enters again and the consumer gets an answer",
+            "ok": true,
+            "ms": 9151,
+            "detail": "\"answer-4 about token-f65ca2d4-243f-43cf-9610-cc2dd9a16d90\""
+          },
+          {
+            "step": "the consumer reloads, returns by itself, and the consumer gets an answer",
+            "ok": true,
+            "ms": 9128,
+            "detail": "\"answer-5 about token-f65ca2d4-243f-43cf-9610-cc2dd9a16d90\""
+          },
+          {
+            "step": "the provider reloads, returns by itself, and the consumer gets an answer",
+            "ok": true,
+            "ms": 9211,
+            "detail": "\"answer-6 about token-f65ca2d4-243f-43cf-9610-cc2dd9a16d90\""
+          },
+          {
+            "step": "nothing but the app and the local relays was reached, with one engine per build",
+            "ok": true,
+            "ms": 0
+          }
+        ]
+      },
+      {
+        "name": "consumer old, provider new",
+        "ok": true,
+        "steps": [
+          {
+            "step": "the consumer imports a recording",
+            "ok": true,
+            "ms": 349
+          },
+          {
+            "step": "AI answer through the room",
+            "ok": true,
+            "ms": 1455,
+            "detail": "\"answer-2 about token-a0a17428-487d-4757-99f8-8ac51f851b40\""
+          },
+          {
+            "step": "the consumer leaves",
+            "ok": true,
+            "ms": 103
+          },
+          {
+            "step": "the consumer enters again and gets an answer",
+            "ok": true,
+            "ms": 8786,
+            "detail": "\"answer-3 about token-a0a17428-487d-4757-99f8-8ac51f851b40\""
+          },
+          {
+            "step": "the provider leaves",
+            "ok": true,
+            "ms": 103
+          },
+          {
+            "step": "the provider enters again and the consumer gets an answer",
+            "ok": true,
+            "ms": 9255,
+            "detail": "\"answer-4 about token-a0a17428-487d-4757-99f8-8ac51f851b40\""
+          },
+          {
+            "step": "the consumer reloads, returns by itself, and the consumer gets an answer",
+            "ok": true,
+            "ms": 9025,
+            "detail": "\"answer-5 about token-a0a17428-487d-4757-99f8-8ac51f851b40\""
+          },
+          {
+            "step": "the provider reloads, returns by itself, and the consumer gets an answer",
+            "ok": true,
+            "ms": 9313,
+            "detail": "\"answer-6 about token-a0a17428-487d-4757-99f8-8ac51f851b40\""
+          },
+          {
+            "step": "nothing but the app and the local relays was reached, with one engine per build",
+            "ok": true,
+            "ms": 0
+          }
+        ]
+      },
+      {
+        "name": "consumer new, provider old",
+        "ok": true,
+        "steps": [
+          {
+            "step": "the consumer imports a recording",
+            "ok": true,
+            "ms": 398
+          },
+          {
+            "step": "AI answer through the room",
+            "ok": true,
+            "ms": 1570,
+            "detail": "\"answer-2 about token-bae5d846-280d-458a-878e-8005b0c476a1\""
+          },
+          {
+            "step": "the consumer leaves",
+            "ok": true,
+            "ms": 104
+          },
+          {
+            "step": "the consumer enters again and gets an answer",
+            "ok": true,
+            "ms": 9296,
+            "detail": "\"answer-3 about token-bae5d846-280d-458a-878e-8005b0c476a1\""
+          },
+          {
+            "step": "the provider leaves",
+            "ok": true,
+            "ms": 103
+          },
+          {
+            "step": "the provider enters again and the consumer gets an answer",
+            "ok": true,
+            "ms": 8887,
+            "detail": "\"answer-4 about token-bae5d846-280d-458a-878e-8005b0c476a1\""
+          },
+          {
+            "step": "the consumer reloads, returns by itself, and the consumer gets an answer",
+            "ok": true,
+            "ms": 9330,
+            "detail": "\"answer-5 about token-bae5d846-280d-458a-878e-8005b0c476a1\""
+          },
+          {
+            "step": "the provider reloads, returns by itself, and the consumer gets an answer",
+            "ok": true,
+            "ms": 9016,
+            "detail": "\"answer-6 about token-bae5d846-280d-458a-878e-8005b0c476a1\""
+          },
+          {
+            "step": "nothing but the app and the local relays was reached, with one engine per build",
+            "ok": true,
+            "ms": 0
+          }
+        ]
+      },
+      {
+        "name": "consumer new, provider new",
+        "ok": true,
+        "steps": [
+          {
+            "step": "the consumer imports a recording",
+            "ok": true,
+            "ms": 352
+          },
+          {
+            "step": "AI answer through the room",
+            "ok": true,
+            "ms": 1192,
+            "detail": "\"answer-2 about token-479ef311-a2b8-4c28-9905-9a5cd99a46ab\""
+          },
+          {
+            "step": "the consumer leaves",
+            "ok": true,
+            "ms": 104
+          },
+          {
+            "step": "the consumer enters again and gets an answer",
+            "ok": true,
+            "ms": 9068,
+            "detail": "\"answer-3 about token-479ef311-a2b8-4c28-9905-9a5cd99a46ab\""
+          },
+          {
+            "step": "the provider leaves",
+            "ok": true,
+            "ms": 103
+          },
+          {
+            "step": "the provider enters again and the consumer gets an answer",
+            "ok": true,
+            "ms": 9149,
+            "detail": "\"answer-4 about token-479ef311-a2b8-4c28-9905-9a5cd99a46ab\""
+          },
+          {
+            "step": "the consumer reloads, returns by itself, and the consumer gets an answer",
+            "ok": true,
+            "ms": 9119,
+            "detail": "\"answer-5 about token-479ef311-a2b8-4c28-9905-9a5cd99a46ab\""
+          },
+          {
+            "step": "the provider reloads, returns by itself, and the consumer gets an answer",
+            "ok": true,
+            "ms": 9217,
+            "detail": "\"answer-6 about token-479ef311-a2b8-4c28-9905-9a5cd99a46ab\""
+          },
+          {
+            "step": "nothing but the app and the local relays was reached, with one engine per build",
+            "ok": true,
+            "ms": 0
+          }
+        ]
+      },
+      {
+        "name": "update from old to new on the same origin",
+        "ok": true,
+        "steps": [
+          {
+            "step": "the old build saves a meeting, an AI summary, settings and a note with a CID",
+            "ok": true,
+            "ms": 1366,
+            "detail": "\"answer-2 about token-3aded142-521f-40ab-b263-4235ba248f65\", CID bafyreiarb3wboiuchcjajicvoohc6sodctqowetisz6g2bhn4tcpm2n6bq, audio 64044 bytes"
+          },
+          {
+            "step": "the new build shows the same meeting, summary and settings, and rewrites none of them",
+            "ok": true,
+            "ms": 69
+          },
+          {
+            "step": "the updated consumer gets an answer from the old provider",
+            "ok": true,
+            "ms": 1269,
+            "detail": "\"answer-3 about token-3aded142-521f-40ab-b263-4235ba248f65\""
+          },
+          {
+            "step": "the updated provider keeps its sharing settings and answers",
+            "ok": true,
+            "ms": 703,
+            "detail": "\"answer-4 about token-3aded142-521f-40ab-b263-4235ba248f65\""
+          },
+          {
+            "step": "the new build reads the CID that the old build saved, without any peer",
+            "ok": true,
+            "ms": 43,
+            "detail": "169 characters"
+          },
+          {
+            "step": "control: a browser without the data cannot read that CID",
+            "ok": true,
+            "ms": 5168
+          },
+          {
+            "step": "nothing but the app and the local relays was reached, with one engine per build",
+            "ok": true,
+            "ms": 0
+          }
+        ]
+      },
+      {
+        "name": "sending a note only, old",
+        "ok": true,
+        "steps": [
+          {
+            "step": "no connection starts in the 10 s after sending, and the text is in the note itself",
+            "ok": true,
+            "ms": 10473,
+            "detail": "{\"sockets\":0,\"links\":0,\"relayEvents\":0,\"outsideRequests\":0}"
+          },
+          {
+            "step": "control: the same counters see the connection once a room is used",
+            "ok": true,
+            "ms": 107,
+            "detail": "{\"sockets\":3,\"links\":0,\"relayEvents\":3,\"outsideRequests\":1}"
+          },
+          {
+            "step": "nothing but the app and the local relays was reached, with one engine per build",
+            "ok": true,
+            "ms": 0
+          }
+        ]
+      },
+      {
+        "name": "sending a note only, new",
+        "ok": true,
+        "steps": [
+          {
+            "step": "no connection starts in the 10 s after sending, and the text is in the note itself",
+            "ok": true,
+            "ms": 10474,
+            "detail": "{\"sockets\":0,\"links\":0,\"relayEvents\":0,\"outsideRequests\":0}"
+          },
+          {
+            "step": "control: the same counters see the connection once a room is used",
+            "ok": true,
+            "ms": 106,
+            "detail": "{\"sockets\":3,\"links\":0,\"relayEvents\":3,\"outsideRequests\":1}"
+          },
+          {
+            "step": "nothing but the app and the local relays was reached, with one engine per build",
+            "ok": true,
+            "ms": 0
+          }
+        ]
+      }
+    ]
+  }
+}

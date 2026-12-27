@@ -1,0 +1,62 @@
+# update from old to new on the same origin
+PASS the old build saves a meeting, an AI summary, settings and a note with a CID (1366 ms): "answer-2 about token-3aded142-521f-40ab-b263-4235ba248f65", CID bafyreiarb3wboiuchcjajicvoohc6sodctqowetisz6g2bhn4tcpm2n6bq, audio 64044 bytes
+PASS the new build shows the same meeting, summary and settings, and rewrites none of them (69 ms)
+PASS the updated consumer gets an answer from the old provider (1269 ms): "answer-3 about token-3aded142-521f-40ab-b263-4235ba248f65"
+PASS the updated provider keeps its sharing settings and answers (703 ms): "answer-4 about token-3aded142-521f-40ab-b263-4235ba248f65"
+PASS the new build reads the CID that the old build saved, without any peer (43 ms): 169 characters
+PASS control: a browser without the data cannot read that CID (5168 ms)
+PASS nothing but the app and the local relays was reached, with one engine per build (0 ms)
+
+# sending a note only, new
+PASS no connection starts in the 10 s after sending, and the text is in the note itself (10474 ms): {"sockets":0,"links":0,"relayEvents":0,"outsideRequests":0}
+PASS control: the same counters see the connection once a room is used (106 ms): {"sockets":3,"links":0,"relayEvents":3,"outsideRequests":1}
+PASS nothing but the app and the local relays was reached, with one engine per build (0 ms)
+
+# sending a note only, old
+PASS no connection starts in the 10 s after sending, and the text is in the note itself (10473 ms): {"sockets":0,"links":0,"relayEvents":0,"outsideRequests":0}
+PASS control: the same counters see the connection once a room is used (107 ms): {"sockets":3,"links":0,"relayEvents":3,"outsideRequests":1}
+PASS nothing but the app and the local relays was reached, with one engine per build (0 ms)
+
+# consumer old, provider old
+PASS the consumer imports a recording (340 ms)
+PASS AI answer through the room (1258 ms): "answer-2 about token-f65ca2d4-243f-43cf-9610-cc2dd9a16d90"
+PASS the consumer leaves (103 ms)
+PASS the consumer enters again and gets an answer (8970 ms): "answer-3 about token-f65ca2d4-243f-43cf-9610-cc2dd9a16d90"
+PASS the provider leaves (103 ms)
+PASS the provider enters again and the consumer gets an answer (9151 ms): "answer-4 about token-f65ca2d4-243f-43cf-9610-cc2dd9a16d90"
+PASS the consumer reloads, returns by itself, and the consumer gets an answer (9128 ms): "answer-5 about token-f65ca2d4-243f-43cf-9610-cc2dd9a16d90"
+PASS the provider reloads, returns by itself, and the consumer gets an answer (9211 ms): "answer-6 about token-f65ca2d4-243f-43cf-9610-cc2dd9a16d90"
+PASS nothing but the app and the local relays was reached, with one engine per build (0 ms)
+
+# consumer new, provider new
+PASS the consumer imports a recording (352 ms)
+PASS AI answer through the room (1192 ms): "answer-2 about token-479ef311-a2b8-4c28-9905-9a5cd99a46ab"
+PASS the consumer leaves (104 ms)
+PASS the consumer enters again and gets an answer (9068 ms): "answer-3 about token-479ef311-a2b8-4c28-9905-9a5cd99a46ab"
+PASS the provider leaves (103 ms)
+PASS the provider enters again and the consumer gets an answer (9149 ms): "answer-4 about token-479ef311-a2b8-4c28-9905-9a5cd99a46ab"
+PASS the consumer reloads, returns by itself, and the consumer gets an answer (9120 ms): "answer-5 about token-479ef311-a2b8-4c28-9905-9a5cd99a46ab"
+PASS the provider reloads, returns by itself, and the consumer gets an answer (9217 ms): "answer-6 about token-479ef311-a2b8-4c28-9905-9a5cd99a46ab"
+PASS nothing but the app and the local relays was reached, with one engine per build (0 ms)
+
+# consumer old, provider new
+PASS the consumer imports a recording (349 ms)
+PASS AI answer through the room (1455 ms): "answer-2 about token-a0a17428-487d-4757-99f8-8ac51f851b40"
+PASS the consumer leaves (103 ms)
+PASS the consumer enters again and gets an answer (8786 ms): "answer-3 about token-a0a17428-487d-4757-99f8-8ac51f851b40"
+PASS the provider leaves (103 ms)
+PASS the provider enters again and the consumer gets an answer (9255 ms): "answer-4 about token-a0a17428-487d-4757-99f8-8ac51f851b40"
+PASS the consumer reloads, returns by itself, and the consumer gets an answer (9025 ms): "answer-5 about token-a0a17428-487d-4757-99f8-8ac51f851b40"
+PASS the provider reloads, returns by itself, and the consumer gets an answer (9313 ms): "answer-6 about token-a0a17428-487d-4757-99f8-8ac51f851b40"
+PASS nothing but the app and the local relays was reached, with one engine per build (0 ms)
+
+# consumer new, provider old
+PASS the consumer imports a recording (398 ms)
+PASS AI answer through the room (1570 ms): "answer-2 about token-bae5d846-280d-458a-878e-8005b0c476a1"
+PASS the consumer leaves (104 ms)
+PASS the consumer enters again and gets an answer (9296 ms): "answer-3 about token-bae5d846-280d-458a-878e-8005b0c476a1"
+PASS the provider leaves (103 ms)
+PASS the provider enters again and the consumer gets an answer (8887 ms): "answer-4 about token-bae5d846-280d-458a-878e-8005b0c476a1"
+PASS the consumer reloads, returns by itself, and the consumer gets an answer (9330 ms): "answer-5 about token-bae5d846-280d-458a-878e-8005b0c476a1"
+PASS the provider reloads, returns by itself, and the consumer gets an answer (9016 ms): "answer-6 about token-bae5d846-280d-458a-878e-8005b0c476a1"
+PASS nothing but the app and the local relays was reached, with one engine per build (0 ms)

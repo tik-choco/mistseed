@@ -1,0 +1,3 @@
+$ git clone --no-checkout https://github.com/tik-choco/tc-meeting.git <work>/old
+Cloning into '<work>/old'...
+[exit code 0]
