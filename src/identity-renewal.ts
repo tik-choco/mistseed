@@ -81,7 +81,8 @@ export interface RenewSharedDidOptions {
 
 /**
  * Replaces an affected DID by a new one in every app of the origin that uses it, including the plaintext copies. No pairing is needed;
- * a paired device has to pair again under the new DID. If it throws, `did` stays in use. When another tab was faster, returns the DID made
+ * a paired device has to pair again under the new DID. If it throws, `did` stays in use, except that when
+ * the shared record cannot be read after a failed write, a later call may find that the new DID was written and switch to it. When another tab was faster, returns the DID made
  * there. Waits for the locks `tc-shared-did-identity-v1` and `tc-shared-did-identity-cid-v1`, so never call it while holding one. Reload the page afterwards, since its rooms still use `did`.
  */
 export async function renewSharedDid({ agreed, did, ...options }: RenewSharedDidOptions): Promise<SharedDidSigner> {
@@ -101,12 +102,6 @@ export async function renewSharedDid({ agreed, did, ...options }: RenewSharedDid
     const own = parseStoredDidIdentity(storage.getItem(mirrorKey(app)))?.did === did;
     const current = await ensureSharedDidSigner({ ...keys, backend: own ? undefined : backend });
     if (current.identity.did !== did) throw new TypeError("This app uses another DID");
-    try {
-      // Write the present record once more: if that fails, so would the new one, after the switch.
-      const pointer = storage.getItem(SHARED_IDENTITY_CID_KEY)?.trim() || SHARED_IDENTITY_KV_POINTER;
-      const bytes = await backend.retrieve(pointer);
-      if (bytes) storage.setItem(SHARED_IDENTITY_CID_KEY, await backend.store(bytes));
-    } catch (error) { throw unavailable(error); }
     const next = await replaceSharedDid(did, async () => undefined, { ...keys, backend, signal, locked: true });
     writeState(storage, next.identity.did, null); // even if this device's clock is behind the date
     return next;

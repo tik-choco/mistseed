@@ -9,9 +9,9 @@ A script running on the same origin can still use the key to sign. What it can n
 | Place | Content |
 | --- | --- |
 | IndexedDB `tc-shared-did-keys` v1, store `keys`, key `<did>` | `{ v: 1, identity: PublicDidIdentity, privateKey: CryptoKey }` |
-| Same database, store `bindings` | `app:<app>`, `shared` and `replaced:<old did>`, each a DID string. `unfinished` while a replacement still has plaintext copies to rewrite: `{ from, plaintext, shared }`, with the new private key |
+| Same database, store `bindings` | `app:<app>`, `shared` and `replaced:<old did>`, each a DID string. `unfinished` while a replacement still has plaintext copies to rewrite: `{ from, plaintext, shared }`, with the new private key. `prepared` with the same fields while a replacement writes the shared record |
 | localStorage `tc-shared-did-renewal-v1` | `{ [did]: <ms> \| null }`: until when no app offers a renewal of that DID, `null` for never |
-| localStorage `tc-shared-did-unfinished-v1` | `1` while `unfinished` may exist |
+| localStorage `tc-shared-did-unfinished-v1` | `1` while `unfinished` or `prepared` may exist |
 | localStorage `<app>-did-public-v1`, `tc-shared-did-public-v1` | `PublicDidIdentity` JSON, readable synchronously. No private key |
 
 The plaintext shared record is the mistlib key-value entry `tc-shared-did-identity-v1`, which stays on this device. `tc-shared-did-identity-cid-v1`
@@ -62,8 +62,15 @@ For `KEY_MISSING`, first retry with a `backend`, since the shared record may onl
   plaintext mirror, follows that record. Apps bound to a different DID keep theirs.
 - The public records in localStorage are rewritten. With `shareWithLegacyApps: true`, so are the plaintext mirrors and the shared record that hold the old DID,
   so that older apps change too. Pass the `backend`; without it the shared record's pointer is emptied and older apps fall back to the mirrors.
-- The shared record is written and read back before the mirrors, because apps copy it to them. If the page closes in between or a write fails, the next call of
-  `ensureSharedDidSigner` or `ensureSharedDidIdentity` in any app finishes the rest.
+- With a `backend`, the shared record is written first and read back, and only then do the bindings, the public records and the mirrors change. Apps that read the
+  record would otherwise use another DID than the key store.
+  - If that write fails, the new key is dropped, the old DID stays everywhere, and the call throws `KEY_STORE_UNAVAILABLE`. The present record is written once more
+    before pairing, so a store that does not work uses up no pairing code. If it fails only after pairing, the person needs a new code.
+  - If the page closes in between, or the record cannot even be read after a failed write, the old DID stays in use until the next call that can read the record:
+    it completes the switch when the record holds the new key and drops the attempt otherwise. So a call that threw may, in this one case, still take effect later.
+- If the page closes after the switch, the next call of `ensureSharedDidSigner` or `ensureSharedDidIdentity` in any app rewrites the remaining copies.
+- After a replacement without a `backend`, the shared record holds the old DID until a call with a `backend` can write it. Until then both functions return
+  the new DID, and neither the pointer nor the mirrors go back. An app with its own code must prefer its mirror to the record while the pointer is an empty string.
 - The switch holds the Web Locks `tc-shared-did-identity-v1` and `tc-shared-did-identity-cid-v1`, taken in this order. An app that resolves the DID with its own code
   must hold both, in the same order, from reading the record to writing its mirror. Do not call `pairAsNewDevice` or `renewSharedDid` while holding one: they would wait forever.
 - The old key stays in `keys` and is not used any more. mistseed does not move data that an app protected with it.
@@ -89,7 +96,7 @@ Tell the person all of this before you pass `agreed: true`:
 
 mistseed neither announces the new DID with a signature of the old key nor accepts such an announcement, since the old key proves nothing here.
 
-- If it throws, the old DID stays. It first checks that the shared record can be written, and replaces everything as described above.
+- If it throws, the old DID stays, apart from the one case described above. It replaces everything in the same way.
 - When several tabs renew at once, all get the same new DID.
 - Afterwards no mirror and no shared record holds the old private key. The non-extractable old key stays in `keys`.
 - Open rooms and signers use the old DID until their page is reloaded.

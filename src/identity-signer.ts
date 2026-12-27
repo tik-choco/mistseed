@@ -14,7 +14,10 @@ const replacedBy = (did: string) => `replaced:${did}`;
 /** Binding entry with the plaintext copies that a replacement still has to rewrite. */
 const UNFINISHED = "unfinished";
 interface Unfinished { from: string[]; plaintext: DidIdentity; shared: boolean }
-/** Set in localStorage while UNFINISHED may exist, so that apps without the key store need not open it otherwise. */
+/** Binding entry of a replacement that is about to write the shared record. `from` stays in use until that record holds the new key. */
+const PREPARED = "prepared";
+interface Prepared { from: string; plaintext: DidIdentity; shared: boolean }
+/** Set in localStorage while UNFINISHED or PREPARED may exist, so that apps without the key store need not open it otherwise. */
 const UNFINISHED_MARK = "tc-shared-did-unfinished-v1";
 const publicKey = (app: string) => `${app}${PUBLIC_SUFFIX}`;
 const appBinding = (app: string) => `app:${app}`;
@@ -76,6 +79,11 @@ async function readShared(storage: JsonStorage | undefined, backend: SharedStora
   return storage && backend?.retrieve(read(storage, SHARED_IDENTITY_CID_KEY) ?? SHARED_IDENTITY_KV_POINTER);
 }
 const parseBytes = (bytes: Uint8Array | undefined) => bytes && parseStoredDidIdentity(decoder.decode(bytes));
+/** Rejects unless the shared record then reads back as `bytes`. */
+async function publish(storage: JsonStorage | undefined, backend: SharedStorageBackend, bytes: Uint8Array): Promise<void> {
+  write(storage, SHARED_IDENTITY_CID_KEY, await backend.store(bytes));
+  if (parseBytes(await readShared(storage, backend))?.did !== parseBytes(bytes)?.did) throw new Error("The shared DID record was not written");
+}
 
 function parsePublic(raw: string | undefined): PublicDidIdentity | undefined {
   try {
@@ -326,13 +334,78 @@ async function resolveSigner(options: SharedDidSignerOptions, db: IDBDatabase | 
 }
 
 type FinishOptions = Pick<SharedDidSignerOptions, "backend" | "storage" | "legacyKeys">;
+/** Whether nobody else can be in the middle of a replacement. Without Web Locks there is no way to tell. */
+const alone = (held: boolean) => held || !globalThis.navigator?.locks;
+
+/**
+ * Switches every binding from `from` to the new DID, unless `from` was replaced before. Returns the DID that took its place.
+ * In the same transaction it notes the plaintext copies, so that they follow even when the page closes right after it.
+ */
+async function switchDid(db: IDBDatabase, storage: JsonStorage | undefined, from: string, record: KeyRecord, plaintext?: DidIdentity, shared = false): Promise<string> {
+  const { identity } = record, { did } = identity;
+  if (plaintext) write(storage, UNFINISHED_MARK, "1");
+  const winner = await transact<string>(db, "readwrite", (tx, attempt, done) => {
+    const bindings = tx.objectStore(BINDINGS);
+    const earlier = bindings.get(replacedBy(from)), pending = bindings.get(UNFINISHED), prepared = bindings.get(PREPARED);
+    prepared.onsuccess = () => attempt(() => {
+      const attempted = prepared.result as Prepared | undefined, same = attempted?.from === from;
+      if (same) bindings.delete(PREPARED);
+      if (typeof earlier.result === "string") { done(earlier.result); return; }
+      const cursors = bindings.openCursor();
+      cursors.onsuccess = () => attempt(() => {
+        const cursor = cursors.result;
+        if (!cursor) return;
+        if (cursor.value === from) cursor.update(did);
+        cursor.continue();
+      });
+      bindings.put(did, replacedBy(from));
+      tx.objectStore(KEYS).put(record, did);
+      if (plaintext) {
+        // The shared record may hold the key of an attempt that nobody could finish.
+        const abandoned = same && attempted.plaintext.did !== did ? [attempted.plaintext.did] : [];
+        bindings.put({ from: [...(pending.result as Unfinished | undefined)?.from ?? [], from, ...abandoned], plaintext, shared } satisfies Unfinished, UNFINISHED);
+      }
+      done(did);
+    });
+  });
+  if (winner === did) for (const key of storageKeys(storage)) {
+    if (key.endsWith(PUBLIC_SUFFIX) && parsePublic(read(storage, key))?.did === from) write(storage, key, JSON.stringify(identity));
+  }
+  return winner;
+}
+
+/** Deletes a new key that did not take the place of `from`. A PREPARED entry with it stays, unless `prepared` is set. */
+const discardKey = (db: IDBDatabase, from: string, did: string, prepared = false): Promise<void> => transact<void>(db, "readwrite", (tx, attempt) => {
+  const bindings = tx.objectStore(BINDINGS), next = bindings.get(replacedBy(from)), entry = bindings.get(PREPARED);
+  entry.onsuccess = () => attempt(() => {
+    const own = (entry.result as Prepared | undefined)?.plaintext.did === did;
+    if (next.result === did || (own && !prepared)) return;
+    if (own) bindings.delete(PREPARED);
+    tx.objectStore(KEYS).delete(did);
+  });
+});
+
+/**
+ * Decides a replacement that was cut off around the write of the shared record: that record says which DID the origin uses.
+ * Rejects and leaves it when the record cannot be read.
+ */
+async function settlePrepared(db: IDBDatabase, { backend, storage = safeLocalStorage() }: FinishOptions, held: boolean): Promise<void> {
+  const job = await getValue(db, BINDINGS, PREPARED) as Prepared | undefined;
+  if (!job || !backend || !storage) return;
+  const { from, plaintext, shared } = job;
+  if (parseBytes(await readShared(storage, backend))?.did === plaintext.did) {
+    const record = await importRecord(plaintext);
+    if (!record) throw new Error("The new DID key could not be imported");
+    await switchDid(db, storage, from, record, plaintext, shared);
+  } else if (alone(held)) await discardKey(db, from, plaintext.did, true); // otherwise its page may be about to write the record
+}
 
 /**
  * Rewrites the plaintext copies of a replaced DID. The job stays until the shared record and every mirror were seen to hold
- * the new key, so a call that has no backend, fails or is cut off leaves the rest to a later one. So does one that is not `exclusive`,
+ * the new key, so a call that has no backend, fails or is cut off leaves the rest to a later one. So does one that is not `held`,
  * because an app that read the old record before may still write it to its mirror.
  */
-async function finishReplacement(db: IDBDatabase, { backend, storage = safeLocalStorage(), legacyKeys = DEFAULT_LEGACY_KEYS }: FinishOptions, exclusive: boolean): Promise<void> {
+async function finishReplacement(db: IDBDatabase, { backend, storage = safeLocalStorage(), legacyKeys = DEFAULT_LEGACY_KEYS }: FinishOptions, held: boolean): Promise<void> {
   const job = await getValue(db, BINDINGS, UNFINISHED) as Unfinished | undefined;
   if (job && storage) {
     const { from, plaintext, shared } = job, json = JSON.stringify(plaintext);
@@ -340,22 +413,18 @@ async function finishReplacement(db: IDBDatabase, { backend, storage = safeLocal
     // First, because apps copy the shared record to their mirrors. If this fails, the mirrors stay as well.
     if (backend) {
       const record = parseBytes(await readShared(storage, backend));
-      if (record ? isOld(record) : shared) {
-        const pointer = await backend.store(encoder.encode(json));
-        if (parseBytes(await backend.retrieve(pointer))?.did !== plaintext.did) throw new Error("The shared DID record was not written");
-        write(storage, SHARED_IDENTITY_CID_KEY, pointer);
-      }
+      if (record ? isOld(record) : shared) await publish(storage, backend, encoder.encode(json));
     }
     const old = () => [...new Set([...storageKeys(storage).filter(key => key.endsWith(MIRROR_SUFFIX)), ...legacyKeys])]
       .filter(key => isOld(parseStoredDidIdentity(read(storage, key))));
     for (const key of old()) write(storage, key, json);
-    if (!backend || old().length || (!exclusive && globalThis.navigator?.locks)) return;
+    if (!backend || old().length || !alone(held)) return;
     await transact<void>(db, "readwrite", tx => {
       const bindings = tx.objectStore(BINDINGS), now = bindings.get(UNFINISHED);
       now.onsuccess = () => { if ((now.result as Unfinished | undefined)?.plaintext.did === plaintext.did) bindings.delete(UNFINISHED); };
     });
   }
-  unmark(storage);
+  if (!await getValue(db, BINDINGS, PREPARED)) unmark(storage);
 }
 function unmark(storage: JsonStorage | undefined = safeLocalStorage()): void {
   if (read(storage, UNFINISHED_MARK)) write(storage, UNFINISHED_MARK, "");
@@ -363,18 +432,25 @@ function unmark(storage: JsonStorage | undefined = safeLocalStorage()): void {
 
 /** Does not wait for the locks, since an app may hold them around this call. */
 const resumeIn = async (db: IDBDatabase, options: FinishOptions): Promise<void> => {
-  if (await getValue(db, BINDINGS, UNFINISHED)) await withIdentityLocks(held => finishReplacement(db, options, held), { ifAvailable: true });
-  else unmark(options.storage);
+  if (await getValue(db, BINDINGS, UNFINISHED) || await getValue(db, BINDINGS, PREPARED)) {
+    await withIdentityLocks(async held => { await settlePrepared(db, options, held); await finishReplacement(db, options, held); }, { ifAvailable: true });
+  } else unmark(options.storage);
 };
 
-/** For apps that use only the plaintext records: `finishReplacement` when another page left one. */
-export async function resumeReplacement(options: FinishOptions): Promise<void> {
+/**
+ * For apps that use only the plaintext records: `finishReplacement` when another page left one. Returns what is still unfinished:
+ * a record that holds a DID in `from` is out of date, and `plaintext` took its place.
+ */
+export async function resumeReplacement(options: FinishOptions): Promise<Pick<Unfinished, "from" | "plaintext"> | undefined> {
   const factory = safeIndexedDb();
-  if (!factory || !read(options.storage ?? safeLocalStorage(), UNFINISHED_MARK)) return;
+  if (!factory || !read(options.storage ?? safeLocalStorage(), UNFINISHED_MARK)) return undefined;
   try {
     const db = await openDb(factory);
-    try { await resumeIn(db, options); } finally { db.close(); }
-  } catch { /* tried again on the next call */ }
+    try {
+      await resumeIn(db, options).catch(() => undefined); // tried again on the next call
+      return await getValue(db, BINDINGS, UNFINISHED) as Unfinished | undefined;
+    } finally { db.close(); }
+  } catch { return undefined; }
 }
 
 /** The DID that took the place of `did` on this origin. */
@@ -394,7 +470,8 @@ export interface ReplaceSharedDidOptions extends Omit<SharedDidSignerOptions, "a
 
 /**
  * Replaces the DID `from` for every app of the origin that uses it, once `pair` succeeded for the new one. Until then, and after
- * any failure, `from` stays in use. Its key is kept in the key store. Internal: `pairAsNewDevice` and `renewSharedDid` check when this is allowed.
+ * any failure, `from` stays in use. With `shareWithLegacyApps` and a `backend`, the shared record is written before the switch, so a
+ * failed write is such a failure. Only if it cannot even be read afterwards does a later call decide. The old key is kept in the key store. Internal: `pairAsNewDevice` and `renewSharedDid` check when this is allowed.
  */
 export async function replaceSharedDid(from: string, pair: (leaf: string) => Promise<unknown>, options: ReplaceSharedDidOptions): Promise<SharedDidSigner> {
   const { signal, locked = false, ...rest } = options, { app, backend, shareWithLegacyApps } = options;
@@ -408,8 +485,16 @@ export async function replaceSharedDid(from: string, pair: (leaf: string) => Pro
   if (!current.persisted || !factory) throw unavailable();
 
   const db = await openDb(factory).catch(error => { throw unavailable(error); });
+  const locking = <T>(work: (held: boolean) => Promise<T>) => locked ? work(true) : withIdentityLocks(work, { signal });
   try {
-    const sharedDid = (shareWithLegacyApps ? parseBytes(await readShared(storage, backend).catch(() => undefined)) : undefined)?.did ?? await getDid(db, SHARED).catch(() => undefined);
+    // Write the present record once more, before a pairing code is used up: if that fails, so would the new one.
+    const checkShared = async () => {
+      const bytes = await readShared(storage, backend), record = parseBytes(bytes);
+      if (bytes && record) await publish(storage, backend!, bytes);
+      return record?.did;
+    };
+    const sharedDid = (shareWithLegacyApps && backend ? await locking(checkShared).catch(error => { signal?.throwIfAborted(); throw unavailable(error); }) : undefined)
+      ?? await getDid(db, SHARED).catch(() => undefined);
     let created: Awaited<ReturnType<typeof createRecord>>;
     try {
       created = await createRecord(shareWithLegacyApps);
@@ -417,7 +502,7 @@ export async function replaceSharedDid(from: string, pair: (leaf: string) => Pro
       await transact<void>(db, "readwrite", tx => { tx.objectStore(KEYS).put(created.record, created.record.identity.did); });
     } catch (error) { throw unavailable(error); }
     const { record: { identity }, plaintext } = created, { did } = identity;
-    const discard = () => transact<void>(db, "readwrite", tx => { tx.objectStore(KEYS).delete(did); }).catch(() => undefined);
+    const discard = () => discardKey(db, from, did).catch(() => undefined);
 
     let stop = () => {};
     try {
@@ -431,48 +516,44 @@ export async function replaceSharedDid(from: string, pair: (leaf: string) => Pro
       signal?.throwIfAborted();
     } catch (error) { await discard(); throw error; } finally { stop(); }
 
-    let winner = "";
-    const change = async (exclusive: boolean) => {
-      if (plaintext) write(storage, UNFINISHED_MARK, "1");
+    const replaced = () => getDid(db, replacedBy(from));
+    /** Writes the shared record first, and switches once it holds the new key. */
+    const switchWithRecord = async (plaintext: DidIdentity, backend: SharedStorageBackend, held: boolean): Promise<string> => {
+      await settlePrepared(db, options, held);
+      const earlier = await replaced();
+      if (earlier) return earlier;
+      const bytes = await readShared(storage, backend), before = parseBytes(bytes);
+      const outdated = [from, ...(await getValue(db, BINDINGS, UNFINISHED) as Unfinished | undefined)?.from ?? []];
+      const shared = before ? outdated.includes(before.did) : sharedDid === from;
+      if (!shared) return switchDid(db, storage, from, created.record, plaintext);
       try {
-        winner = await transact<string>(db, "readwrite", (tx, attempt, done) => {
-          const bindings = tx.objectStore(BINDINGS), earlier = bindings.get(replacedBy(from));
-          earlier.onsuccess = () => attempt(() => {
-            if (typeof earlier.result === "string") { done(earlier.result); return; }
-            const cursors = bindings.openCursor();
-            cursors.onsuccess = () => attempt(() => {
-              const cursor = cursors.result;
-              if (!cursor) return;
-              if (cursor.value === from) cursor.update(did);
-              cursor.continue();
-            });
-            bindings.put(did, replacedBy(from));
-            // In the same transaction, so that the other copies follow even when the page closes right after it.
-            if (plaintext) {
-              const pending = bindings.get(UNFINISHED);
-              pending.onsuccess = () => attempt(() => bindings.put({
-                from: [...(pending.result as Unfinished | undefined)?.from ?? [], from], plaintext, shared: sharedDid === from,
-              } satisfies Unfinished, UNFINISHED));
-            }
-            done(did);
-          });
-        });
-      } catch (error) { throw unavailable(error); }
-      if (winner !== did) return;
-      for (const key of storageKeys(storage)) {
-        if (key.endsWith(PUBLIC_SUFFIX) && parsePublic(read(storage, key))?.did === from) write(storage, key, JSON.stringify(identity));
-      }
-      if (plaintext) {
-        // Without the backend, older apps read the mirrors until the record is published again.
-        if (!backend && sharedDid === from && read(storage, SHARED_IDENTITY_CID_KEY)) {
-          try { if (storage) rememberSharedCid(storage); } catch { /* best effort */ }
-          write(storage, SHARED_IDENTITY_CID_KEY, "");
-        }
-        await finishReplacement(db, options, exclusive).catch(() => undefined); // tried again on the next call
-        if (!read(storage, mirrorKey(app))) write(storage, mirrorKey(app), JSON.stringify(plaintext));
+        write(storage, UNFINISHED_MARK, "1");
+        await transact<void>(db, "readwrite", tx => { tx.objectStore(BINDINGS).put({ from, plaintext, shared } satisfies Prepared, PREPARED); });
+        await publish(storage, backend, encoder.encode(JSON.stringify(plaintext)));
+        return await switchDid(db, storage, from, created.record, plaintext, shared);
+      } catch (error) {
+        // Back to the old record. If that fails as well, the record decides, now or on a later call.
+        if (bytes && before && !await replaced().catch(() => undefined)) await publish(storage, backend, bytes).catch(() => undefined);
+        await settlePrepared(db, options, held).catch(() => undefined);
+        const next = await replaced();
+        if (!next) throw error;
+        return next;
       }
     };
-    await (locked ? change(true) : withIdentityLocks(change));
+    let winner = "";
+    const change = async (held: boolean) => {
+      winner = await (plaintext && backend && storage ? switchWithRecord(plaintext, backend, held)
+        : switchDid(db, storage, from, created.record, plaintext, sharedDid === from));
+      if (winner !== did || !plaintext) return;
+      // Without the backend, older apps read the mirrors until the record is published again.
+      if (!backend && sharedDid === from && read(storage, SHARED_IDENTITY_CID_KEY)) {
+        try { if (storage) rememberSharedCid(storage); } catch { /* best effort */ }
+        write(storage, SHARED_IDENTITY_CID_KEY, "");
+      }
+      await finishReplacement(db, options, held).catch(() => undefined); // tried again on the next call
+      if (!read(storage, mirrorKey(app))) write(storage, mirrorKey(app), JSON.stringify(plaintext));
+    };
+    try { await (locked ? change(true) : withIdentityLocks(change)); } catch (error) { await discard(); throw unavailable(error); }
     if (winner !== did) await discard();
     return await ensureSharedDidSigner(rest);
   } finally { db.close(); }

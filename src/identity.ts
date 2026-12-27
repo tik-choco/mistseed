@@ -54,7 +54,9 @@ export function getStoredDidIdentity({ app, storage = safeLocalStorage() }: Stor
 export async function ensureSharedDidIdentity({ app, backend, storage = safeLocalStorage(), legacyKeys = DEFAULT_LEGACY_KEYS, allowReplacement = false }: SharedIdentityOptions): Promise<DidIdentity> {
   assertAppName(app);
   const mirror = mirrorKey(app);
-  await resumeReplacement({ backend, storage, legacyKeys });
+  const unfinished = await resumeReplacement({ backend, storage, legacyKeys });
+  /** The key that replaced the one in `record`, when the shared record could not follow yet. */
+  const latestOf = (record: DidIdentity) => unfinished?.from.includes(record.did) ? unfinished.plaintext : record;
   let pointer: string | undefined, blocked = false, unreadable = false, damaged = false;
   try { pointer = storage?.getItem(SHARED_IDENTITY_CID_KEY)?.trim(); } catch { blocked = true; }
   if (backend && storage && !blocked) {
@@ -63,6 +65,11 @@ export async function ensureSharedDidIdentity({ app, backend, storage = safeLoca
       const bytes = await backend.retrieve(pointer || SHARED_IDENTITY_KV_POINTER);
       const existing = bytes && parseStoredDidIdentity(decoder.decode(bytes));
       damaged = !!bytes && !existing;
+      if (existing && latestOf(existing) !== existing) {
+        // The pointer stays as well: when it is empty, apps prefer the mirrors to this record.
+        writeMirror(storage, mirror, latestOf(existing));
+        return latestOf(existing);
+      }
       if (existing) {
         const json = JSON.stringify(existing);
         if (storage.getItem(mirror) !== json) {
@@ -80,7 +87,7 @@ export async function ensureSharedDidIdentity({ app, backend, storage = safeLoca
   let identity: DidIdentity | undefined;
   for (const key of new Set([mirror, ...legacyKeys])) {
     identity = readIdentity(storage, key);
-    if (identity) break;
+    if (identity) { identity = latestOf(identity); break; }
   }
   if (!identity && !allowReplacement) {
     if (unreadable) throw new DidKeyStoreError("KEY_STORE_UNAVAILABLE", "The shared DID record could not be read");

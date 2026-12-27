@@ -147,6 +147,7 @@ status.pairAsNew = (code, signal) => pairAsNewDevice({
    Only "Agree and continue" leads to the pairing code. Closing the dialog withdraws the consent, also while pairing runs.
 2. `pairAsNewDevice` pairs under a new key. Only when that succeeded does the new DID replace the old one, in one step for all apps
    ([details](identity-key-store.md#replacing-the-did-of-a-removed-device)). After a wrong code, a refusal or a timeout nothing has changed.
+   The same holds when the shared record cannot be written, but if that happens after pairing, the code is used up.
 3. `mist-did-replaced` fires and the button becomes "Reload". Rooms and signers that are open, in other tabs too, use the old DID until their page is reloaded.
 
 Without `pairAsNew` the element only says that the device was removed. An app with its own screen must explain the same points before it passes `agreed: true`.

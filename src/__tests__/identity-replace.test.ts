@@ -98,6 +98,30 @@ it("changes nothing when pairing fails or is withdrawn", async () => {
   expect([await didOf("tc-chat"), await storedKeys()]).toEqual([old, [old]]);
 });
 
+it("uses no pairing code when the shared record cannot be written, and keeps the DID when that fails after pairing", async () => {
+  const old = await createDidIdentity(), KV = "kv:tc-shared-did-identity-v1", encoder = new TextEncoder();
+  let entry = encoder.encode(JSON.stringify(old)), full = true;
+  const backend = { store: async (bytes: Uint8Array) => { if (full) throw new Error("full"); entry = new Uint8Array(bytes); return KV; }, retrieve: async () => entry };
+  vi.stubGlobal("indexedDB", indexedDB);
+  storage.setItem(SHARED_IDENTITY_CID_KEY, KV);
+  for (const app of ["tc-chat", "tc-storage"]) storage.setItem(`${app}-did-identity-v1`, JSON.stringify(old));
+  const share = { shareWithLegacyApps: true, backend };
+  const dids = async () => [...new Set([(await open("tc-chat", share)).identity.did, (await ensureSharedDidIdentity({ app: "tc-storage", backend, storage })).did,
+    JSON.parse(new TextDecoder().decode(entry)).did, ...["tc-chat", "tc-storage"].map(app => JSON.parse(storage.getItem(`${app}-did-identity-v1`)!).did)])];
+  await open("tc-chat", share);
+  await remove(old.did);
+  await expect(replace(old.did, share)).rejects.toMatchObject({ code: "KEY_STORE_UNAVAILABLE" });
+  expect(requestGrants).not.toHaveBeenCalled();
+  full = false;
+  vi.mocked(requestGrants).mockImplementationOnce(async ({ leaf }) => { full = true; return [await grant(leaf)]; });
+  await expect(replace(old.did, share)).rejects.toMatchObject({ code: "KEY_STORE_UNAVAILABLE" });
+  expect([await dids(), await storedKeys()]).toEqual([[old.did], [old.did]]);
+  full = false;
+  const { identity: { did } } = await replace(old.did, share);
+  expect(did).not.toBe(old.did);
+  expect(await dids()).toEqual([did]);
+});
+
 it("settles on one DID when two tabs replace it at once", async () => {
   const old = await didOf("tc-chat");
   await remove(old);
