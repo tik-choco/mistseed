@@ -1,7 +1,8 @@
 // Page for identity.test.ts.
 import "./main.js";
-import { storage_add, storage_get, setLogLevel } from "@tik-choco/mistlib-web";
+import { storage_add, storage_get, storage_kv_set, setLogLevel } from "@tik-choco/mistlib-web";
 import { createDidIdentity, ensureSharedDidIdentity, nodeStorageBackend, renewSharedDid, sharedDidRenewal, SHARED_IDENTITY_CID_KEY } from "../../src/identity.js";
+import { localFileCid } from "../../src/local-blocks.js";
 import { ensureNode } from "../../src/node.js";
 
 const identityPage = {
@@ -13,6 +14,21 @@ const identityPage = {
     localStorage.setItem(SHARED_IDENTITY_CID_KEY, cid);
     localStorage.setItem("identity-check-did-identity-v1", json);
     return { cid, did: identity.did };
+  },
+  /** What 0.4.4 left when it could not delete the blocks. */
+  async leftover() {
+    const { did } = await this.legacy();
+    await storage_kv_set("tc-shared-did-identity-v1", new TextEncoder().encode(localStorage.getItem("identity-check-did-identity-v1")!));
+    localStorage.setItem(SHARED_IDENTITY_CID_KEY, "kv:tc-shared-did-identity-v1");
+    return did;
+  },
+  /** The CIDs of files of these sizes: from mistlib, and as mistseed computes them. */
+  async cids(sizes: number[]) {
+    await ensureNode();
+    return Promise.all(sizes.map(async size => {
+      const bytes = new Uint8Array(size).fill(97);
+      return [await storage_add("tc-shared", bytes), await localFileCid("tc-shared", bytes)];
+    }));
   },
   /** Stores data that peers may read. */
   async share(text: string) { return storage_add("check", new TextEncoder().encode(text)); },

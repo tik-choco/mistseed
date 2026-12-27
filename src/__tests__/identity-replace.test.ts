@@ -76,6 +76,8 @@ it.each([true, false])("changes apps that read only plaintext, with a backend: %
   await remove(old.did);
   const { identity } = await replace(old.did, { shareWithLegacyApps: true, backend: withBackend ? backend : undefined });
   expect(storage.getItem(SHARED_IDENTITY_CID_KEY)).toBe(withBackend ? "cid-new" : "");
+  // Without a backend nothing else would name the blocks of the old record any more.
+  if (!withBackend) expect(storage.getItem("tc-shared-did-identity-old-cids-v1")).toBe("cid-old");
   for (const app of ["tc-storage", "tc-unseen"]) expect((await ensureSharedDidIdentity({ app, backend, storage })).did).toBe(identity.did);
 });
 

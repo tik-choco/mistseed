@@ -74,6 +74,23 @@ it.concurrent.each([false, true])("moves the shared identity record and reads it
   expect(asked).not.toEqual([]);
 });
 
+it.concurrent("deletes blocks that an earlier version failed to delete", async () => {
+  const browser = await chromium.launch({ executablePath: process.env.CHROME || undefined, args: isolatedArgs(url) });
+  browsers.push(browser);
+  const context = await browser.newContext({ serviceWorkers: "block" });
+  await new LocalRelays().isolate(context, url);
+  const page = await context.newPage();
+  await page.goto(url);
+  await page.waitForFunction(() => window.identityPage);
+  for (const [stored, computed] of await page.evaluate(() => window.identityPage.cids([1, 23, 24, 255, 256, 65_535, 65_536]))) expect(computed).toBe(stored);
+  const did = await page.evaluate(() => window.identityPage.leftover());
+  expect(await page.evaluate(() => window.identityPage.keyBlocks())).toHaveLength(1);
+  await page.reload();
+  await page.waitForFunction(() => window.identityPage);
+  expect(await page.evaluate(() => window.identityPage.resolve())).toBe(did);
+  expect(await page.evaluate(() => window.identityPage.keyBlocks())).toEqual([]);
+});
+
 it.concurrent("renews the DID in every app and keeps the new record on this device", async () => {
   const { owner, peer, cid, did, asked, fetch } = await connect(false);
   for (const app of ["identity-check", "another-app"]) expect(await owner.evaluate(app => window.identityPage.resolve(app), app)).toBe(did);

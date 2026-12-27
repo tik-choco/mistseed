@@ -36,5 +36,30 @@ export async function deleteLocalFile(cid: string): Promise<void> {
   const dir = await openBlocks(), chunk = dir && await findChunk(dir, cid);
   if (!dir || !chunk) return;
   // The chunk first: without it the manifest gives nothing away.
-  for (const name of [chunk, cid]) await dir.removeEntry(name);
+  for (const name of [chunk, cid]) await found(dir.removeEntry(name));
+}
+
+const RAW = 0x55, DAG_CBOR = 0x71;
+async function cidOf(bytes: Uint8Array, codec: number): Promise<string> {
+  const digest = await globalThis.crypto.subtle.digest("SHA-256", bytes as Uint8Array<ArrayBuffer>);
+  let text = "b", buffer = 0, bits = 0;
+  // Padded with zero bits to a multiple of 5.
+  for (const byte of [1, codec, 0x12, 32, ...new Uint8Array(digest), 0]) {
+    buffer = (buffer << 8 | byte) & 0xfff; bits += 8;
+    while (bits >= 5) { bits -= 5; text += "abcdefghijklmnopqrstuvwxyz234567"[buffer >> bits & 31]; }
+  }
+  return text.slice(0, 59);
+}
+
+/** The CID that mistlib's `storage_add(name, bytes)` returns for a file of one chunk (1 MiB) and a name of up to 23 bytes. */
+export async function localFileCid(name: string, bytes: Uint8Array): Promise<string> {
+  const text = (value: string) => {
+    const utf8 = new TextEncoder().encode(value);
+    return [...utf8.length < 24 ? [0x60 + utf8.length] : [0x78, utf8.length], ...utf8];
+  };
+  const { length } = bytes;
+  const size = length < 24 ? [length] : length < 0x100 ? [0x18, length] : length < 0x10000 ? [0x19, length >> 8, length & 255]
+    : [0x1a, length >>> 24, length >> 16 & 255, length >> 8 & 255, length & 255];
+  // The manifest in CBOR: { name, size, chunks: [chunk] }
+  return cidOf(new Uint8Array([0xa3, ...text("name"), ...text(name), ...text("size"), ...size, ...text("chunks"), 0x81, ...text(await cidOf(bytes, RAW))]), DAG_CBOR);
 }

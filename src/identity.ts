@@ -1,7 +1,7 @@
 import { createDidIdentity, parseStoredDidIdentity, requestGrants, type DidIdentity, type RequestGrantsOptions } from "./identity/index.js";
 import { assertAppName } from "./app-name.js";
-import { DEFAULT_LEGACY_KEYS, MIRROR_SUFFIX, PUBLIC_SUFFIX, SHARED_IDENTITY_CID_KEY, SHARED_IDENTITY_KV_KEY, SHARED_IDENTITY_KV_POINTER, mirrorKey, safeLocalStorage, storageKeys, type JsonStorage, type SharedStorageBackend } from "./identity-storage.js";
-import { deleteLocalFile, readLocalFile } from "./local-blocks.js";
+import { DEFAULT_LEGACY_KEYS, MIRROR_SUFFIX, PUBLIC_SUFFIX, SHARED_IDENTITY_CID_KEY, SHARED_IDENTITY_KV_KEY, SHARED_IDENTITY_KV_POINTER, forgetSharedCid, mirrorKey, oldSharedCids, rememberSharedCid, safeLocalStorage, storageKeys, type JsonStorage, type SharedStorageBackend } from "./identity-storage.js";
+import { deleteLocalFile, localFileCid, readLocalFile } from "./local-blocks.js";
 import type { GrantV1 } from "./auth/grant.js";
 import { saveGrants } from "./auth/grant-store.js";
 import { deviceStatus } from "./auth/device.js";
@@ -55,13 +55,14 @@ export async function ensureSharedDidIdentity({ app, backend, storage = safeLoca
   assertAppName(app);
   const mirror = mirrorKey(app);
   await resumeReplacement({ backend, storage, legacyKeys });
-  let pointer: string | undefined, blocked = false, unreadable = false;
+  let pointer: string | undefined, blocked = false, unreadable = false, damaged = false;
   try { pointer = storage?.getItem(SHARED_IDENTITY_CID_KEY)?.trim(); } catch { blocked = true; }
   if (backend && storage && !blocked) {
     try {
       // Without a pointer the entry may still be there, and storing another key would overwrite it.
       const bytes = await backend.retrieve(pointer || SHARED_IDENTITY_KV_POINTER);
       const existing = bytes && parseStoredDidIdentity(decoder.decode(bytes));
+      damaged = !!bytes && !existing;
       if (existing) {
         const json = JSON.stringify(existing);
         if (storage.getItem(mirror) !== json) {
@@ -83,7 +84,7 @@ export async function ensureSharedDidIdentity({ app, backend, storage = safeLoca
   }
   if (!identity && !allowReplacement) {
     if (unreadable) throw new DidKeyStoreError("KEY_STORE_UNAVAILABLE", "The shared DID record could not be read");
-    if (pointer) throw new DidKeyStoreError("KEY_MISSING", "The private key of the recorded DID was not found");
+    if (pointer || damaged) throw new DidKeyStoreError("KEY_MISSING", "The private key of the recorded DID was not found");
   }
   identity ??= await createDidIdentity();
   if (backend && storage && !blocked && (!unreadable || allowReplacement)) {
@@ -112,7 +113,8 @@ function inUse(storage: Storage, did: string): boolean {
  * or networking is disabled.
  *
  * Earlier versions, and apps that still use them, keep the record in content-addressed storage. Such a record is read from this
- * device, moved, and its blocks are deleted: on this call, or when `retrieve` gets its CID.
+ * device, moved, and its blocks are deleted: on this call, or when `retrieve` gets its CID. A deletion that fails or is cut off is
+ * tried again on the next call.
  *
  * `retrieve` resolves to undefined only when there is no record. A failed read rejects.
  */
@@ -127,16 +129,47 @@ export async function nodeStorageBackend(_options: NodeStorageOptions = {}): Pro
       if (!parse(bytes)) throw new TypeError("nodeStorageBackend only stores the shared identity record");
       await ensureNode();
       await storage_kv_set(SHARED_IDENTITY_KV_KEY, bytes);
+      // The caller changes the pointer next.
+      try { rememberSharedCid(safeLocalStorage() as Storage); } catch { /* best effort */ }
       return SHARED_IDENTITY_KV_POINTER;
     };
     const saved = async () => await storage_kv_get(SHARED_IDENTITY_KV_KEY) ?? undefined;
     const pointerNow = () => {
       try { return safeLocalStorage()?.getItem(SHARED_IDENTITY_CID_KEY)?.trim(); } catch { return undefined; }
     };
+    /** Deletes what is left of earlier records, once the present one can be read. */
+    const sweep = async () => {
+      const storage = safeLocalStorage() as Storage, record = await saved();
+      if (!record || !parse(record)) return;
+      // Up to 0.4.4 the CID was lost when the deletion failed. The entry is an exact copy of that file, which gives its CID again.
+      for (const cid of new Set([...oldSharedCids(storage), await localFileCid("tc-shared", record)])) {
+        if (pointerNow() === cid) continue; // published again, so it has to be moved first
+        try {
+          const bytes = await readLocalFile(cid);
+          if (!bytes || parse(bytes)) await deleteLocalFile(cid);
+          forgetSharedCid(storage, cid);
+        } catch { /* tried again on the next call */ }
+      }
+    };
+    /** Points to the entry instead of `cid`. Only when the entry was read back. Never fails, because the record itself is at hand. */
+    const retire = async (cid: string) => {
+      try {
+        if (pointerNow() !== cid) return;
+        const storage = safeLocalStorage() as Storage;
+        rememberSharedCid(storage);
+        storage.setItem(SHARED_IDENTITY_CID_KEY, SHARED_IDENTITY_KV_POINTER);
+        await sweep();
+      } catch { /* tried again on the next call */ }
+    };
     const move = async (cid: string, current: boolean) => {
       const bytes = await readLocalFile(cid), old = parse(bytes);
       // Only the CID that the pointer names stands for the shared record. Another tab may have moved it since the call.
-      if (!bytes || !old) return current ? saved() : undefined;
+      if (!bytes || !old) {
+        const kept = current ? await saved() : undefined;
+        // The blocks are gone, perhaps only one of them because a deletion was cut off.
+        if (!bytes && parse(kept)) await retire(cid);
+        return kept;
+      }
       if (pointerNow() !== cid) return bytes;
       const storage = safeLocalStorage() as Storage, kept = await saved(), before = parse(kept);
       // An app that could not read the entry may have published a DID of its own. The earlier DID stays while an app here uses it;
@@ -145,10 +178,7 @@ export async function nodeStorageBackend(_options: NodeStorageOptions = {}): Pro
       if (!keep) await store(bytes);
       const chosen = keep ? before : old, result = keep ? kept : bytes;
       // Delete the blocks only when the copy can be read back and the pointer leads to it.
-      if (parse(await saved())?.privateKeyPkcs8 === chosen.privateKeyPkcs8 && pointerNow() === cid) {
-        storage.setItem(SHARED_IDENTITY_CID_KEY, SHARED_IDENTITY_KV_POINTER);
-        await deleteLocalFile(cid).catch(() => undefined);
-      }
+      if (parse(await saved())?.privateKeyPkcs8 === chosen.privateKeyPkcs8) await retire(cid);
       return result;
     };
     const retrieve = async (pointer: string) => {
@@ -159,6 +189,7 @@ export async function nodeStorageBackend(_options: NodeStorageOptions = {}): Pro
     // ensureSharedDidSigner does not read the shared record once its key is in IndexedDB.
     const pointer = pointerNow();
     if (pointer && pointer !== SHARED_IDENTITY_KV_POINTER) await retrieve(pointer).catch(() => undefined); // tried again on the next read
+    await sweep().catch(() => undefined);
     return { store, retrieve };
   } catch { return undefined; }
 }

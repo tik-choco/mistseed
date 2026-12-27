@@ -16,6 +16,9 @@ A script running on the same origin can still use the key to sign. What it can n
 
 The plaintext shared record is the mistlib key-value entry `tc-shared-did-identity-v1`, which stays on this device. `tc-shared-did-identity-cid-v1`
 in localStorage then holds `kv:tc-shared-did-identity-v1`. Earlier versions put a CID there; `nodeStorageBackend()` moves that record and deletes its blocks.
+It deletes them only after the entry was read back. Before the pointer changes, the CID goes to `tc-shared-did-identity-old-cids-v1` (localStorage, separated by spaces)
+and stays there until the blocks are gone, so a deletion that failed or was cut off is repeated on the next call. Up to 0.4.4 it was not repeated.
+Those blocks are found again only while the entry is still an exact copy of them, not after the DID was replaced or when the entry of another DID was kept.
 An app with such a version cannot read the entry: it uses its mirrors or the legacy ones, or else creates a DID of its own, and publishes a CID again.
 Deploy the apps of an origin together. If the two records differ, the earlier DID stays as long as any app's mirror or public record holds it.
 
@@ -44,9 +47,10 @@ No failure leads to a new DID by itself.
 | --- | --- |
 | IndexedDB fails, plaintext key of the same DID exists | Signs with that key, `persisted: false` |
 | IndexedDB fails, no such key | `DidKeyStoreError` `KEY_STORE_UNAVAILABLE`. Retry later |
-| A DID is recorded but its key is gone, or the shared record cannot be read | `DidKeyStoreError` `KEY_MISSING` |
+| The shared record cannot be read at the moment, and neither a pointer nor anything else records a DID | `DidKeyStoreError` `KEY_STORE_UNAVAILABLE`. Retry later |
+| A DID or a pointer is recorded but the key cannot be had, or the shared record is damaged, even without a pointer | `DidKeyStoreError` `KEY_MISSING` |
 
-`ensureSharedDidIdentity` throws the same errors when a shared record exists but cannot be read and no mirror stands in. With a mirror it uses that, and leaves a record that it failed to read untouched.
+`ensureSharedDidIdentity` throws the same errors when a shared record exists but cannot be read and no mirror stands in. With a mirror it uses that. It then repairs a damaged record, but leaves one that it failed to read untouched.
 
 For `KEY_MISSING`, first retry with a `backend`, since the shared record may only be out of reach. If the key is really lost, tell the user that the old DID cannot be recovered, and call again with `allowReplacement: true` only when they agree.
 

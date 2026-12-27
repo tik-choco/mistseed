@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { issueGrant } from "../auth/index.js";
 import { createDidIdentity, DEFAULT_LEGACY_KEYS, ensureSharedDidIdentity, ensureSharedDidSigner, getStoredDidIdentity, nodeStorageBackend, pairWithDevice, pairWithMistl, pairingError, requestGrants, SHARED_IDENTITY_CID_KEY, signStringWithDidIdentity, verifyStringWithDid } from "../identity.js";
 import { ensureNode, networkEnabled } from "../node.js";
+import { localFileCid } from "../local-blocks.js";
 import { createSharedMistaiNode } from "../mistai-node.js";
 import { storage_add, storage_get, storage_kv_get, storage_kv_set } from "@tik-choco/mistlib-web";
 import { memoryStorage } from "./fixtures.js";
@@ -161,8 +162,8 @@ describe("node storage backend", () => {
     return kv;
   }
   /** The blocks mistlib wrote for `bytes`, as files of the origin. */
-  function memoryBlocks(bytes: Uint8Array) {
-    const chunk = `bafkrei${"a".repeat(52)}`, root = `bafyrei${"b".repeat(52)}`;
+  function memoryBlocks(bytes: Uint8Array, root = `bafyrei${"b".repeat(52)}`) {
+    const chunk = `bafkrei${"a".repeat(52)}`;
     const files = new Map([[chunk, bytes], [root, encoder.encode(`\u00a3dnameitc-sharedfchunks\u0081x;${chunk}`)]]);
     const dir = {
       getDirectoryHandle: async () => dir,
@@ -171,10 +172,10 @@ describe("node storage backend", () => {
         if (!content) throw new DOMException("missing", "NotFoundError");
         return { getFile: async () => new Blob([content as Uint8Array<ArrayBuffer>]) };
       },
-      removeEntry: async (name: string) => { files.delete(name); },
+      removeEntry: vi.fn(async (name: string) => { if (!files.delete(name)) throw new DOMException("missing", "NotFoundError"); }),
     };
     vi.stubGlobal("navigator", { storage: { getDirectory: async () => dir } });
-    return { files, root };
+    return { files, root, chunk, removeEntry: dir.removeEntry };
   }
   const neverShared = () => { expect(storage_add).not.toHaveBeenCalled(); expect(storage_get).not.toHaveBeenCalled(); };
 
@@ -201,6 +202,115 @@ describe("node storage backend", () => {
     vi.mocked(storage_kv_set).mockResolvedValue(undefined); vi.mocked(storage_kv_get).mockResolvedValue(undefined);
     expect(decoder.decode(await (await nodeStorageBackend())!.retrieve(root))).toBe(JSON.stringify(old));
     expect(files.size).toBe(2); expect(localStorage.getItem(cidKey)).toBe(root);
+  });
+
+  const oldCids = () => localStorage.getItem("tc-shared-did-identity-old-cids-v1");
+  const locked = async () => { throw new DOMException("locked", "NoModificationAllowedError"); };
+
+  it.each(["chunk", "manifest"])("deletes the blocks on a later start when deleting the %s failed", async part => {
+    const kv = memoryKv(), old = await createDidIdentity(), { files, root, chunk, removeEntry } = memoryBlocks(encoder.encode(JSON.stringify(old)));
+    const remove = removeEntry.getMockImplementation()!;
+    localStorage.setItem(cidKey, root);
+    removeEntry.mockImplementation(async name => name === (part === "chunk" ? chunk : root) ? locked() : remove(name));
+    expect(await ensureSharedDidIdentity({ app, backend: await nodeStorageBackend() })).toEqual(old);
+    expect(files.size).toBe(part === "chunk" ? 2 : 1); expect(localStorage.getItem(cidKey)).toBe(kvPointer); expect(oldCids()).toBe(root);
+    // Not while the record cannot be read.
+    removeEntry.mockImplementation(remove); vi.mocked(storage_kv_get).mockRejectedValue(new Error("get blocked"));
+    await nodeStorageBackend();
+    expect(files.has(root)).toBe(true); expect(oldCids()).toBe(root);
+    vi.mocked(storage_kv_get).mockImplementation(async key => kv.get(key));
+    expect(await ensureSharedDidIdentity({ app, backend: await nodeStorageBackend() })).toEqual(old);
+    expect(files.size).toBe(0); expect(oldCids()).toBe(""); expect(localStorage.getItem(cidKey)).toBe(kvPointer);
+    neverShared();
+  });
+
+  it.each(["before the pointer", "after the chunk", "after both blocks", "after the pointer"])("finishes a move that was cut off %s", async at => {
+    const kv = memoryKv(), old = await createDidIdentity(), bytes = encoder.encode(JSON.stringify(old)), { files, root, chunk } = memoryBlocks(bytes);
+    kv.set("tc-shared-did-identity-v1", bytes); localStorage.setItem(cidKey, root);
+    if (at.startsWith("after the chunk") || at === "after both blocks") files.delete(chunk);
+    if (at === "after both blocks") files.delete(root);
+    if (at === "after the pointer") { localStorage.setItem("tc-shared-did-identity-old-cids-v1", root); localStorage.setItem(cidKey, kvPointer); }
+    expect(await ensureSharedDidIdentity({ app, backend: await nodeStorageBackend() })).toEqual(old);
+    expect(files.size).toBe(0); expect(oldCids()).toBe(""); expect(localStorage.getItem(cidKey)).toBe(kvPointer);
+    neverShared();
+  });
+
+  it.each(["missing", "damaged", "unreadable"])("keeps the pointer and the rest of the blocks when the chunk is gone and the entry is %s", async entry => {
+    const kv = memoryKv(), { files, root, chunk } = memoryBlocks(new Uint8Array());
+    files.delete(chunk); localStorage.setItem(cidKey, root);
+    if (entry === "damaged") kv.set("tc-shared-did-identity-v1", encoder.encode("{"));
+    if (entry === "unreadable") vi.mocked(storage_kv_get).mockRejectedValue(new Error("get blocked"));
+    await expect(ensureSharedDidIdentity({ app, backend: await nodeStorageBackend() })).rejects.toMatchObject({ code: entry === "unreadable" ? "KEY_STORE_UNAVAILABLE" : "KEY_MISSING" });
+    expect(files.size).toBe(1); expect(localStorage.getItem(cidKey)).toBe(root); expect(storage_kv_set).not.toHaveBeenCalled();
+  });
+
+  it("deletes the blocks later when the copy could not be read back but another write replaced the pointer", async () => {
+    const kv = memoryKv(), old = await createDidIdentity(), bytes = encoder.encode(JSON.stringify(old)), { files, root } = memoryBlocks(bytes);
+    localStorage.setItem(cidKey, root); vi.mocked(storage_kv_get).mockResolvedValue(undefined);
+    const backend = await nodeStorageBackend();
+    expect(files.size).toBe(2); expect(localStorage.getItem(cidKey)).toBe(root);
+    localStorage.setItem(cidKey, await backend!.store(bytes)); // as renewSharedDid does
+    expect(files.size).toBe(2);
+    vi.mocked(storage_kv_get).mockImplementation(async key => kv.get(key));
+    await nodeStorageBackend();
+    expect(files.size).toBe(0); expect(JSON.parse(decoder.decode(kv.get("tc-shared-did-identity-v1")))).toEqual(old);
+  });
+
+  it("does not delete a block that is published again or holds something else", async () => {
+    memoryKv();
+    const identity = await ensureSharedDidIdentity({ app, backend: await nodeStorageBackend() });
+    const { files, root } = memoryBlocks(encoder.encode('{"name":"a profile"}'));
+    localStorage.setItem("tc-shared-did-identity-old-cids-v1", root); localStorage.setItem(cidKey, root);
+    expect(await ensureSharedDidIdentity({ app, backend: await nodeStorageBackend() })).toEqual(identity);
+    expect(files.size).toBe(2); expect(oldCids()).toBe(root);
+    localStorage.setItem(cidKey, kvPointer);
+    await nodeStorageBackend();
+    expect(files.size).toBe(2); expect(oldCids()).toBe("");
+  });
+
+  it("deletes blocks that 0.4.3 or 0.4.4 left behind, and no others", async () => {
+    const kv = memoryKv(), identity = await createDidIdentity(), bytes = encoder.encode(JSON.stringify(identity));
+    kv.set("tc-shared-did-identity-v1", bytes); localStorage.setItem(cidKey, kvPointer);
+    const { files } = memoryBlocks(bytes, await localFileCid("tc-shared", bytes));
+    files.set("bafyother", encoder.encode("another file"));
+    await nodeStorageBackend();
+    expect([...files.keys()]).toEqual(["bafyother"]);
+    const kept = memoryBlocks(bytes, await localFileCid("a backup", bytes)); // the same content under another name
+    await nodeStorageBackend();
+    expect(kept.files.size).toBe(2);
+    neverShared();
+  });
+
+  it.each(["own", "legacy", "none"])("does not take a damaged entry for a missing one (mirror: %s)", async mirror => {
+    const kv = memoryKv(), identity = await createDidIdentity(), damaged = encoder.encode('{"did":');
+    kv.set("tc-shared-did-identity-v1", damaged);
+    if (mirror !== "none") localStorage.setItem(mirror === "own" ? mirrorKey : DEFAULT_LEGACY_KEYS[0]!, JSON.stringify(identity));
+    const reading = ensureSharedDidIdentity({ app, backend: await nodeStorageBackend() });
+    if (mirror === "none") {
+      await expect(reading).rejects.toMatchObject({ code: "KEY_MISSING" });
+      expect(kv.get("tc-shared-did-identity-v1")).toEqual(damaged); expect(localStorage.length).toBe(0);
+      const { did } = await ensureSharedDidIdentity({ app, backend: await nodeStorageBackend(), allowReplacement: true });
+      expect(JSON.parse(decoder.decode(kv.get("tc-shared-did-identity-v1"))).did).toBe(did);
+    } else {
+      expect(await reading).toEqual(identity);
+      expect(JSON.parse(decoder.decode(kv.get("tc-shared-did-identity-v1")))).toEqual(identity);
+    }
+  });
+
+  it.each(["damaged", "unreadable"])("makes no new DID for a %s entry without a pointer in the key store either", async state => {
+    const kv = memoryKv(), damaged = encoder.encode("{"), indexedDB = new IDBFactory();
+    kv.set("tc-shared-did-identity-v1", damaged);
+    if (state === "unreadable") vi.mocked(storage_kv_get).mockRejectedValue(new Error("get blocked"));
+    const options = { app, shareWithLegacyApps: true, indexedDB, backend: await nodeStorageBackend() };
+    const code = state === "damaged" ? "KEY_MISSING" : "KEY_STORE_UNAVAILABLE";
+    await expect(ensureSharedDidSigner(options)).rejects.toMatchObject({ code });
+    if (state === "unreadable") await expect(ensureSharedDidIdentity(options)).rejects.toMatchObject({ code });
+    expect(storage_kv_set).not.toHaveBeenCalled(); expect(localStorage.length).toBe(0);
+    const identity = await createDidIdentity(); localStorage.setItem(mirrorKey, JSON.stringify(identity));
+    expect((await ensureSharedDidSigner(options)).identity.did).toBe(identity.did);
+    // The mirror repairs a damaged entry, but nothing replaces one that could not be read.
+    if (state === "damaged") expect(JSON.parse(decoder.decode(kv.get("tc-shared-did-identity-v1"))).did).toBe(identity.did);
+    else expect(storage_kv_set).not.toHaveBeenCalled();
   });
 
   it("neither overwrites the record with other data nor returns it for another CID", async () => {

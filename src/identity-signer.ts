@@ -4,7 +4,7 @@ import { base64ToBytes } from "./identity/bytes.js";
 import { createDidIdentity, didKeyFromPublicKeyMultibase, didSignerFromCryptoKey,
   parseStoredDidIdentity, publicDidIdentity, publicKeyMultibaseFromEd25519, signStringWithDidIdentity, verifyStringWithDid,
   type DidIdentity, type DidSigner, type PublicDidIdentity } from "./identity/didKey.js";
-import { DEFAULT_LEGACY_KEYS, MIRROR_SUFFIX, PUBLIC_SUFFIX, SHARED_IDENTITY_CID_KEY, SHARED_IDENTITY_KV_POINTER, mirrorKey, safeLocalStorage, storageKeys, withIdentityLocks, type JsonStorage, type SharedStorageBackend } from "./identity-storage.js";
+import { DEFAULT_LEGACY_KEYS, MIRROR_SUFFIX, PUBLIC_SUFFIX, SHARED_IDENTITY_CID_KEY, SHARED_IDENTITY_KV_POINTER, mirrorKey, rememberSharedCid, safeLocalStorage, storageKeys, withIdentityLocks, type JsonStorage, type SharedStorageBackend } from "./identity-storage.js";
 
 export const SHARED_PUBLIC_DID_KEY = "tc-shared-did-public-v1";
 export const DID_KEY_DB = "tc-shared-did-keys";
@@ -225,9 +225,13 @@ async function resolveSigner(options: SharedDidSignerOptions, db: IDBDatabase | 
 
   const mirror = parseStoredDidIdentity(read(storage, mirrorKey(app)));
   const legacy = legacyKeys.flatMap(key => parseStoredDidIdentity(read(storage, key)) ?? []);
-  let sharedRecord: Promise<DidIdentity | undefined> | undefined, unreadable = false;
+  let sharedRecord: Promise<DidIdentity | undefined> | undefined, unreadable = false, damaged = false;
   const readSharedRecord = () => sharedRecord ??= (async () => {
-    try { return parseBytes(await readShared(storage, backend)); } catch { unreadable = true; return undefined; }
+    try {
+      const bytes = await readShared(storage, backend), record = parseBytes(bytes);
+      damaged = !!bytes && !record;
+      return record;
+    } catch { unreadable = true; return undefined; }
   })();
 
   let bound: string | undefined, shared: string | undefined;
@@ -300,7 +304,7 @@ async function resolveSigner(options: SharedDidSignerOptions, db: IDBDatabase | 
   }
   if (!db) throw unavailable(cause);
   if (!target && !allowReplacement) {
-    if (read(storage, SHARED_IDENTITY_CID_KEY)) throw missing();
+    if (read(storage, SHARED_IDENTITY_CID_KEY) || damaged) throw missing();
     if (unreadable) throw unavailable(undefined);
   }
 
@@ -460,7 +464,10 @@ export async function replaceSharedDid(from: string, pair: (leaf: string) => Pro
       }
       if (plaintext) {
         // Without the backend, older apps read the mirrors until the record is published again.
-        if (!backend && sharedDid === from && read(storage, SHARED_IDENTITY_CID_KEY)) write(storage, SHARED_IDENTITY_CID_KEY, "");
+        if (!backend && sharedDid === from && read(storage, SHARED_IDENTITY_CID_KEY)) {
+          try { if (storage) rememberSharedCid(storage); } catch { /* best effort */ }
+          write(storage, SHARED_IDENTITY_CID_KEY, "");
+        }
         await finishReplacement(db, options, exclusive).catch(() => undefined); // tried again on the next call
         if (!read(storage, mirrorKey(app))) write(storage, mirrorKey(app), JSON.stringify(plaintext));
       }
