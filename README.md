@@ -69,7 +69,7 @@ createSharedBus(app).publish("activity", "", { did: proof.did });
 | --- | --- | --- |
 | mistlib | `@tik-choco/mistlib-web` 0.3.1-beta.9, `@tik-choco/mistlib` 0.8.0-beta.10 | `./mistlib`, `./mistlib/engine` |
 | mistai | `@tik-choco/mistai` 0.11.0 | `./mistai`, `./mistai/preact`, `./mistai/dom`, `./mistai/llm-config`, `./mistai/identity`, `./mistai/service-api`, `./mistai/ui.css` |
-| mistvault | `@tik-choco/mistvault` 0.4.1 | `./mistvault`, `./mistvault/preact`, `./mistvault/elements`, `./mistvault/testing`, `./mistvault/ui.css`, `./mistvault/elements.css` |
+| mistvault | `@tik-choco/mistvault` 0.4.2 | `./mistvault`, `./mistvault/preact`, `./mistvault/elements`, `./mistvault/testing`, `./mistvault/ui.css`, `./mistvault/elements.css` |
 | mistsign | `@tik-choco/mistsign` 0.1.2 | `./mistsign`, `./mistsign/trust`, `./mistsign/agreement`, `./mistsign/timestamp`, `./mistsign/testing` |
 | mistlib-mcp | `@tik-choco/mistlib-mcp` 0.2.0 | `./mistlib-mcp`, `./mistlib-mcp/mcp`, `./mistlib-mcp/wire`, `./mistlib-mcp/mistseed` |
 
