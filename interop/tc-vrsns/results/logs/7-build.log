@@ -1,0 +1,25 @@
+$ npm run build
+
+> build
+> npm --prefix vrsns run build
+
+
+> tc-vrsns@1.0.0 build
+> tsc && vite build
+
+vite v5.4.21 building for production...
+transforming...
+✓ 66 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                               23.78 kB │ gzip:   5.33 kB
+dist/assets/mistlib_wasm_bg-Djay8eI1.wasm  2,086.12 kB
+dist/assets/index-DvRKQKD1.css                12.45 kB │ gzip:   3.09 kB
+dist/assets/index-Z31LD0pr.js              1,156.32 kB │ gzip: 299.63 kB
+
+(!) Some chunks are larger than 500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+✓ built in 1.34s
+[exit code 0]

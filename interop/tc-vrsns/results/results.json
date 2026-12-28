@@ -1,0 +1,330 @@
+{
+  "ok": true,
+  "startedAt": "2026-12-28T01:16:22.760Z",
+  "finishedAt": "2026-12-28T01:17:51.672Z",
+  "environment": {
+    "node": "v22.22.1",
+    "npm": "9.2.0",
+    "platform": "linux x64",
+    "mistseedCommit": "fd5f431693d1358f4b2f6b91a6fffeda41704c19",
+    "mistseedSourceChanges": "",
+    "playwrightCore": "1.65.2",
+    "scripts": {
+      "run.mjs": "a18cefa39e81aefec93472c15831d15cd8e76f49e09ac1c702025bf21774bf72",
+      "browser.mjs": "5ab7878b77d875af684f39847714b94faa76a8830e0a5815119989f5e01f2481"
+    }
+  },
+  "commands": [
+    {
+      "command": "git clone --no-checkout https://github.com/tik-choco/tc-vrsns.git <work>/tc-vrsns",
+      "exitCode": 0,
+      "startedAt": "2026-12-28T01:16:22.760Z",
+      "ms": 1231,
+      "log": "logs/1-clone.log",
+      "sha256": "93c1e129533af66d7182bf477b2405f400fa782abc2e2d1cec301e5637f6b52b"
+    },
+    {
+      "command": "git -c advice.detachedHead=false checkout --detach 270aa8afc7c1686db70ba27b22ea47fa778ac105",
+      "exitCode": 0,
+      "startedAt": "2026-12-28T01:16:23.992Z",
+      "ms": 56,
+      "log": "logs/2-checkout.log",
+      "sha256": "218e4f93b24b4e5b384039e820157d07a958aa0f927c3d85222f1425afbb3a1b"
+    },
+    {
+      "command": "git rev-parse HEAD",
+      "exitCode": 0,
+      "startedAt": "2026-12-28T01:16:24.048Z",
+      "ms": 5,
+      "log": "logs/3-commit.log",
+      "sha256": "2e314f559faa4f52b8c25acdd9a9756ea2ff88e35502d1b3ace9fec94b930487"
+    },
+    {
+      "command": "npm ci",
+      "exitCode": 0,
+      "startedAt": "2026-12-28T01:16:24.053Z",
+      "ms": 1416,
+      "log": "logs/4-npm-ci.log",
+      "sha256": "943d291bc6dd3690243a62bf0edc4ae518704bafafacb84a0bc38ce3d536ea10"
+    },
+    {
+      "command": "npm ls @tik-choco/mistseed @tik-choco/mistlib @tik-choco/mistlib-web",
+      "exitCode": 0,
+      "startedAt": "2026-12-28T01:16:25.470Z",
+      "ms": 267,
+      "log": "logs/5-npm-ls.log",
+      "sha256": "fe8264df8ae570e29bd1f6dcd9ec6edaccaaf9a1087839519ebae9b3846779ad"
+    },
+    {
+      "command": "npm test",
+      "exitCode": 0,
+      "startedAt": "2026-12-28T01:16:25.737Z",
+      "ms": 771,
+      "log": "logs/6-test.log",
+      "sha256": "3bc60bbdbf30094d174508c434bca08b9b5ea13be0b95a9a2cb4601135097f45"
+    },
+    {
+      "command": "npm run build",
+      "exitCode": 0,
+      "startedAt": "2026-12-28T01:16:26.508Z",
+      "ms": 3001,
+      "log": "logs/7-build.log",
+      "sha256": "4b949455956b445f3267e79d7548557e18615963939c900e88b52d7ec4abed8c"
+    },
+    {
+      "command": "git status --porcelain",
+      "exitCode": 0,
+      "startedAt": "2026-12-28T01:16:29.509Z",
+      "ms": 41,
+      "log": "logs/8-status.log",
+      "sha256": "a4f2700e3c8ae71b2f171a461aae490e4bb1e3ce50ad386f8f0aab259f263b21"
+    }
+  ],
+  "repository": "https://github.com/tik-choco/tc-vrsns.git",
+  "commit": "270aa8afc7c1686db70ba27b22ea47fa778ac105",
+  "engine": [
+    {
+      "name": "@tik-choco/mistlib",
+      "version": "0.8.0-beta.6",
+      "path": "node_modules/@tik-choco/mistlib"
+    },
+    {
+      "name": "@tik-choco/mistlib-web",
+      "version": "0.3.1-beta.7",
+      "path": "node_modules/@tik-choco/mistlib-web"
+    },
+    {
+      "name": "@tik-choco/mistseed",
+      "version": "0.4.3",
+      "path": "node_modules/@tik-choco/mistseed"
+    }
+  ],
+  "dist": [
+    {
+      "sha256": "06a5ec4763cd8d40237bdf460b614c30b0aad2de8923a1c092b00828da62ee70",
+      "file": ".htaccess"
+    },
+    {
+      "sha256": "f2c3e2b528a011b5ea221c4e008bd15d74d1a8974b999c46e1259297b2fa0e97",
+      "file": "animations/idle.json"
+    },
+    {
+      "sha256": "618de89f6d40611cd09822c6ead2638f0d0a271ca37349cb6c98d222fd2b5dab",
+      "file": "animations/jump_air.json"
+    },
+    {
+      "sha256": "2e6ec487a65a341e46a69b9e73fe28508968e3588d50d68c93386b358d8fb8f6",
+      "file": "animations/jump_land.json"
+    },
+    {
+      "sha256": "5d94a87c2067d8cd50720cda914f08552bd75a79c4ed4ee016c17efa99ff7280",
+      "file": "animations/run.json"
+    },
+    {
+      "sha256": "eb22375fabfdb2491a138d412e35d101c06c7084915b4a7f0049043b3a9aeb79",
+      "file": "animations/sprint.json"
+    },
+    {
+      "sha256": "25f14077edaca33d9c999d5b77adb5beefdb82366882c30cd6660ab5e553acec",
+      "file": "assets/index-DvRKQKD1.css"
+    },
+    {
+      "sha256": "87d061a3650a4adada758effaa7cf954aeed7bb65080e932e007f1e19f959ed5",
+      "file": "assets/index-Z31LD0pr.js"
+    },
+    {
+      "sha256": "f78bee8a8034b45ddce222847291faf7973952dc1135b905e30a73d5df6b588a",
+      "file": "assets/mistlib_wasm_bg-Djay8eI1.wasm"
+    },
+    {
+      "sha256": "bf79d13c67988dc889c9d6a353926a5f2ad8332d50e86c4d51512484341a369e",
+      "file": "avatars/default.vrm"
+    },
+    {
+      "sha256": "9c92833cb7467b93c73d2ae6083aaa399effdbff48ec879b474912034d2937f2",
+      "file": "index.html"
+    }
+  ],
+  "browser": {
+    "ok": true,
+    "chromium": "159.0.8154.6",
+    "wasm": [
+      "/assets/mistlib_wasm_bg-Djay8eI1.wasm"
+    ],
+    "scenarios": [
+      {
+        "name": "chat, position, voice, reload, leaving",
+        "ok": true,
+        "chromium": "159.0.8154.6",
+        "wasm": [
+          "/assets/mistlib_wasm_bg-Djay8eI1.wasm"
+        ],
+        "relayEvents": 171,
+        "blocked": [],
+        "steps": [
+          {
+            "name": "both enter the room named in ?roomId=",
+            "ms": 7167
+          },
+          {
+            "name": "chat, both ways",
+            "ms": 10979
+          },
+          {
+            "name": "position, both ways",
+            "ms": 3492,
+            "notes": [
+              "alice walked 3.35 m, seen 0.000 m off",
+              "bob walked 2.52 m, seen 0.092 m off"
+            ]
+          },
+          {
+            "name": "microphones on, both ways",
+            "ms": 8888,
+            "notes": [
+              "bob hears 598 Hz at -23 dB",
+              "alice hears 1102 Hz at -23 dB"
+            ]
+          },
+          {
+            "name": "mute and unmute",
+            "ms": 6898,
+            "notes": [
+              "bob hears 598 Hz at -23 dB"
+            ]
+          },
+          {
+            "name": "bob reloads",
+            "ms": 15855,
+            "notes": [
+              "bob hears 598 Hz at -23 dB",
+              "alice hears 1102 Hz at -26 dB",
+              "bob walked 2.20 m, seen 0.022 m off",
+              "alice walked 2.26 m, seen 0.016 m off"
+            ]
+          },
+          {
+            "name": "alice reloads",
+            "ms": 20929,
+            "notes": [
+              "alice hears 1102 Hz at -23 dB",
+              "bob hears 598 Hz at -23 dB",
+              "alice walked 2.59 m, seen 0.009 m off",
+              "bob walked 2.23 m, seen 0.070 m off"
+            ]
+          },
+          {
+            "name": "bob closes the page",
+            "ms": 7568
+          }
+        ]
+      },
+      {
+        "name": "voice after entering the room again",
+        "ok": true,
+        "chromium": "159.0.8154.6",
+        "wasm": [
+          "/assets/mistlib_wasm_bg-Djay8eI1.wasm"
+        ],
+        "relayEvents": 270,
+        "blocked": [],
+        "steps": [
+          {
+            "name": "both enter the room named in ?roomId=",
+            "ms": 9029
+          },
+          {
+            "name": "microphones on, both ways",
+            "ms": 8348,
+            "notes": [
+              "bob hears 598 Hz at -23 dB",
+              "alice hears 1102 Hz at -23 dB"
+            ]
+          },
+          {
+            "name": "alice leaves for another room",
+            "ms": 9692
+          },
+          {
+            "name": "alice comes back with the microphone still on",
+            "ms": 19001,
+            "notes": [
+              "bob hears 598 Hz at -23 dB",
+              "alice hears 1102 Hz at -23 dB",
+              "alice walked 2.15 m, seen 0.080 m off"
+            ]
+          },
+          {
+            "name": "alice leaves and comes back muted, then unmutes",
+            "ms": 18078,
+            "notes": [
+              "alice hears 1102 Hz at -23 dB",
+              "bob hears 598 Hz at -23 dB"
+            ]
+          }
+        ]
+      }
+    ],
+    "defects": [
+      {
+        "name": "a muted microphone is heard by whoever connects next",
+        "ok": true,
+        "reproduced": true,
+        "chromium": "159.0.8154.6",
+        "wasm": [
+          "/assets/mistlib_wasm_bg-Djay8eI1.wasm"
+        ],
+        "relayEvents": 132,
+        "blocked": [],
+        "steps": [
+          {
+            "name": "both enter the room named in ?roomId=",
+            "ms": 6688
+          },
+          {
+            "name": "alice turns the microphone on and mutes it",
+            "ms": 8775
+          },
+          {
+            "name": "bob reloads",
+            "ms": 23203,
+            "notes": [
+              "alice's page shows \"Voice: Muted\"; bob hears 598 Hz at -23 dB"
+            ]
+          }
+        ]
+      },
+      {
+        "name": "a microphone unmuted after entering again is silent for whoever connects next",
+        "ok": true,
+        "reproduced": true,
+        "chromium": "159.0.8154.6",
+        "wasm": [
+          "/assets/mistlib_wasm_bg-Djay8eI1.wasm"
+        ],
+        "relayEvents": 210,
+        "blocked": [],
+        "steps": [
+          {
+            "name": "both enter the room named in ?roomId=",
+            "ms": 6644
+          },
+          {
+            "name": "alice enters again muted and unmutes",
+            "ms": 19484,
+            "notes": [
+              "bob hears 598 Hz at -23 dB"
+            ]
+          },
+          {
+            "name": "bob reloads",
+            "ms": 23139,
+            "notes": [
+              "alice's page shows \"Voice: Active\"; bob hears nothing"
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

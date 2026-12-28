@@ -1,0 +1,51 @@
+a muted microphone is heard by whoever connects next
+PASS both enter the room named in ?roomId= (6688 ms)
+PASS alice turns the microphone on and mutes it (8775 ms)
+PASS bob reloads (23203 ms)
+     alice's page shows "Voice: Muted"; bob hears 598 Hz at -23 dB
+KNOWN DEFECT seen again
+
+a microphone unmuted after entering again is silent for whoever connects next
+PASS both enter the room named in ?roomId= (6644 ms)
+PASS alice enters again muted and unmutes (19484 ms)
+     bob hears 598 Hz at -23 dB
+PASS bob reloads (23139 ms)
+     alice's page shows "Voice: Active"; bob hears nothing
+KNOWN DEFECT seen again
+
+voice after entering the room again
+PASS both enter the room named in ?roomId= (9029 ms)
+PASS microphones on, both ways (8348 ms)
+     bob hears 598 Hz at -23 dB
+     alice hears 1102 Hz at -23 dB
+PASS alice leaves for another room (9692 ms)
+PASS alice comes back with the microphone still on (19001 ms)
+     bob hears 598 Hz at -23 dB
+     alice hears 1102 Hz at -23 dB
+     alice walked 2.15 m, seen 0.080 m off
+PASS alice leaves and comes back muted, then unmutes (18078 ms)
+     alice hears 1102 Hz at -23 dB
+     bob hears 598 Hz at -23 dB
+
+chat, position, voice, reload, leaving
+PASS both enter the room named in ?roomId= (7167 ms)
+PASS chat, both ways (10979 ms)
+PASS position, both ways (3492 ms)
+     alice walked 3.35 m, seen 0.000 m off
+     bob walked 2.52 m, seen 0.092 m off
+PASS microphones on, both ways (8888 ms)
+     bob hears 598 Hz at -23 dB
+     alice hears 1102 Hz at -23 dB
+PASS mute and unmute (6898 ms)
+     bob hears 598 Hz at -23 dB
+PASS bob reloads (15855 ms)
+     bob hears 598 Hz at -23 dB
+     alice hears 1102 Hz at -26 dB
+     bob walked 2.20 m, seen 0.022 m off
+     alice walked 2.26 m, seen 0.016 m off
+PASS alice reloads (20929 ms)
+     alice hears 1102 Hz at -23 dB
+     bob hears 598 Hz at -23 dB
+     alice walked 2.59 m, seen 0.009 m off
+     bob walked 2.23 m, seen 0.070 m off
+PASS bob closes the page (7568 ms)

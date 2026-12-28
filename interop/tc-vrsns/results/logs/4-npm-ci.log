@@ -1,0 +1,25 @@
+$ npm ci
+
+> postinstall
+> npm --prefix vrsns ci
+
+
+added 51 packages, and audited 52 packages in 930ms
+
+5 packages are looking for funding
+  run `npm fund` for details
+
+6 vulnerabilities (2 moderate, 3 high, 1 critical)
+
+To address issues that do not require attention, run:
+  npm audit fix
+
+To address all issues (including breaking changes), run:
+  npm audit fix --force
+
+Run `npm audit` for details.
+
+up to date, audited 1 package in 1s
+
+found 0 vulnerabilities
+[exit code 0]

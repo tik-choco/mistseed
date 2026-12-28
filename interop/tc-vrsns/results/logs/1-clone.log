@@ -1,0 +1,3 @@
+$ git clone --no-checkout https://github.com/tik-choco/tc-vrsns.git <work>/tc-vrsns
+Cloning into '<work>/tc-vrsns'...
+[exit code 0]

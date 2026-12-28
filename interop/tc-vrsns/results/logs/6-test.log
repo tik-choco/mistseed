@@ -1,0 +1,88 @@
+$ npm test
+
+> test
+> npm --prefix vrsns test
+
+
+> tc-vrsns@1.0.0 test
+> node --import tsx --test tests/*.test.ts
+
+TAP version 13
+# (node:3618336) ExperimentalWarning: The MockTimers API is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: connection failure leaves the client offline and permits retry
+ok 1 - connection failure leaves the client offline and permits retry
+  ---
+  duration_ms: 6.144943
+  type: 'test'
+  ...
+# Subtest: reuses a node, joins once per room and unsubscribes on leave
+ok 2 - reuses a node, joins once per room and unsubscribes on leave
+  ---
+  duration_ms: 1.635601
+  type: 'test'
+  ...
+# Subtest: routes reliable chat and unreliable state to the current room only
+ok 3 - routes reliable chat and unreliable state to the current room only
+  ---
+  duration_ms: 0.722365
+  type: 'test'
+  ...
+# Subtest: failed join releases the room and retry works
+ok 4 - failed join releases the room and retry works
+  ---
+  duration_ms: 0.594804
+  type: 'test'
+  ...
+# Subtest: a late join cannot replace the newer room
+ok 5 - a late join cannot replace the newer room
+  ---
+  duration_ms: 0.630241
+  type: 'test'
+  ...
+# Subtest: forwards audio track events and ignores stale callbacks after leaving
+ok 6 - forwards audio track events and ignores stale callbacks after leaving
+  ---
+  duration_ms: 0.526094
+  type: 'test'
+  ...
+# Subtest: join deadline releases an unresponsive room and allows another join
+ok 7 - join deadline releases an unresponsive room and allows another join
+  ---
+  duration_ms: 1.061656
+  type: 'test'
+  ...
+# Subtest: one failed send does not prevent delivery to the remaining peers
+ok 8 - one failed send does not prevent delivery to the remaining peers
+  ---
+  duration_ms: 0.49729
+  type: 'test'
+  ...
+# Subtest: receives peer state and reports a disconnected peer once
+ok 9 - receives peer state and reports a disconnected peer once
+  ---
+  duration_ms: 0.502038
+  type: 'test'
+  ...
+# Subtest: publishes a held mic to each newly joined room with its mute state
+ok 10 - publishes a held mic to each newly joined room with its mute state
+  ---
+  duration_ms: 0.939565
+  type: 'test'
+  ...
+# Subtest: a mic that failed to publish is released and not published by a later join
+ok 11 - a mic that failed to publish is released and not published by a later join
+  ---
+  duration_ms: 0.701606
+  type: 'test'
+  ...
+1..11
+# tests 11
+# suites 0
+# pass 11
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 224.331287
+[exit code 0]
