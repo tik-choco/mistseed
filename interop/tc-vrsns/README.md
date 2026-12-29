@@ -36,7 +36,8 @@ three.js scene that the page draws.
 
 ## Known defects
 
-Seen again by every run and listed under `defects` in the results. They do not change the exit code.
+Seen again by every run and listed under `defects` in the results. They do not change the exit code,
+so `ok: true` here is not enough to adopt a shared media API: see its [acceptance conditions](../../docs/media-acceptance.md).
 
 | Defect | What happens |
 | --- | --- |
