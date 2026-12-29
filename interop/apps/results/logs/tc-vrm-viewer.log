@@ -1,0 +1,126 @@
+$ git clone --quiet --no-checkout https://github.com/tik-choco/tc-vrm-viewer.git <work>/tc-vrm-viewer
+
+[exit code 0]
+
+$ git -c advice.detachedHead=false checkout --quiet --detach fdb922ddb480f212cfdc49b3bd47ab5c3356c8b2
+
+[exit code 0]
+
+$ git rev-parse HEAD
+fdb922ddb480f212cfdc49b3bd47ab5c3356c8b2
+[exit code 0]
+
+$ npm ci
+
+added 125 packages, and audited 127 packages in 2s
+
+26 packages are looking for funding
+  run `npm fund` for details
+
+13 vulnerabilities (6 moderate, 6 high, 1 critical)
+
+To address issues that do not require attention, run:
+  npm audit fix
+
+To address all issues (including breaking changes), run:
+  npm audit fix --force
+
+Run `npm audit` for details.
+[exit code 0]
+
+$ npm test
+  ...
+# Subtest: a file without a VRM animation is rejected with a message
+ok 158 - a file without a VRM animation is rejected with a message
+  ---
+  duration_ms: 1.823125
+  type: 'test'
+  ...
+# Subtest: WebGL is reported unavailable when getContext returns nothing
+ok 159 - WebGL is reported unavailable when getContext returns nothing
+  ---
+  duration_ms: 2.394336
+  type: 'test'
+  ...
+# Subtest: WebGL is reported unavailable when getContext throws
+ok 160 - WebGL is reported unavailable when getContext throws
+  ---
+  duration_ms: 0.21138
+  type: 'test'
+  ...
+# Subtest: WebGL is reported available when a WebGL1 context can be created
+ok 161 - WebGL is reported available when a WebGL1 context can be created
+  ---
+  duration_ms: 0.161565
+  type: 'test'
+  ...
+# Subtest: a failing WebGL check renders a localized notice with guidance
+ok 162 - a failing WebGL check renders a localized notice with guidance
+  ---
+  duration_ms: 1.724639
+  type: 'test'
+  ...
+1..162
+# tests 162
+# suites 0
+# pass 162
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 5627.38836
+[exit code 0]
+
+$ npm run build
+
+> tc-vrm-viewer-web-app@0.0.0 build
+> tsc -b && vite build
+
+vite v8.1.3 building client environment for production...
+transforming...✓ 1854 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                                2.54 kB │ gzip:   1.05 kB
+dist/third-party-licenses.txt                 43.66 kB │ gzip:   8.10 kB
+dist/assets/mistlib_wasm_bg-Djay8eI1.wasm  2,086.11 kB │ gzip: 772.77 kB
+dist/assets/index-CpaaYOUb.css                29.26 kB │ gzip:   5.65 kB
+dist/assets/mistlib_wasm-C7RjSmVg.js          30.96 kB │ gzip:   9.19 kB
+dist/assets/index-Fp5rR51x.js                920.93 kB │ gzip: 242.95 kB
+
+✓ built in 631ms
+[plugin builtin:vite-reporter]
+(!) Some chunks are larger than 500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rolldownOptions.output.codeSplitting to improve chunking: https://rolldown.rs/reference/OutputOptions.codeSplitting
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+
+> tc-vrm-viewer-web-app@0.0.0 postbuild
+> node scripts/verify-third-party-licenses.mjs
+[exit code 0]
+
+$ git status --porcelain
+
+[exit code 0]
+
+$ node <mistseed>/interop/apps/room.mjs vrmViewer <work>/tc-vrm-viewer
+{
+  "ok": true,
+  "chromium": "159.0.8154.6",
+  "steps": [
+    {
+      "name": "the viewer joins the sender's room and connects",
+      "ms": 1724
+    },
+    {
+      "name": "the viewer shows the sender and stores the shared file",
+      "ms": 90
+    },
+    {
+      "name": "the sender reloads; the next file arrives too",
+      "ms": 763
+    }
+  ],
+  "relayEvents": 84,
+  "refused": []
+}
+[exit code 0]

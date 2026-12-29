@@ -1,0 +1,90 @@
+$ git clone --quiet --no-checkout https://github.com/tik-choco/tc-guild.git <work>/tc-guild
+
+[exit code 0]
+
+$ git -c advice.detachedHead=false checkout --quiet --detach 8dea94d9e69f8a6db54a67bc161a9a1b7d79372d
+
+[exit code 0]
+
+$ git rev-parse HEAD
+8dea94d9e69f8a6db54a67bc161a9a1b7d79372d
+[exit code 0]
+
+$ npm ci
+
+added 158 packages, and audited 159 packages in 1s
+
+53 packages are looking for funding
+  run `npm fund` for details
+
+found 0 vulnerabilities
+[exit code 0]
+
+$ npm test
+
+> tc-guild@0.1.0 test
+> vitest run
+
+
+ RUN  v4.1.12 <work>/tc-guild
+
+
+ Test Files  22 passed (22)
+      Tests  148 passed (148)
+   Start at  09:45:25
+   Duration  14.52s (transform 2.71s, setup 0ms, import 4.92s, tests 17.42s, environment 2ms)
+[exit code 0]
+
+$ npm run build
+
+> tc-guild@0.1.0 build
+> tsc --noEmit && vite build
+
+vite v8.3.8 building client environment for production...
+transforming...
+✓ 1921 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                                1.01 kB │ gzip:   0.59 kB
+dist/assets/noise_wasm_bg-C49MifiP.wasm      169.30 kB │ gzip:  85.15 kB
+dist/assets/mistlib_wasm_bg-Djay8eI1.wasm  2,086.11 kB │ gzip: 772.77 kB
+dist/assets/index-CledPagY.css                77.21 kB │ gzip:  11.19 kB
+dist/assets/rolldown-runtime-CNTWBRIl.js       0.74 kB │ gzip:   0.44 kB
+dist/assets/dist-HYpD3xWk.js                  37.53 kB │ gzip:  12.11 kB
+dist/assets/mcp-BsRujleu.js                   52.21 kB │ gzip:  10.33 kB
+dist/assets/index-BnpBGzBy.js                552.83 kB │ gzip: 179.32 kB
+
+[plugin builtin:vite-reporter]
+(!) Some chunks are larger than 500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rolldownOptions.output.codeSplitting to improve chunking: https://rolldown.rs/reference/OutputOptions.codeSplitting
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+✓ built in 416ms
+[exit code 0]
+
+$ git status --porcelain
+
+[exit code 0]
+
+$ node <mistseed>/interop/apps/room.mjs guild <work>/tc-guild
+{
+  "ok": true,
+  "chromium": "159.0.8154.6",
+  "steps": [
+    {
+      "name": "both open the app and connect",
+      "ms": 1255
+    },
+    {
+      "name": "an offer of each appears in the other's list",
+      "ms": 2040
+    },
+    {
+      "name": "b reloads; a new offer each way",
+      "ms": 1064
+    }
+  ],
+  "relayEvents": 69,
+  "refused": []
+}
+[exit code 0]

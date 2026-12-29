@@ -1,0 +1,151 @@
+$ git clone --quiet --no-checkout https://github.com/tik-choco/tc-presenter.git <work>/tc-presenter
+
+[exit code 0]
+
+$ git -c advice.detachedHead=false checkout --quiet --detach 1429edc84ffddf51c812c963d87c1cceead826b5
+
+[exit code 0]
+
+$ git rev-parse HEAD
+1429edc84ffddf51c812c963d87c1cceead826b5
+[exit code 0]
+
+$ npm ci
+
+added 177 packages, and audited 178 packages in 3s
+
+29 packages are looking for funding
+  run `npm fund` for details
+
+7 vulnerabilities (5 moderate, 2 high)
+
+To address issues that do not require attention, run:
+  npm audit fix
+
+To address all issues (including breaking changes), run:
+  npm audit fix --force
+
+Run `npm audit` for details.
+[exit code 0]
+
+$ npm test
+  ...
+# Subtest: agents write both formats, but not what the audience is looking at
+ok 73 - agents write both formats, but not what the audience is looking at
+  ---
+  duration_ms: 15.294386
+  type: 'test'
+  ...
+# Subtest: HTTP TTS uses shared speed and keeps the actual MIME without an implicit format
+ok 74 - HTTP TTS uses shared speed and keeps the actual MIME without an implicit format
+  ---
+  duration_ms: 34.700275
+  type: 'test'
+  ...
+# Subtest: HTTP TTS caller speed and format override the shared settings
+ok 75 - HTTP TTS caller speed and format override the shared settings
+  ---
+  duration_ms: 1.112723
+  type: 'test'
+  ...
+# Subtest: HTTP TTS ignores invalid hints independently
+ok 76 - HTTP TTS ignores invalid hints independently
+  ---
+  duration_ms: 0.827835
+  type: 'test'
+  ...
+# Subtest: room TTS delegates defaults and forwards caller hints, trusting the real MIME
+ok 77 - room TTS delegates defaults and forwards caller hints, trusting the real MIME
+  ---
+  duration_ms: 1.353839
+  type: 'test'
+  ...
+1..77
+# tests 81
+# suites 1
+# pass 79
+# fail 0
+# cancelled 0
+# skipped 2
+# todo 0
+# duration_ms 148499.595677
+[exit code 0]
+
+$ npm run build
+dist-cli/engine/assets/KaTeX_Main-Regular-Dr94JaBh.woff             30.77 kB
+dist-cli/engine/assets/KaTeX_Math-BoldItalic-B3XSjfu4.ttf           31.19 kB
+dist-cli/engine/assets/KaTeX_Math-Italic-flOr_0UB.ttf               31.30 kB
+dist-cli/engine/assets/KaTeX_Main-BoldItalic-DzxPMmG6.ttf           32.96 kB
+dist-cli/engine/assets/KaTeX_AMS-Regular-DMm9YOAa.woff              33.51 kB
+dist-cli/engine/assets/KaTeX_Main-Italic-3WenGoN9.ttf               33.58 kB
+dist-cli/engine/assets/KaTeX_Main-Bold-waoOVXN0.ttf                 51.33 kB
+dist-cli/engine/assets/KaTeX_Main-Regular-ypZvNtVU.ttf              53.58 kB
+dist-cli/engine/assets/KaTeX_AMS-Regular-DRggAlZN.ttf               63.63 kB
+dist-cli/engine/assets/mistlib_wasm_bg-jTrUJdRb.wasm             2,801.72 kB │ gzip: 1,053.71 kB
+dist-cli/engine/assets/preload-helper-DCGw7v1o.css                   6.66 kB │ gzip:     2.24 kB
+dist-cli/engine/assets/SlideView-B1Fnvuep.css                       17.58 kB │ gzip:     3.53 kB
+dist-cli/engine/assets/stage-DGDmGgfm.css                           42.80 kB │ gzip:    11.14 kB
+dist-cli/engine/assets/__vite-browser-external-lQMlDVp-.js           0.09 kB │ gzip:     0.10 kB
+dist-cli/engine/assets/filename-_qLsqsB5.js                          0.09 kB │ gzip:     0.11 kB
+dist-cli/engine/assets/subtitles-Ciz01B2G.js                         0.44 kB │ gzip:     0.26 kB
+dist-cli/engine/assets/image-CYsfZ2SO.js                             0.48 kB │ gzip:     0.32 kB
+dist-cli/engine/assets/modulepreload-polyfill-P2Xu9kJm.js            0.67 kB │ gzip:     0.38 kB
+dist-cli/engine/assets/index-pP2FuSaM.js                             0.68 kB │ gzip:     0.38 kB
+dist-cli/engine/assets/pdf-BdQOFhuS.js                               1.08 kB │ gzip:     0.63 kB
+dist-cli/engine/assets/rolldown-runtime-9C0vUP4u.js                  1.16 kB │ gzip:     0.64 kB
+dist-cli/engine/assets/preload-helper-9azkKd23.js                    1.71 kB │ gzip:     0.88 kB
+dist-cli/engine/assets/pptx-hikkteY0.js                              5.31 kB │ gzip:     2.35 kB
+dist-cli/engine/assets/compat.module-Xs817zCA.js                     5.73 kB │ gzip:     2.45 kB
+dist-cli/engine/assets/network-BYcopdHR.js                           7.32 kB │ gzip:     3.23 kB
+dist-cli/engine/assets/slides-s7c1WX_t.js                           15.08 kB │ gzip:     5.99 kB
+dist-cli/engine/assets/purify.es-D3TBZ-pB.js                        30.55 kB │ gzip:    12.23 kB
+dist-cli/engine/assets/SlideView-BesDxsRX.js                        42.55 kB │ gzip:    15.37 kB
+dist-cli/engine/assets/mistNode-BDfcKP11.js                         43.63 kB │ gzip:    13.61 kB
+dist-cli/engine/assets/vault-CLDqabZs.js                            47.79 kB │ gzip:    15.01 kB
+dist-cli/engine/assets/files-2YU5cVCf.js                           111.89 kB │ gzip:    31.74 kB
+dist-cli/engine/assets/aiNetwork-DYUV1QVQ.js                       132.22 kB │ gzip:    40.67 kB
+dist-cli/engine/assets/index.es-DpmIto_-.js                        151.17 kB │ gzip:    48.83 kB
+dist-cli/engine/assets/html2canvas-Bdv7H6nd.js                     199.23 kB │ gzip:    46.48 kB
+dist-cli/engine/assets/video-CUkLm-qi.js                           227.70 kB │ gzip:    60.55 kB
+dist-cli/engine/assets/pptxgen.es-BFAZcwC4.js                      368.18 kB │ gzip:   123.15 kB
+dist-cli/engine/assets/jspdf.es.min-5GPW-haR.js                    398.54 kB │ gzip:   129.47 kB
+dist-cli/engine/assets/stage-B9QNtGXF.js                           479.69 kB │ gzip:   150.98 kB
+
+✓ built in 899ms
+[exit code 0]
+
+$ git status --porcelain
+
+[exit code 0]
+
+$ node --test --test-name-pattern=follows|takes over scripts/e2e.mjs
+TAP version 13
+# \# The sandbox of Chromium is not available here; the CLI is tested without it (TC_PRESENTER_NO_SANDBOX=1)
+# Subtest: chat: the CLI shares, and the app follows
+ok 1 - chat: the CLI shares, and the app follows
+  ---
+  duration_ms: 9735.798279
+  type: 'test'
+  ...
+# Subtest: slides: the CLI shares, and the app follows
+ok 2 - slides: the CLI shares, and the app follows
+  ---
+  duration_ms: 8141.606141
+  type: 'test'
+  ...
+# Subtest: slides: the app takes over an older deck, presents and shares it, and the CLI receives it
+ok 3 - slides: the app takes over an older deck, presents and shares it, and the CLI receives it
+  ---
+  duration_ms: 10792.58779
+  type: 'test'
+  ...
+1..3
+# tests 3
+# suites 0
+# pass 3
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 29456.939371
+[exit code 0]

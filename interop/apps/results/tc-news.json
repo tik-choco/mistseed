@@ -1,0 +1,160 @@
+{
+  "ok": true,
+  "name": "tc-news",
+  "repository": "https://github.com/tik-choco/tc-news.git",
+  "public": true,
+  "commit": "e0a48cae07af68e6b79bf1a7f9110058aa6e3fd9",
+  "startedAt": "2026-12-29T00:45:22.923Z",
+  "conditions": {
+    "tests": {
+      "ok": true,
+      "passed": 870,
+      "failed": 0,
+      "skipped": 0
+    },
+    "build": {
+      "ok": true
+    },
+    "room": {
+      "ok": true,
+      "check": "interop/apps/rooms.mjs: news",
+      "chromium": "159.0.8154.6",
+      "steps": [
+        {
+          "name": "both open the app and connect",
+          "ms": 1036
+        },
+        {
+          "name": "each stores the model that the other shares",
+          "ms": 719
+        },
+        {
+          "name": "b forgets the model, reloads and gets it again",
+          "ms": 8689
+        },
+        {
+          "name": "a forgets the model, reloads and gets it again",
+          "ms": 9200
+        }
+      ],
+      "relayEvents": 324,
+      "refused": []
+    }
+  },
+  "commitDate": "2026-12-26T11:53:54+09:00",
+  "dependency": "0.2.0",
+  "installed": [
+    {
+      "name": "@tik-choco/mistlib",
+      "version": "0.7.3-beta.6",
+      "path": "node_modules/@tik-choco/mistlib"
+    },
+    {
+      "name": "@tik-choco/mistlib-web",
+      "version": "0.3.1-beta.5",
+      "path": "node_modules/@tik-choco/mistlib-web"
+    },
+    {
+      "name": "@tik-choco/mistseed",
+      "version": "0.2.0",
+      "path": "node_modules/@tik-choco/mistseed"
+    }
+  ],
+  "changedByCommands": [],
+  "finishedAt": "2026-12-29T00:47:47.839Z",
+  "commands": [
+    {
+      "step": "clone",
+      "command": "git clone --quiet --no-checkout https://github.com/tik-choco/tc-news.git <work>/tc-news",
+      "exitCode": 0,
+      "startedAt": "2026-12-29T00:46:37.679Z",
+      "ms": 1091,
+      "lines": 1,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "step": "checkout",
+      "command": "git -c advice.detachedHead=false checkout --quiet --detach e0a48cae07af68e6b79bf1a7f9110058aa6e3fd9",
+      "exitCode": 0,
+      "startedAt": "2026-12-29T00:46:38.771Z",
+      "ms": 17,
+      "lines": 1,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "step": "commit",
+      "command": "git rev-parse HEAD",
+      "exitCode": 0,
+      "startedAt": "2026-12-29T00:46:38.788Z",
+      "ms": 5,
+      "lines": 1,
+      "sha256": "b07dba9e073347651c723ade0f7091edb6eb00b457120b66221595ce0d2e9a2b"
+    },
+    {
+      "step": "install",
+      "command": "npm ci",
+      "exitCode": 0,
+      "startedAt": "2026-12-29T00:46:38.797Z",
+      "ms": 2600,
+      "lines": 15,
+      "sha256": "34657714df972ef830fd07f6f8140c8f608e17f026cb88d2c8891a85e3f4396a"
+    },
+    {
+      "step": "tests",
+      "command": "npm test",
+      "exitCode": 0,
+      "startedAt": "2026-12-29T00:46:41.443Z",
+      "ms": 7212,
+      "lines": 12,
+      "sha256": "07602b7350d20f865b3c592b38b3d1bda507f14ef62e6b534be79f2cf3c96042"
+    },
+    {
+      "step": "build",
+      "command": "npm run build",
+      "exitCode": 0,
+      "startedAt": "2026-12-29T00:46:48.655Z",
+      "ms": 7911,
+      "lines": 22,
+      "sha256": "3b7dbd64bf42eaf1144027c1452f4a23b3c96ca991cb97d0442d74551e7f91e2"
+    },
+    {
+      "step": "status",
+      "command": "git status --porcelain",
+      "exitCode": 0,
+      "startedAt": "2026-12-29T00:46:56.566Z",
+      "ms": 10,
+      "lines": 1,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "step": "room",
+      "command": "node <mistseed>/interop/apps/room.mjs news <work>/tc-news",
+      "exitCode": 0,
+      "startedAt": "2026-12-29T00:47:27.636Z",
+      "ms": 20199,
+      "lines": 24,
+      "sha256": "1ef94dbd53cb8a4130163dacef18c4f7e7fa383d4e4275add6775498b1234b8a"
+    }
+  ],
+  "environment": {
+    "node": "v22.22.1",
+    "npm": "9.2.0",
+    "platform": "linux x64",
+    "playwrightCore": "1.65.2",
+    "mistseedCommit": "e13ed34ac0437972c506609ef2be7bf619b6a35d",
+    "mistseedSourceChanges": "",
+    "scripts": {
+      "apps.mjs": "9a5907ad607e362ec252791248dbba6f1961e74ccb9f1ab718e275d9b42ede22",
+      "peers/mcp-gateway/gateway.js": "ca1c5e925065c917e2c2d9dd8a0ea1bc71ae88c397e3f0b4d5c0ac09bdc47fdf",
+      "peers/mcp-gateway/index.html": "0b00961e672da8a5eed1c72819231212bca7be3f1c0b066792cea045c7b8c3c2",
+      "peers/provider/index.html": "9af46da9a3de0d61f79cf7889e8eea5c6f91bd3e4755d3f557f954aeb22a623a",
+      "peers/provider/provider.js": "3d7a7e5d0bfa13e96255f987124773276bd519f4e5a33c2005602dc399ea946b",
+      "peers/vrm-sender/index.html": "fcf28e102289a7e32eb188c936458d94880bd93cd39973334161a216091aa0df",
+      "peers/vrm-sender/sender.js": "f0f47ecaae9503a97b5de4d2d140aa1a37fc1ca8a893872c6778e96c08461992",
+      "room.mjs": "0d21ac9209e9ecf0a218c0e992eebfa8e65c2a60d6f162e0bf8891d59ab0ce77",
+      "rooms.mjs": "0f999990c2e7b6d4107cc6bc41190d9c5aad62626e22f619ead366752cc0b533",
+      "run.mjs": "20b600dcd860da97115ce646e157c6eded22b23946a518176f254cd0baf53e81",
+      "table.mjs": "f0d8f85b9eae8938fb7eb6da6eca59adc554e3a6cf85841762000d7d752cd275"
+    }
+  }
+}

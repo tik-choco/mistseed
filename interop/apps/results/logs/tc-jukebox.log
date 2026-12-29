@@ -1,0 +1,121 @@
+$ git clone --quiet --no-checkout https://github.com/tik-choco/tc-jukebox.git <work>/tc-jukebox
+
+[exit code 0]
+
+$ git -c advice.detachedHead=false checkout --quiet --detach 7fb0c0703b7c7acad4f343e08c267047bd9d5b7d
+
+[exit code 0]
+
+$ git rev-parse HEAD
+7fb0c0703b7c7acad4f343e08c267047bd9d5b7d
+[exit code 0]
+
+$ npm ci
+
+added 70 packages, and audited 71 packages in 1s
+
+23 packages are looking for funding
+  run `npm fund` for details
+
+found 0 vulnerabilities
+[exit code 0]
+
+$ npm test
+    at HTMLDivElement.replaceChildren (file://<work>/tc-jukebox/node_modules/happy-dom/lib/nodes/element/Element.js:526:27)
+    at Object.load (<work>/tc-jukebox/src/panel/embed.ts:161:19)
+DOMException [NotSupportedError]: Failed to load iframe page "about:blank". Iframe page loading is disabled.
+    at #loadPage (file://<work>/tc-jukebox/node_modules/happy-dom/lib/nodes/html-iframe-element/HTMLIFrameElement.js:334:27)
+    at [connectedToDocument] (file://<work>/tc-jukebox/node_modules/happy-dom/lib/nodes/html-iframe-element/HTMLIFrameElement.js:230:23)
+    at [connectedToNode] (file://<work>/tc-jukebox/node_modules/happy-dom/lib/nodes/node/Node.js:801:53)
+    at [appendChild] (file://<work>/tc-jukebox/node_modules/happy-dom/lib/nodes/node/Node.js:421:45)
+    at [appendChild] (file://<work>/tc-jukebox/node_modules/happy-dom/lib/nodes/element/Element.js:1102:62)
+    at HTMLDivElement.appendChild (file://<work>/tc-jukebox/node_modules/happy-dom/lib/nodes/node/Node.js:314:48)
+    at ParentNodeUtility.append (file://<work>/tc-jukebox/node_modules/happy-dom/lib/nodes/parent-node/ParentNodeUtility.js:19:28)
+    at ParentNodeUtility.replaceChildren (file://<work>/tc-jukebox/node_modules/happy-dom/lib/nodes/parent-node/ParentNodeUtility.js:54:14)
+    at HTMLDivElement.replaceChildren (file://<work>/tc-jukebox/node_modules/happy-dom/lib/nodes/element/Element.js:526:27)
+    at Object.load (<work>/tc-jukebox/src/panel/embed.ts:161:19)
+DOMException [NotSupportedError]: Failed to load iframe page "about:blank". Iframe page loading is disabled.
+    at #loadPage (file://<work>/tc-jukebox/node_modules/happy-dom/lib/nodes/html-iframe-element/HTMLIFrameElement.js:334:27)
+    at [connectedToDocument] (file://<work>/tc-jukebox/node_modules/happy-dom/lib/nodes/html-iframe-element/HTMLIFrameElement.js:230:23)
+    at [connectedToNode] (file://<work>/tc-jukebox/node_modules/happy-dom/lib/nodes/node/Node.js:801:53)
+    at [appendChild] (file://<work>/tc-jukebox/node_modules/happy-dom/lib/nodes/node/Node.js:421:45)
+    at [appendChild] (file://<work>/tc-jukebox/node_modules/happy-dom/lib/nodes/element/Element.js:1102:62)
+    at HTMLDivElement.appendChild (file://<work>/tc-jukebox/node_modules/happy-dom/lib/nodes/node/Node.js:314:48)
+    at ParentNodeUtility.append (file://<work>/tc-jukebox/node_modules/happy-dom/lib/nodes/parent-node/ParentNodeUtility.js:19:28)
+    at ParentNodeUtility.replaceChildren (file://<work>/tc-jukebox/node_modules/happy-dom/lib/nodes/parent-node/ParentNodeUtility.js:54:14)
+    at HTMLDivElement.replaceChildren (file://<work>/tc-jukebox/node_modules/happy-dom/lib/nodes/element/Element.js:526:27)
+    at Object.load (<work>/tc-jukebox/src/panel/embed.ts:161:19)
+DOMException [NotSupportedError]: Failed to load iframe page "about:blank". Iframe page loading is disabled.
+    at #loadPage (file://<work>/tc-jukebox/node_modules/happy-dom/lib/nodes/html-iframe-element/HTMLIFrameElement.js:334:27)
+    at [connectedToDocument] (file://<work>/tc-jukebox/node_modules/happy-dom/lib/nodes/html-iframe-element/HTMLIFrameElement.js:230:23)
+    at [connectedToNode] (file://<work>/tc-jukebox/node_modules/happy-dom/lib/nodes/node/Node.js:801:53)
+    at [appendChild] (file://<work>/tc-jukebox/node_modules/happy-dom/lib/nodes/node/Node.js:421:45)
+    at [appendChild] (file://<work>/tc-jukebox/node_modules/happy-dom/lib/nodes/element/Element.js:1102:62)
+    at HTMLDivElement.appendChild (file://<work>/tc-jukebox/node_modules/happy-dom/lib/nodes/node/Node.js:314:48)
+    at ParentNodeUtility.append (file://<work>/tc-jukebox/node_modules/happy-dom/lib/nodes/parent-node/ParentNodeUtility.js:19:28)
+    at ParentNodeUtility.replaceChildren (file://<work>/tc-jukebox/node_modules/happy-dom/lib/nodes/parent-node/ParentNodeUtility.js:54:14)
+    at HTMLDivElement.replaceChildren (file://<work>/tc-jukebox/node_modules/happy-dom/lib/nodes/element/Element.js:526:27)
+    at Object.load (<work>/tc-jukebox/src/panel/embed.ts:161:19)
+
+ Test Files  213 passed | 1 skipped (214)
+      Tests  3272 passed | 1 skipped (3273)
+   Start at  09:45:48
+   Duration  39.96s (transform 7.25s, setup 0ms, import 36.04s, tests 60.41s, environment 18.16s)
+[exit code 0]
+
+$ npm run build
+
+> tc-jukebox@0.1.0 build
+> node scripts/build.mjs
+
+Spotify 連携: 無効
+Spotify Client ID: 組み込みなし
+
+  dist/overlay.js     1.1mb ⚠️
+  dist/nowplaying.js  8.7kb
+
+⚡ Done in 144ms
+
+  dist/dashboard.js     1.5mb ⚠️
+  dist/offscreen.js     1.3mb ⚠️
+  dist/background.js    1.2mb ⚠️
+  dist/player.js      947.4kb
+  dist/popup.js       930.8kb
+  dist/dashboard.css  218.2kb
+  dist/player.css     112.4kb
+  dist/popup.css      109.5kb
+
+⚡ Done in 165ms
+Manifest V3 と参照ファイル 22 件を検証しました。
+[exit code 0]
+
+$ git status --porcelain
+
+[exit code 0]
+
+$ bwrap --dev-bind / / --tmpfs /tmp --setenv TMPDIR /tmp node <mistseed>/interop/apps/room.mjs jukebox <work>/tc-jukebox
+{
+  "ok": true,
+  "steps": [
+    {
+      "name": "both set up the extension",
+      "ms": 729
+    },
+    {
+      "name": "the host opens a listening room and the guest joins with its link",
+      "ms": 11641
+    },
+    {
+      "name": "the host's setting reaches the guest",
+      "ms": 53
+    },
+    {
+      "name": "the guest leaves and the host's list is empty",
+      "ms": 52,
+      "note": "31 relay events"
+    }
+  ],
+  "relayEvents": 0,
+  "refused": []
+}
+[exit code 0]

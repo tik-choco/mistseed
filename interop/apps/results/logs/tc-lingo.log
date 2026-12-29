@@ -1,0 +1,145 @@
+$ git clone --quiet --no-checkout https://github.com/tik-choco/tc-lingo.git <work>/tc-lingo
+
+[exit code 0]
+
+$ git -c advice.detachedHead=false checkout --quiet --detach 47ec1a167ea53c2069f7d789c7db1303dcb85bb9
+
+[exit code 0]
+
+$ git rev-parse HEAD
+47ec1a167ea53c2069f7d789c7db1303dcb85bb9
+[exit code 0]
+
+$ npm ci
+
+added 132 packages, and audited 133 packages in 1s
+
+32 packages are looking for funding
+  run `npm fund` for details
+
+9 vulnerabilities (5 moderate, 3 high, 1 critical)
+
+To address issues that do not require attention, run:
+  npm audit fix
+
+To address all issues (including breaking changes), run:
+  npm audit fix --force
+
+Run `npm audit` for details.
+[exit code 0]
+
+$ npm test
+  ...
+# Subtest: mistai room TTS forwards caller speed/format, falls back to shared speed and reports real MIME
+ok 16 - mistai room TTS forwards caller speed/format, falls back to shared speed and reports real MIME
+  ---
+  duration_ms: 5.948884
+  type: 'test'
+  ...
+# Subtest: app room TTS helper fills shared speed and lets explicit caller hints win
+ok 17 - app room TTS helper fills shared speed and lets explicit caller hints win
+  ---
+  duration_ms: 2.175361
+  type: 'test'
+  ...
+# Subtest: sync dispatches peer events and ignores AOI events
+ok 18 - sync dispatches peer events and ignores AOI events
+  ---
+  duration_ms: 3.026741
+  type: 'test'
+  ...
+# Subtest: HTTP speech uses resolved shared speed and trusts the real response MIME
+ok 19 - HTTP speech uses resolved shared speed and trusts the real response MIME
+  ---
+  duration_ms: 30.41223
+  type: 'test'
+  ...
+# Subtest: HTTP speech omits absent and invalid speed hints
+ok 20 - HTTP speech omits absent and invalid speed hints
+  ---
+  duration_ms: 2.908527
+  type: 'test'
+  ...
+1..20
+# tests 20
+# suites 0
+# pass 20
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 554.404319
+[exit code 0]
+
+$ npm run build
+
+> tc-lingo@0.0.0 build
+> node scripts/check-i18n.mjs && tsc -b && vite build
+
+i18n: 693 keys complete in en, ja, zh-CN, zh-TW
+vite v8.1.4 building client environment for production...
+transforming...✓ 1994 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                                1.62 kB │ gzip:   0.87 kB
+dist/assets/noise_wasm_bg-C49MifiP.wasm      169.30 kB │ gzip:  85.15 kB
+dist/assets/mistlib_wasm_bg-2CDYSTbS.wasm  1,895.34 kB │ gzip: 700.76 kB
+dist/assets/index-vniqMXw5.css               117.35 kB │ gzip:  17.54 kB
+dist/assets/index-DFMfr8bf.js              1,008.36 kB │ gzip: 300.60 kB
+
+[INEFFECTIVE_DYNAMIC_IMPORT] src/lib/agent-tools/provider.ts is dynamically imported by src/main.tsx but also statically imported by src/views/SettingsView.tsx, dynamic import will not move module into another chunk.
+
+[plugin builtin:vite-reporter]
+(!) Some chunks are larger than 500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rolldownOptions.output.codeSplitting to improve chunking: https://rolldown.rs/reference/OutputOptions.codeSplitting
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+✓ built in 604ms
+[exit code 0]
+
+$ git status --porcelain
+
+[exit code 0]
+
+$ npm run test:did-sync
+      duration_ms: 47093.037535
+      type: 'test'
+      ...
+    # connect: 4044 ms
+    # sync both ways: 14575 ms
+    # close a: 12937 ms
+    # open a and catch up: 502 ms
+    # sync both ways again: 14344 ms
+    # Subtest: reconnects after a is reloaded
+    ok 5 - reconnects after a is reloaded
+      ---
+      duration_ms: 41905.209126
+      type: 'test'
+      ...
+    # connect: 3459 ms
+    # sync both ways: 14496 ms
+    # reload a: 8847 ms
+    # sync both ways again: 14319 ms
+    # Subtest: does not connect devices that are linked to different IDs
+    ok 6 - does not connect devices that are linked to different IDs
+      ---
+      duration_ms: 15230.706948
+      type: 'test'
+      ...
+    # stay apart: 14342 ms
+    1..6
+ok 1 - automatic sync between two browsers
+  ---
+  duration_ms: 54072.194535
+  type: 'suite'
+  ...
+1..1
+# tests 6
+# suites 1
+# pass 6
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 54088.934153
+[exit code 0]

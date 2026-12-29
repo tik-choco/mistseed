@@ -1,0 +1,110 @@
+$ git clone --quiet --no-checkout https://github.com/tik-choco/tc-meeting.git <work>/tc-meeting
+
+[exit code 0]
+
+$ git -c advice.detachedHead=false checkout --quiet --detach a82d1ded2f553fb36f45123e2f0232b377bf776f
+
+[exit code 0]
+
+$ git rev-parse HEAD
+a82d1ded2f553fb36f45123e2f0232b377bf776f
+[exit code 0]
+
+$ npm ci
+
+added 139 packages, and audited 140 packages in 2s
+
+35 packages are looking for funding
+  run `npm fund` for details
+
+17 vulnerabilities (8 moderate, 8 high, 1 critical)
+
+To address issues that do not require attention, run:
+  npm audit fix
+
+To address all issues (including breaking changes), run:
+  npm audit fix --force
+
+Run `npm audit` for details.
+[exit code 0]
+
+$ npm test
+
+> tc-meeting@0.1.0 test
+> vitest run
+
+
+ RUN  v4.1.10 <work>/tc-meeting
+
+
+ Test Files  54 passed (54)
+      Tests  479 passed (479)
+   Start at  09:46:22
+   Duration  3.68s (transform 18.52s, setup 0ms, import 31.41s, tests 8.12s, environment 29.65s)
+[exit code 0]
+
+$ npm run build
+
+> tc-meeting@0.1.0 build
+> tsc -b && vite build && node scripts/write-version.mjs
+
+vite v8.1.4 building client environment for production...
+transforming...✓ 1870 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                                1.13 kB │ gzip:   0.59 kB
+dist/assets/sample-meeting-BS4pN1n9.mp3       23.26 kB
+dist/assets/mistlib_wasm_bg-Djay8eI1.wasm  2,086.11 kB │ gzip: 772.77 kB
+dist/assets/index-BQaCNX8j.css                77.79 kB │ gzip:  11.29 kB
+dist/assets/index-DUi4D-Eq.js                486.20 kB │ gzip: 153.49 kB
+
+✓ built in 361ms
+wrote dist/version.json {"commit":"a82d1ded2f553fb36f45123e2f0232b377bf776f","mistlib":"0.8.0-beta.6","mistlib-web":"0.3.1-beta.7","mistai":"0.11.0"}
+[exit code 0]
+
+$ git status --porcelain
+
+[exit code 0]
+
+$ node <mistseed>/interop/tc-meeting/run.mjs --out <work>/tc-meeting-room
+PASS the provider leaves (27 ms)
+PASS the provider enters again and the consumer gets an answer (9031 ms): "answer-4 about token-74cf2191-c76d-4600-85dd-ed6ef1a1cc2b"
+PASS the consumer reloads, returns by itself, and the consumer gets an answer (9235 ms): "answer-5 about token-74cf2191-c76d-4600-85dd-ed6ef1a1cc2b"
+PASS the provider reloads, returns by itself, and the consumer gets an answer (9123 ms): "answer-6 about token-74cf2191-c76d-4600-85dd-ed6ef1a1cc2b"
+PASS nothing but the app and the local relays was reached, with one engine per build (0 ms)
+
+# consumer new, provider new
+PASS the consumer imports a recording (332 ms)
+PASS AI answer through the room (1005 ms): "answer-2 about token-579fbd7e-6b00-4822-930f-b361d03d2c26"
+PASS the consumer leaves (109 ms)
+PASS the consumer enters again and gets an answer (9230 ms): "answer-3 about token-579fbd7e-6b00-4822-930f-b361d03d2c26"
+PASS the provider leaves (111 ms)
+PASS the provider enters again and the consumer gets an answer (8945 ms): "answer-4 about token-579fbd7e-6b00-4822-930f-b361d03d2c26"
+PASS the consumer reloads, returns by itself, and the consumer gets an answer (9340 ms): "answer-5 about token-579fbd7e-6b00-4822-930f-b361d03d2c26"
+PASS the provider reloads, returns by itself, and the consumer gets an answer (9033 ms): "answer-6 about token-579fbd7e-6b00-4822-930f-b361d03d2c26"
+PASS nothing but the app and the local relays was reached, with one engine per build (0 ms)
+
+# consumer old, provider old
+PASS the consumer imports a recording (346 ms)
+PASS AI answer through the room (1201 ms): "answer-2 about token-8777181e-9dce-48f9-87bc-83e76cafce0b"
+PASS the consumer leaves (112 ms)
+PASS the consumer enters again and gets an answer (8999 ms): "answer-3 about token-8777181e-9dce-48f9-87bc-83e76cafce0b"
+PASS the provider leaves (17 ms)
+PASS the provider enters again and the consumer gets an answer (9294 ms): "answer-4 about token-8777181e-9dce-48f9-87bc-83e76cafce0b"
+PASS the consumer reloads, returns by itself, and the consumer gets an answer (9028 ms): "answer-5 about token-8777181e-9dce-48f9-87bc-83e76cafce0b"
+PASS the provider reloads, returns by itself, and the consumer gets an answer (9327 ms): "answer-6 about token-8777181e-9dce-48f9-87bc-83e76cafce0b"
+PASS nothing but the app and the local relays was reached, with one engine per build (0 ms)
+
+# consumer old, provider new
+PASS the consumer imports a recording (434 ms)
+PASS AI answer through the room (1387 ms): "answer-2 about token-0a00e8da-fdc6-439d-95ad-2bc1ee9fff78"
+PASS the consumer leaves (107 ms)
+PASS the consumer enters again and gets an answer (8800 ms): "answer-3 about token-0a00e8da-fdc6-439d-95ad-2bc1ee9fff78"
+PASS the provider leaves (132 ms)
+PASS the provider enters again and the consumer gets an answer (9245 ms): "answer-4 about token-0a00e8da-fdc6-439d-95ad-2bc1ee9fff78"
+PASS the consumer reloads, returns by itself, and the consumer gets an answer (9120 ms): "answer-5 about token-0a00e8da-fdc6-439d-95ad-2bc1ee9fff78"
+PASS the provider reloads, returns by itself, and the consumer gets an answer (9145 ms): "answer-6 about token-0a00e8da-fdc6-439d-95ad-2bc1ee9fff78"
+PASS nothing but the app and the local relays was reached, with one engine per build (0 ms)
+
+All checks passed.
+[exit code 0]

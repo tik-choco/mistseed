@@ -1,0 +1,136 @@
+# App checks
+
+Which apps depend on mistseed, and whether each one works at one fixed commit. An app passes when all three conditions
+hold **at the same commit, in one run from a fresh clone**:
+
+1. **Tests**: after `npm ci`, `npm test` ends with 0, at least one test passes and none fails.
+2. **Build**: `npm run build` ends with 0.
+3. **Room**: the unchanged build connects over real WebRTC to another process, and data made up for the run arrives
+   in the app's page or its storage. [What each room check shows](#what-each-room-check-shows) lists the data.
+
+## Result
+
+The table is written from [interop/apps/results/](../interop/apps/results/) by `node interop/apps/table.mjs`. The number
+after each verdict is the exit code of the command.
+
+<!-- results:start -->
+**19 of 19 apps passed all three conditions.**
+
+| App | Commit | mistseed | Tests | Build | Room | Checked (JST) | Evidence | Verdict |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| gdm-web-world | `8f03d76f39839e3f417445f42797a562505d9b03` | 0.3.1 | pass (0), 1361 tests | pass (0) | pass (0) | 2026-12-29 | [json](../interop/apps/results/gdm-web-world.json), [log](../interop/apps/results/logs/gdm-web-world.log) | **passed** |
+| tc-books | `e51835e15564b7e531a48e6ad1888fecacb5ab30` | ^0.2.0 | pass (0), 695 tests | pass (0) | pass (0) | 2026-12-29 | [json](../interop/apps/results/tc-books.json), [log](../interop/apps/results/logs/tc-books.log) | **passed** |
+| tc-chat | `dd13fa415c8a2b82779040dcfd9ec180cae3556a` | 0.4.1 | pass (0), 1180 tests | pass (0) | pass (0) | 2026-12-29 | [json](../interop/apps/results/tc-chat.json), [log](../interop/apps/results/logs/tc-chat.log) | **passed** |
+| tc-guild | `8dea94d9e69f8a6db54a67bc161a9a1b7d79372d` | ^0.2.0 | pass (0), 148 tests | pass (0) | pass (0) | 2026-12-29 | [json](../interop/apps/results/tc-guild.json), [log](../interop/apps/results/logs/tc-guild.log) | **passed** |
+| tc-home | `47619f360cc25e601eedb36d1cfa881242318ca6` | 0.4.2 | pass (0), 78 tests | pass (0) | pass (0) | 2026-12-29 | [json](../interop/apps/results/tc-home.json), [log](../interop/apps/results/logs/tc-home.log) | **passed** |
+| tc-jukebox | `7fb0c0703b7c7acad4f343e08c267047bd9d5b7d` | 0.2.0 | pass (0), 3272 tests | pass (0) | pass (0) | 2026-12-29 | [json](../interop/apps/results/tc-jukebox.json), [log](../interop/apps/results/logs/tc-jukebox.log) | **passed** |
+| tc-lingo | `47ec1a167ea53c2069f7d789c7db1303dcb85bb9` | 0.4.3 | pass (0), 448 tests | pass (0) | pass (0) | 2026-12-29 | [json](../interop/apps/results/tc-lingo.json), [log](../interop/apps/results/logs/tc-lingo.log) | **passed** |
+| tc-linkai (private) | `c2b4ca118a70ee9bb86ab0d0a28caf6921f358f0` | 0.4.1 | pass (0), 7327 tests | pass (0) | pass (0) | 2026-12-29 | [json](../interop/apps/results/tc-linkai.json) | **passed** |
+| tc-livetail | `2ba387a181f656f1e5e7a1b5803f5162f75b7ab6` | 0.2.0 | pass (0), 299 tests | pass (0) | pass (0) | 2026-12-29 | [json](../interop/apps/results/tc-livetail.json), [log](../interop/apps/results/logs/tc-livetail.log) | **passed** |
+| tc-meeting | `a82d1ded2f553fb36f45123e2f0232b377bf776f` | 0.4.3 | pass (0), 479 tests | pass (0) | pass (0) | 2026-12-29 | [json](../interop/apps/results/tc-meeting.json), [log](../interop/apps/results/logs/tc-meeting.log) | **passed** |
+| tc-mistllm (private) | `c89b0adbadd6f79925bb8c837b22fda6b49d0820` | 0.4.3 | pass (0), 72 tests | pass (0) | pass (0) | 2026-12-29 | [json](../interop/apps/results/tc-mistllm.json) | **passed** |
+| tc-music | `3d1a94c76f62bffc38f36d36927f82b364f2872a` | 0.4.2 | pass (0), 56 tests | pass (0) | pass (0) | 2026-12-29 | [json](../interop/apps/results/tc-music.json), [log](../interop/apps/results/logs/tc-music.log) | **passed** |
+| tc-news | `e0a48cae07af68e6b79bf1a7f9110058aa6e3fd9` | 0.2.0 | pass (0), 870 tests | pass (0) | pass (0) | 2026-12-29 | [json](../interop/apps/results/tc-news.json), [log](../interop/apps/results/logs/tc-news.log) | **passed** |
+| tc-presenter | `1429edc84ffddf51c812c963d87c1cceead826b5` | 0.2.0 | pass (0), 79 tests | pass (0) | pass (0) | 2026-12-29 | [json](../interop/apps/results/tc-presenter.json), [log](../interop/apps/results/logs/tc-presenter.log) | **passed** |
+| tc-streaming (private) | `18ecdd919b51679a9bf0731c40d59921e300cd66` | 0.2.0 | pass (0), 649 tests | pass (0) | pass (0) | 2026-12-29 | [json](../interop/apps/results/tc-streaming.json) | **passed** |
+| tc-town | `e274a0ee0c596273a6fde251af42cbfba6307b69` | 0.2.0 | pass (0), 440 tests | pass (0) | pass (0) | 2026-12-29 | [json](../interop/apps/results/tc-town.json), [log](../interop/apps/results/logs/tc-town.log) | **passed** |
+| tc-vrm-viewer | `fdb922ddb480f212cfdc49b3bd47ab5c3356c8b2` | 0.2.0 | pass (0), 162 tests | pass (0) | pass (0) | 2026-12-29 | [json](../interop/apps/results/tc-vrm-viewer.json), [log](../interop/apps/results/logs/tc-vrm-viewer.log) | **passed** |
+| tc-vrsns (private) | `8f042f273126ad29a184e52e4cf9df3a28159bda` | 0.4.3 | pass (0), 20 tests | pass (0) | pass (0) | 2026-12-29 | [json](../interop/apps/results/tc-vrsns.json) | **passed** |
+| tc-web-p2p (private) | `8db376cfdc19adf5429756e67a5be7b76d173c86` | 0.2.0 | pass (0), 540 tests | pass (0) | pass (0) | 2026-12-29 | [json](../interop/apps/results/tc-web-p2p.json) | **passed** |
+<!-- results:end -->
+
+## Scope
+
+The list was made on 2026-12-29 from the head of `develop` (or the default branch, where there is no `develop`) of every
+repository of tik-choco, tik-choco-lab and metaverse-gdm that is neither archived nor a fork. An app counts when a
+`package.json` has `@tik-choco/mistseed` in `dependencies` and code other than tests imports it. The commits above are
+those heads. Each repository counts once.
+
+Not counted:
+
+| Repository | Reason |
+| --- | --- |
+| tc-papers, tc-pdf-viewer | They depend on mistseed but are to be retired. Left out by decision, not checked, and in neither number |
+| tc-translate | **Not passed, because it no longer uses mistseed.** Its move (`05d3e854794f`) was undone by `b45a17495e781275166f9e5a019631ab3ef13de3`, a commit about the deploy workflow that was the head of `develop` on 2026-12-29. Earlier checks of the move do not count for the current head |
+| mistsign, mistvault | Libraries; mistvault uses mistseed only in its interop tests |
+| mistseed | This repository |
+
+Earlier lists of checked apps did not name the commits, and the commits guessed for them afterwards are not evidence.
+Nothing from them is used here: every app in the table was checked again.
+
+## What each room check shows
+
+"Node" tells how much of the connection is mistseed's: **shared** means the app's rooms run on mistseed's shared node,
+**signaling** that the app has a node of its own with mistseed's signaling settings, **own** that the connection does not go
+through mistseed at all and the app uses other parts of it (identity, envelope, profile or avatar). A pass of an **own** app therefore
+shows that the app works, not that mistseed connected it.
+
+| App | Node | Other side | What must arrive |
+| --- | --- | --- | --- |
+| gdm-web-world | own | provider page | The name of an AI model shared in the room |
+| tc-books, tc-town | own | the same app | The name of the AI model that the other shares, both ways, again after each reloads |
+| tc-chat | own | the same app | Chat messages, both ways, again after each reloads |
+| tc-guild | shared | the same app | Offers, both ways, again after a reload |
+| tc-home | shared | the same app | Sites and settings, both ways, after reloads, leaving and joining again. The app's own `scripts/room-check.mjs` |
+| tc-jukebox | shared | the same extension | Membership of a listening room and the host's setting; leaving |
+| tc-lingo | shared | the same app | Cards, both ways, in six scenarios. The app's own `test:did-sync` |
+| tc-linkai | shared | the same app | World chat messages, both ways |
+| tc-livetail | shared | the real CLI | Pairing, then new lines of a log file, again after a reload |
+| tc-meeting | shared | the same app, also before its move | Seven scenarios of [interop/tc-meeting](../interop/tc-meeting/README.md) |
+| tc-mistllm | shared | the same app | A question to the provider's (stand-in) AI and its answer, again after the provider reloads |
+| tc-music | shared | provider page | A music model shared in the room, offered in the app's list |
+| tc-news, tc-streaming | signaling | the same app | As tc-books |
+| tc-presenter | shared | the real CLI | Slides and presentations, from the CLI to the app and back. Three tests of the app's own `scripts/e2e.mjs` |
+| tc-vrm-viewer | signaling | sender page | A shared file and its sender's name. The app only receives |
+| tc-vrsns | shared | the same app | Six scenarios with chat, positions and voice. The app's own `test:browser` |
+| tc-web-p2p | shared | MCP gateway page | The gateway pairs and reads the article list, again after a reload |
+
+In tc-chat, a message sent just after a reload did not arrive and was sent once more; the steps in its JSON note how often each was
+sent. The check accepts up to four tries, so a pass does not mean that no message is lost at that moment.
+
+The provider, sender and gateway pages are in [interop/apps/peers/](../interop/apps/peers/) and use the packages installed in the app
+under test. For tc-livetail, the run adds a setting for the relay to the CLI's copy, which has none; the dashboard is unchanged. For
+tc-jukebox, the WebRTC link itself cannot be observed, since the extension's hidden page is out of reach; the data can have come
+only through the room, because the relay passes signaling events alone and nothing else connects the two browsers. Where Chromium's
+sandbox is not available, tc-presenter's own tests run the browser of its CLI without it, and say so in the log.
+
+## tc-vrsns: the earlier record
+
+[interop/tc-vrsns/results/](../interop/tc-vrsns/results/) is a finished check of `270aa8afc7c1686db70ba27b22ea47fa778ac105`
+(2026-12-28). It was compared again on 2026-12-29:
+
+- All eight commands ended with 0, and the SHA-256 of all eight logs matches `results.json`. Both scenarios passed.
+- `browser.mjs` has the recorded hash. `run.mjs` differs, for the reason given in its
+  [README](../interop/tc-vrsns/README.md#results): only the layout of the list of built files changed after the run.
+- Two known defects of the microphone's mute were seen at that commit. The app has since fixed them, and its own
+  `test:browser` now checks both cases.
+
+`develop` has moved on to the commit in the table, so that record is not what the verdict above rests on. The Git tree of the app at the
+new commit, `db9e97d9ee2d35505e8f4d6ba5cfe1457ee2db8a`, is also the one that the app's own record of 2026-12-28 names.
+
+## Evidence
+
+Each `results/<app>.json` has the commit, the installed versions of mistseed and mistlib, every command with its exit code, time, number of
+lines and the SHA-256 of its output, the counts of the tests, the steps of the room check, and the hashes of the scripts used.
+`results/logs/<app>.log` has the last 40 lines of each output, with the temporary and home directories replaced. Repositories marked
+private have no log here: the JSON has counts and hashes only.
+
+## Run it again
+
+```sh
+npm ci && npm run build
+npx playwright-core install chromium             # once
+node interop/apps/run.mjs                      # all apps, about 6 minutes
+node interop/apps/run.mjs --only tc-home       # one app
+node interop/apps/table.mjs                    # writes the table above
+```
+
+Needed: Linux, Git, npm, OpenSSL, Rust (for the CLI of tc-livetail), access to the private repositories, and `bwrap` when the temporary directory
+has a long path. To check a newer version, change the commit in [apps.mjs](../interop/apps/apps.mjs), run that app and write the
+table again; an old result never counts for a new commit. Nothing is pushed or published, and the clones are deleted at the end.
+
+## What it does not show
+
+Relays are stand-ins on this machine, as in the [room check](room-check.md). Public relays, NAT traversal, browsers other than
+Chromium, the published pages and the `main` branches are not covered. The versions of mistseed are those that each app has installed,
+not the current source of this repository.

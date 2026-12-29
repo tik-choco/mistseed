@@ -1,0 +1,140 @@
+$ git clone --quiet --no-checkout https://github.com/metaverse-gdm/gdm-web-world.git <work>/gdm-web-world
+
+[exit code 0]
+
+$ git -c advice.detachedHead=false checkout --quiet --detach 8f03d76f39839e3f417445f42797a562505d9b03
+
+[exit code 0]
+
+$ git rev-parse HEAD
+8f03d76f39839e3f417445f42797a562505d9b03
+[exit code 0]
+
+$ npm ci
+
+added 257 packages, and audited 258 packages in 11s
+
+67 packages are looking for funding
+  run `npm fund` for details
+
+10 vulnerabilities (1 low, 5 moderate, 3 high, 1 critical)
+
+To address issues that do not require attention, run:
+  npm audit fix
+
+To address all issues (including breaking changes), run:
+  npm audit fix --force
+
+Run `npm audit` for details.
+[exit code 0]
+
+$ npm test
+    at j (file://<work>/gdm-web-world/node_modules/preact/dist/preact.mjs:1:3052)
+    at L (file://<work>/gdm-web-world/node_modules/preact/dist/preact.mjs:1:1992)
+DOMException [NotSupportedError]: Failed to load iframe page "https://player.vimeo.com/video/12345?autoplay=1". Iframe page loading is disabled.
+    at #loadPage (file://<work>/gdm-web-world/node_modules/happy-dom/lib/nodes/html-iframe-element/HTMLIFrameElement.js:334:27)
+    at [connectedToDocument] (file://<work>/gdm-web-world/node_modules/happy-dom/lib/nodes/html-iframe-element/HTMLIFrameElement.js:230:23)
+    at [connectedToNode] (file://<work>/gdm-web-world/node_modules/happy-dom/lib/nodes/node/Node.js:801:53)
+    at [appendChild] (file://<work>/gdm-web-world/node_modules/happy-dom/lib/nodes/node/Node.js:421:45)
+    at [appendChild] (file://<work>/gdm-web-world/node_modules/happy-dom/lib/nodes/element/Element.js:1102:62)
+    at [insertBefore] (file://<work>/gdm-web-world/node_modules/happy-dom/lib/nodes/node/Node.js:522:45)
+    at [insertBefore] (file://<work>/gdm-web-world/node_modules/happy-dom/lib/nodes/element/Element.js:1118:63)
+    at HTMLDivElement.insertBefore (file://<work>/gdm-web-world/node_modules/happy-dom/lib/nodes/node/Node.js:339:49)
+    at j (file://<work>/gdm-web-world/node_modules/preact/dist/preact.mjs:1:3052)
+    at L (file://<work>/gdm-web-world/node_modules/preact/dist/preact.mjs:1:1992)
+DOMException [NotSupportedError]: Failed to load iframe page "https://embed.nicovideo.jp/watch/sm1234?autoplay=1". Iframe page loading is disabled.
+    at #loadPage (file://<work>/gdm-web-world/node_modules/happy-dom/lib/nodes/html-iframe-element/HTMLIFrameElement.js:334:27)
+    at [connectedToDocument] (file://<work>/gdm-web-world/node_modules/happy-dom/lib/nodes/html-iframe-element/HTMLIFrameElement.js:230:23)
+    at [connectedToNode] (file://<work>/gdm-web-world/node_modules/happy-dom/lib/nodes/node/Node.js:801:53)
+    at [appendChild] (file://<work>/gdm-web-world/node_modules/happy-dom/lib/nodes/node/Node.js:421:45)
+    at [appendChild] (file://<work>/gdm-web-world/node_modules/happy-dom/lib/nodes/element/Element.js:1102:62)
+    at [insertBefore] (file://<work>/gdm-web-world/node_modules/happy-dom/lib/nodes/node/Node.js:522:45)
+    at [insertBefore] (file://<work>/gdm-web-world/node_modules/happy-dom/lib/nodes/element/Element.js:1118:63)
+    at HTMLDivElement.insertBefore (file://<work>/gdm-web-world/node_modules/happy-dom/lib/nodes/node/Node.js:339:49)
+    at j (file://<work>/gdm-web-world/node_modules/preact/dist/preact.mjs:1:3052)
+    at L (file://<work>/gdm-web-world/node_modules/preact/dist/preact.mjs:1:1992)
+DOMException [NotSupportedError]: Failed to load external stylesheet "http://localhost:3000/worlds/assets/index-2oBoto0t.css". CSS file loading is disabled.
+    at #loadStyleSheet (file://<work>/gdm-web-world/node_modules/happy-dom/lib/nodes/html-link-element/HTMLLinkElement.js:380:31)
+    at [connectedToDocument] (file://<work>/gdm-web-world/node_modules/happy-dom/lib/nodes/html-link-element/HTMLLinkElement.js:213:41)
+    at [connectedToNode] (file://<work>/gdm-web-world/node_modules/happy-dom/lib/nodes/node/Node.js:801:53)
+    at [appendChild] (file://<work>/gdm-web-world/node_modules/happy-dom/lib/nodes/node/Node.js:421:45)
+    at [appendChild] (file://<work>/gdm-web-world/node_modules/happy-dom/lib/nodes/element/Element.js:1102:62)
+    at HTMLParser.parseEndOfStartTag (file://<work>/gdm-web-world/node_modules/happy-dom/lib/html-parser/HTMLParser.js:492:65)
+    at HTMLParser.parse (file://<work>/gdm-web-world/node_modules/happy-dom/lib/html-parser/HTMLParser.js:213:34)
+    at DOMParser.parseFromString (file://<work>/gdm-web-world/node_modules/happy-dom/lib/dom-parser/DOMParser.js:27:68)
+    at <work>/gdm-web-world/src/publicBuild.test.ts:15:33
+    at async file://<work>/gdm-web-world/node_modules/@vitest/runner/dist/chunk-artifact.js:1903:20
+
+ Test Files  128 passed (128)
+      Tests  1361 passed (1361)
+   Start at  09:45:36
+   Duration  12.96s (transform 27.57s, setup 0ms, import 58.54s, tests 59.35s, environment 50.75s)
+[exit code 0]
+
+$ npm run build
+
+> gdm-world@0.1.0 build
+> tsc -b && vite build
+
+vite v8.3.8 building client environment for production...
+transforming...
+✓ 467 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                                2.31 kB │ gzip:   0.87 kB
+dist/assets/noise_wasm_bg-C49MifiP.wasm      169.30 kB │ gzip:  85.15 kB
+dist/assets/mistlib_wasm_bg-DNlOX4cK.wasm  2,071.12 kB │ gzip: 770.95 kB
+dist/assets/AiSettings-DLVLuEOG.css           54.52 kB │ gzip:   6.47 kB
+dist/assets/index-2oBoto0t.css               161.16 kB │ gzip:  30.92 kB
+dist/assets/rolldown-runtime-CNTWBRIl.js       0.74 kB │ gzip:   0.44 kB
+dist/assets/highlights-DdCqUnBI.js             0.94 kB │ gzip:   0.61 kB
+dist/assets/translate-BwOoVQsC.js              1.55 kB │ gzip:   0.83 kB
+dist/assets/avatar-B0PJRBzz.js                 2.27 kB │ gzip:   1.15 kB
+dist/assets/openai-BmuhW7FW.js                 3.08 kB │ gzip:   1.33 kB
+dist/assets/mistClient-D7LTvU2Y.js             3.55 kB │ gzip:   1.74 kB
+dist/assets/llm-BV34nmRp.js                    5.43 kB │ gzip:   2.35 kB
+dist/assets/tools-COReokJx.js                  6.21 kB │ gzip:   2.56 kB
+dist/assets/scene-DXYJwdXV.js                 12.53 kB │ gzip:   5.29 kB
+dist/assets/network-DrsirLHA.js               22.07 kB │ gzip:   6.42 kB
+dist/assets/mistlib-web-vC3htmmC.js           38.41 kB │ gzip:  11.90 kB
+dist/assets/dist-DMn5jq_J.js                  41.83 kB │ gzip:  13.78 kB
+dist/assets/AiSettings-C49fg-3r.js            72.91 kB │ gzip:  21.27 kB
+dist/assets/mcp-Bq5vsj4H.js                  146.32 kB │ gzip:  44.82 kB
+dist/assets/vrm-C42dYn8Y.js                  186.51 kB │ gzip:  46.98 kB
+dist/assets/three.module-1XxM2zvS.js         715.19 kB │ gzip: 182.44 kB
+dist/assets/index-Buxm17Ic.js                807.44 kB │ gzip: 273.76 kB
+
+[plugin builtin:vite-reporter]
+(!) Some chunks are larger than 500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rolldownOptions.output.codeSplitting to improve chunking: https://rolldown.rs/reference/OutputOptions.codeSplitting
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+✓ built in 451ms
+[exit code 0]
+
+$ git status --porcelain
+
+[exit code 0]
+
+$ node <mistseed>/interop/apps/room.mjs gdm <work>/gdm-web-world /worlds/
+{
+  "ok": true,
+  "chromium": "159.0.8154.6",
+  "steps": [
+    {
+      "name": "the app connects to a provider page",
+      "ms": 1286
+    },
+    {
+      "name": "the app has the model that the provider shares",
+      "ms": 1
+    },
+    {
+      "name": "the provider reloads and the app connects again",
+      "ms": 663
+    }
+  ],
+  "relayEvents": 75,
+  "refused": []
+}
+[exit code 0]

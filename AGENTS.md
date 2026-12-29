@@ -21,6 +21,7 @@ read [llms.txt](llms.txt) and [skills/mistseed/SKILL.md](skills/mistseed/SKILL.m
 - `interop/` holds the tests that run mistseed together with mistai and mistvault.
   `interop/tc-meeting/` checks and records tc-meeting's move to mistseed; run it by hand ([README](interop/tc-meeting/README.md)).
   `interop/tc-vrsns/` does the same for tc-vrsns in a room, voice included ([README](interop/tc-vrsns/README.md)).
+  `interop/apps/` checks every app on mistseed at a fixed commit; the count and the evidence are in [docs/app-checks.md](docs/app-checks.md).
 - `src/testing.ts` is the room check that apps use too; `e2e/` runs it on a minimal page.
 - `docs/` holds contracts specific to mistseed (peer proofs, the DID key store, achievement records, the public lobby, grants and gossip, the room check). Shared contracts live in
   tik-choco-lab/protocol; link to them rather than copying.

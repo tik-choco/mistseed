@@ -1,0 +1,88 @@
+$ git clone --quiet --no-checkout https://github.com/tik-choco/tc-music.git <work>/tc-music
+
+[exit code 0]
+
+$ git -c advice.detachedHead=false checkout --quiet --detach 3d1a94c76f62bffc38f36d36927f82b364f2872a
+
+[exit code 0]
+
+$ git rev-parse HEAD
+3d1a94c76f62bffc38f36d36927f82b364f2872a
+[exit code 0]
+
+$ npm ci
+
+added 135 packages, and audited 136 packages in 2s
+
+30 packages are looking for funding
+  run `npm fund` for details
+
+6 vulnerabilities (4 moderate, 2 high)
+
+To address all issues (including breaking changes), run:
+  npm audit fix --force
+
+Run `npm audit` for details.
+[exit code 0]
+
+$ npm test
+
+> tc-music@0.1.0 test
+> vitest run
+
+
+ RUN  v5.1.2 <work>/tc-music
+
+
+ Test Files  8 passed (8)
+      Tests  56 passed (56)
+   Start at  09:46:40
+   Duration  821ms (transform 39%, tests 22%, environment 21%, import 17%, worker 2%)
+[exit code 0]
+
+$ npm run build
+
+> tc-music@0.1.0 build
+> tsc -b && vite build
+
+vite v8.4.2 building client environment for production...
+transforming...
+✓ 208 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                                1.11 kB │ gzip:   0.60 kB
+dist/assets/mp3.worker-kzsbX_m9.js           163.01 kB
+dist/assets/mistlib_wasm_bg-Djay8eI1.wasm  2,086.11 kB │ gzip: 772.77 kB
+dist/assets/index-KL2r6JI7.css                77.29 kB │ gzip:  11.35 kB
+dist/assets/mistlib-web-CQhHljbc.js           38.46 kB │ gzip:  11.95 kB
+dist/assets/index-CbJ4a6wn.js                407.31 kB │ gzip: 129.98 kB
+
+✓ built in 261ms
+[exit code 0]
+
+$ git status --porcelain
+
+[exit code 0]
+
+$ node <mistseed>/interop/apps/room.mjs music <work>/tc-music
+{
+  "ok": true,
+  "chromium": "159.0.8154.6",
+  "steps": [
+    {
+      "name": "the app connects to a provider page",
+      "ms": 1049
+    },
+    {
+      "name": "the app has the model that the provider shares",
+      "ms": 17
+    },
+    {
+      "name": "the provider reloads and the app connects again",
+      "ms": 534
+    }
+  ],
+  "relayEvents": 69,
+  "refused": []
+}
+[exit code 0]
