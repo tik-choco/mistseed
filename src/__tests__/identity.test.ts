@@ -380,6 +380,16 @@ describe("node storage backend", () => {
     expect(JSON.parse(decoder.decode(kv.get("tc-shared-did-identity-v1"))).did).toBe(identity.did);
   });
 
+  it("does not keep the earlier DID for Livetail's copy, which may hold one that was replaced", async () => {
+    const kv = memoryKv(), earlier = JSON.stringify(await createDidIdentity()), next = encoder.encode(JSON.stringify(await createDidIdentity()));
+    kv.set("tc-shared-did-identity-v1", encoder.encode(earlier));
+    localStorage.setItem("tc-livetail:did-identity-v1", earlier);
+    localStorage.setItem(cidKey, memoryBlocks(next).root);
+    await nodeStorageBackend();
+    expect(kv.get("tc-shared-did-identity-v1")).toEqual(next);
+    expect(localStorage.getItem("tc-livetail:did-identity-v1")).toBe(earlier);
+  });
+
   const clearPublic = () => { for (const name of ["tc-shared", app]) localStorage.removeItem(`${name}-did-public-v1`); };
 
   it.each(["app", "shared"])("keeps the earlier DID when only the %s binding of the key store holds it", async binding => {

@@ -4,7 +4,7 @@ import { base64ToBytes } from "./identity/bytes.js";
 import { createDidIdentity, didKeyFromPublicKeyMultibase, didSignerFromCryptoKey,
   parseStoredDidIdentity, publicDidIdentity, publicKeyMultibaseFromEd25519, signStringWithDidIdentity, verifyStringWithDid,
   type DidIdentity, type DidSigner, type PublicDidIdentity } from "./identity/didKey.js";
-import { DEFAULT_LEGACY_KEYS, MIRROR_SUFFIX, PUBLIC_SUFFIX, SHARED_IDENTITY_CID_KEY, SHARED_IDENTITY_KV_POINTER, LocalRecords, isEmpty, mirrorKey, rememberSharedCid, safeLocalStorage, storageKeys, withIdentityLocks, type JsonStorage, type SharedStorageBackend } from "./identity-storage.js";
+import { DEFAULT_LEGACY_KEYS, LIVETAIL_MIRROR_KEY, PUBLIC_SUFFIX, SHARED_IDENTITY_CID_KEY, SHARED_IDENTITY_KV_POINTER, LocalRecords, isEmpty, isMirrorKey, mirrorKey, rememberSharedCid, safeLocalStorage, storageKeys, withIdentityLocks, type JsonStorage, type SharedStorageBackend } from "./identity-storage.js";
 
 export const SHARED_PUBLIC_DID_KEY = "tc-shared-did-public-v1";
 export const DID_KEY_DB = "tc-shared-did-keys";
@@ -501,7 +501,8 @@ async function finishReplacement(db: IDBDatabase, { backend, storage = safeLocal
       const record = parseBytes(await readShared(storage, backend));
       if (record ? isOld(record) : shared) await publish(storage, backend, encoder.encode(json));
     }
-    const old = () => [...new Set([...storageKeys(storage).filter(key => key.endsWith(MIRROR_SUFFIX)), ...legacyKeys])]
+    // Livetail's copy is named as well, for a storage that cannot list its keys.
+    const old = () => [...new Set([...storageKeys(storage).filter(isMirrorKey), LIVETAIL_MIRROR_KEY, ...legacyKeys])]
       .filter(key => isOld(parseStoredDidIdentity(read(storage, key))));
     for (const key of old()) write(storage, key, json);
     if (!backend || old().length || !alone(held)) return;

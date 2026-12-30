@@ -119,6 +119,8 @@ export interface NodeStorageOptions {
 /**
  * Whether an app on this origin still uses `did`: its mirror, its public record or the key store holds it.
  * Rejects when none of those that can be read holds it, but another one cannot be read.
+ * Livetail's mirror (LIVETAIL_MIRROR_KEY) does not count: Livetail never reads the shared record, and mistseed up to 0.4.4 left replaced
+ * DIDs in that mirror, which must not bring them back.
  */
 async function inUse(storage: Storage, did: string): Promise<boolean> {
   let failure: { error: unknown } | undefined;

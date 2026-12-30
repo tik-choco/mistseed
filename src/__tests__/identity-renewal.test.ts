@@ -10,6 +10,7 @@ vi.mock("../identity-renewal-date.js", () => ({ get RENEW_DIDS_CREATED_BEFORE() 
 vi.mock("../node.js", () => ({ ensureNode: vi.fn(), networkEnabled: vi.fn(() => true) }));
 vi.mock("../mistai-node.js", () => ({ createSharedMistaiNode: vi.fn() }));
 
+const LIVETAIL = "tc-livetail:did-identity-v1";
 const KV = "kv:tc-shared-did-identity-v1", OLD = "2026-01-01T00:00:00.000Z", encoder = new TextEncoder(), decoder = new TextDecoder();
 let storage: Storage, indexedDB: IDBFactory, entry: Uint8Array | undefined, old: DidIdentity;
 const save = async (bytes: Uint8Array) => { entry = bytes.slice(); return KV; };
@@ -31,6 +32,7 @@ const nextPage = () => {
   backend.store.mockReset().mockImplementation(save); backend.retrieve.mockReset().mockImplementation(load);
 };
 const mirror = (app: string) => JSON.parse(storage.getItem(`${app}-did-identity-v1`)!) as DidIdentity;
+const livetail = () => JSON.parse(storage.getItem(LIVETAIL)!) as DidIdentity;
 const renew = (more: Partial<RenewSharedDidOptions> = {}) => renewSharedDid({ app: "tc-chat", did: old.did, agreed: true, backend, storage, indexedDB, ...more });
 const status = (did = old.did) => sharedDidRenewal({ did, backend, storage });
 const signer = async (app: string) => (await ensureSharedDidSigner({ app, backend, storage, indexedDB, shareWithLegacyApps: true })).identity.did;
@@ -38,7 +40,7 @@ const plain = async (app: string) => (await ensureSharedDidIdentity({ app, backe
 /** Nothing of the old private key is left in plaintext. */
 const everythingHas = (did: string) => {
   expect(storage.getItem(SHARED_IDENTITY_CID_KEY)).toBe(KV);
-  for (const identity of [record(), mirror("tc-chat"), mirror("tc-storage")]) expect(identity?.did).toBe(did);
+  for (const identity of [record(), mirror("tc-chat"), mirror("tc-storage"), livetail()]) expect(identity?.did).toBe(did);
   const text = Array.from({ length: storage.length }, (_, i) => storage.getItem(storage.key(i)!)).join() + decoder.decode(entry);
   expect(text).not.toContain(old.privateKeyPkcs8);
 };
@@ -64,7 +66,7 @@ beforeEach(async () => {
   nextPage();
   vi.stubGlobal("localStorage", storage); vi.stubGlobal("indexedDB", indexedDB);
   entry = encoder.encode(JSON.stringify(old)); storage.setItem(SHARED_IDENTITY_CID_KEY, KV);
-  for (const app of ["tc-chat", "tc-storage"]) storage.setItem(`${app}-did-identity-v1`, JSON.stringify(old));
+  for (const key of ["tc-chat-did-identity-v1", "tc-storage-did-identity-v1", LIVETAIL]) storage.setItem(key, JSON.stringify(old));
 });
 afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); vi.useRealTimers(); });
 
@@ -74,12 +76,15 @@ it("asks only for a DID that is older than the date or has none", async () => {
   const { createdAt: _, ...noDate } = old, fresh = { ...old, createdAt: "2026-06-01T00:00:00.000Z" };
   const set = (shared: object, copies: object) => {
     entry = encoder.encode(JSON.stringify(shared));
-    for (const app of ["tc-chat", "tc-storage"]) storage.setItem(`${app}-did-identity-v1`, JSON.stringify(copies));
+    for (const key of ["tc-chat-did-identity-v1", "tc-storage-did-identity-v1", LIVETAIL]) storage.setItem(key, JSON.stringify(copies));
   };
   set(fresh, fresh);
   expect(await status()).toEqual({ affected: false, ask: false });
   // Another app filled in the date of its copies.
   for (const shared of [noDate, { ...old, createdAt: "1970-01-01T00:00:00.000Z" }, { ...old, createdAt: "?" }]) { set(shared, fresh); expect((await status()).affected).toBe(true); }
+  set(fresh, fresh);
+  storage.setItem(LIVETAIL, JSON.stringify(old));
+  expect((await status()).affected).toBe(true);
   set(noDate, noDate);
   for (const app of ["tc-chat", "tc-news"]) await plain(app);
   await signer("tc-town");
@@ -93,7 +98,7 @@ it("offers and changes nothing until the date is set", async () => {
   everythingUnchanged();
 });
 function everythingUnchanged() {
-  for (const identity of [record(), mirror("tc-chat"), mirror("tc-storage")]) expect(identity).toEqual(old);
+  for (const identity of [record(), mirror("tc-chat"), mirror("tc-storage"), livetail()]) expect(identity).toEqual(old);
 }
 
 it("asks again 7 days after the person postponed it in any app", async () => {
@@ -149,7 +154,7 @@ async function closeAfterSwitch() {
   backend.retrieve.mockImplementation(async pointer => record()?.did !== old.did && storage.getItem("tc-chat-did-public-v1")?.includes(record()!.did) ? never() : load(pointer));
   void renew();
   await vi.waitFor(() => expect(getStoredPublicDid({ app: "tc-chat", storage })?.did).not.toBe(old.did));
-  expect(mirror("tc-storage").did).toBe(old.did);
+  expect([mirror("tc-storage").did, livetail().did]).toEqual([old.did, old.did]);
   nextPage();
 }
 
@@ -288,4 +293,35 @@ it("renews the DID of an app that prefers its own mirror, and leaves another sha
   const { identity: { did } } = await renew({ app: "tc-storage", did: own.did });
   expect([mirror("tc-storage").did, record()?.did, mirror("tc-chat").did]).toEqual([did, old.did, old.did]);
   await expect(renew({ app: "tc-storage" })).rejects.toThrow(/another DID/);
+});
+
+it("leaves Livetail's copy alone when it holds another DID or no key", async () => {
+  for (const value of [JSON.stringify(await createDidIdentity()), "{broken", JSON.stringify({ did: old.did })]) {
+    storage.setItem(LIVETAIL, value);
+    const { did } = record()!;
+    expect((await replaceSharedDid(did, async () => undefined, { app: "tc-chat", shareWithLegacyApps: true, backend, storage, indexedDB })).identity.did).not.toBe(did);
+    expect(storage.getItem(LIVETAIL)).toBe(value);
+    expect(storage.getItem("tc-shared-did-unfinished-v1")).toBe("");
+  }
+});
+
+it("does not let another app adopt the DID of Livetail's copy", async () => {
+  storage.clear(); entry = undefined;
+  storage.setItem(LIVETAIL, JSON.stringify(old));
+  expect(await plain("tc-chat")).not.toBe(old.did);
+});
+
+it.each([true, false])("is not finished before Livetail's copy was rewritten, in a storage that lists its keys: %s", async lists => {
+  const { setItem } = storage;
+  let failing = true;
+  storage.setItem = (key, value) => { if (failing && key === LIVETAIL) throw new Error("quota"); setItem(key, value); };
+  const { identity: { did } } = await renew();
+  expect([mirror("tc-storage").did, livetail().did]).toEqual([did, old.did]);
+  expect(storage.getItem("tc-shared-did-unfinished-v1")).toBe("1");
+  failing = false;
+  nextPage();
+  const bare = { getItem: storage.getItem, setItem: storage.setItem };
+  expect((await ensureSharedDidIdentity({ app: "tc-storage", backend, storage: lists ? storage : bare })).did).toBe(did);
+  everythingHas(did);
+  expect(storage.getItem("tc-shared-did-unfinished-v1")).toBe("");
 });

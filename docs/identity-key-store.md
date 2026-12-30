@@ -21,6 +21,7 @@ and stays there until the blocks are gone, so a deletion that failed or was cut 
 Those blocks are found again only while the entry is still an exact copy of them, not after the DID was replaced or when the entry of another DID was kept.
 An app with such a version cannot read the entry: it uses its mirrors or the legacy ones, or else creates a DID of its own, and publishes a CID again.
 Deploy the apps of an origin together. If the two records differ, the earlier DID stays as long as any app's mirror or public record, or an `app:<app>` or `shared` binding, holds it.
+Livetail's mirror does not count here, because Livetail does not read the shared record and its mirror may hold a DID that was replaced.
 If none of them holds it but one of them cannot be read, both records stay as they are and the read fails (`KEY_STORE_UNAVAILABLE` unless a mirror stands in).
 
 A record without `createdAt` is read as `1970-01-01T00:00:00.000Z`, so copies written from it stay recognizable as undated.
@@ -79,6 +80,9 @@ For `KEY_MISSING`, first retry with a `backend`, since the shared record may onl
   plaintext mirror, follows that record. Apps bound to a different DID keep theirs.
 - The public records in localStorage are rewritten. With `shareWithLegacyApps: true`, so are the plaintext mirrors and the shared record that hold the old DID,
   so that older apps change too. Pass the `backend`; without it the shared record's pointer is emptied and older apps fall back to the mirrors.
+- The plaintext mirrors are every `<app>-did-identity-v1`, the `legacyKeys`, and tc-livetail's `tc-livetail:did-identity-v1`, which has a colon. Livetail need not be open.
+  A mirror that holds another DID, or no valid key, stays as it is. mistseed 0.4.4 and earlier skip the colon key, so the old private key stays there until Livetail is opened
+  in a version that follows the replacement. The colon key is not one of the default `legacyKeys`: Livetail may have a DID of its own, and other apps do not take it over.
 - With a `backend`, the shared record is written first and read back, and only then do the bindings, the public records and the mirrors change. Apps that read the
   record would otherwise use another DID than the key store.
   - If that write fails, the new key is dropped, the old DID stays everywhere, and the call throws `KEY_STORE_UNAVAILABLE`. The present record is written once more
@@ -95,7 +99,8 @@ For `KEY_MISSING`, first retry with a `backend`, since the shared record may onl
 ## Renewing the shared DID
 
 `renewSharedDid` gives a browser a new shared DID without pairing. It is for DIDs created before the date in `src/identity-renewal-date.ts`, and for records without a date.
-**The date is not set yet**: until then `sharedDidRenewal` never asks and `renewSharedDid` refuses. It may be set only when every app of the origin runs a version that keeps the shared record in the key-value store.
+**The date is not set yet**: until then `sharedDidRenewal` never asks and `renewSharedDid` refuses. It may be set only when every app of the origin runs a version that keeps the shared record in the key-value store,
+and only as the last step of [the release order](#release-order).
 
 ```ts
 const backend = await nodeStorageBackend();
@@ -104,7 +109,7 @@ const { ask } = await sharedDidRenewal({ did, backend });   // did: the DID this
 // "Agree":  await renewSharedDid({ app, did, agreed: true, backend, signal });  then offer to reload
 ```
 
-Tell the person all of this before you pass `agreed: true`:
+Tell the person all of this, and [what to do in Livetail](#livetail-after-a-renewal), before you pass `agreed: true`:
 
 1. The DID changes in every app of this site, for good.
 2. Others see somebody else. Friends, permissions and paired devices have to be set up again. Grants name the old DID, so each paired device pairs again.
@@ -117,6 +122,23 @@ mistseed neither announces the new DID with a signature of the old key nor accep
 - When several tabs renew at once, all get the same new DID.
 - Afterwards no mirror and no shared record holds the old private key. The non-extractable old key stays in `keys`.
 - Open rooms and signers use the old DID until their page is reloaded.
+
+### Release order
+
+1. Deploy tc-livetail with commit `56cd08a9c7cf`, which follows a replaced DID, together with the other apps of the origin. Do not deploy Livetail alone.
+2. Deploy the apps that can replace the DID with a mistseed later than 0.4.4, which also rewrites `tc-livetail:did-identity-v1`.
+3. Only then set `RENEW_DIDS_CREATED_BEFORE`, and release and deploy that version.
+
+### Livetail after a renewal
+
+Pairings do not move to the new DID. If Livetail used the old one, the person has to:
+
+1. Reload Livetail and pair with **each host** again.
+2. Pair with mistl again, if it was paired with this browser.
+3. On each host, find the old DID with `livetail peers list` and run `livetail peers revoke '<old-browser-did>'`. Pairing again adds an entry and does not remove the old one,
+   so until then whoever has the old key can still use that entry.
+
+Livetail describes the same steps in its [protocol document](https://github.com/tik-choco/tc-livetail/blob/develop/docs/protocol.md#renewing-the-did).
 
 ## Migrating the apps of an origin
 

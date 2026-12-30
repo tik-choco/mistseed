@@ -21,6 +21,12 @@ export const DEFAULT_LEGACY_KEYS = Object.freeze([
 export const MIRROR_SUFFIX = "-did-identity-v1";
 export const PUBLIC_SUFFIX = "-did-public-v1";
 export const mirrorKey = (app: string) => `${app}${MIRROR_SUFFIX}`;
+/**
+ * tc-livetail's mirror, which has a colon. Not in DEFAULT_LEGACY_KEYS: Livetail may have a DID of its own, which other apps must not adopt.
+ */
+export const LIVETAIL_MIRROR_KEY = "tc-livetail:did-identity-v1";
+/** Whether `key` may hold an app's plaintext copy of the key. */
+export const isMirrorKey = (key: string) => key.endsWith(MIRROR_SUFFIX) || key === LIVETAIL_MIRROR_KEY;
 
 export const oldSharedCids = (storage: JsonStorage): string[] => storage.getItem(OLD_CIDS_KEY)?.split(" ").filter(Boolean) ?? [];
 /** Call this before the pointer changes: nothing else names the blocks of an earlier record, which hold a private key. */

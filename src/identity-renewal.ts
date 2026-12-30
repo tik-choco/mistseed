@@ -3,7 +3,7 @@ import { assertAppName } from "./app-name.js";
 import { parseStoredDidIdentity } from "./identity/didKey.js";
 import { RENEW_DIDS_CREATED_BEFORE } from "./identity-renewal-date.js";
 import { DidKeyStoreError, ensureSharedDidSigner, replacementOf, replaceSharedDid, type SharedDidSigner } from "./identity-signer.js";
-import { MIRROR_SUFFIX, PUBLIC_SUFFIX, SHARED_IDENTITY_CID_KEY, SHARED_IDENTITY_KV_POINTER, mirrorKey, safeLocalStorage, storageKeys, withIdentityLocks, type JsonStorage, type SharedStorageBackend } from "./identity-storage.js";
+import { PUBLIC_SUFFIX, SHARED_IDENTITY_CID_KEY, SHARED_IDENTITY_KV_POINTER, isMirrorKey, mirrorKey, safeLocalStorage, storageKeys, withIdentityLocks, type JsonStorage, type SharedStorageBackend } from "./identity-storage.js";
 
 /** `{ [did]: time in ms before which nobody asks again, or null for never }`, shared by the apps of the origin. */
 const STATE_KEY = "tc-shared-did-renewal-v1";
@@ -39,7 +39,7 @@ export async function sharedDidRenewal({ did, backend, storage = safeLocalStorag
   if (Number.isNaN(before) || after === null) return { affected: false, ask: false };
   const records: string[] = [];
   try {
-    for (const key of storageKeys(storage)) if (key.endsWith(MIRROR_SUFFIX) || key.endsWith(PUBLIC_SUFFIX)) records.push(storage!.getItem(key) ?? "");
+    for (const key of storageKeys(storage)) if (isMirrorKey(key) || key.endsWith(PUBLIC_SUFFIX)) records.push(storage!.getItem(key) ?? "");
   } catch { /* storage is blocked */ }
   try {
     const bytes = await backend?.retrieve(storage?.getItem(SHARED_IDENTITY_CID_KEY)?.trim() || SHARED_IDENTITY_KV_POINTER);
