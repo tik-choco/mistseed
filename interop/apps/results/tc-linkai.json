@@ -3,12 +3,12 @@
   "name": "tc-linkai",
   "repository": "https://github.com/tik-choco/tc-linkai.git",
   "public": false,
-  "commit": "c2b4ca118a70ee9bb86ab0d0a28caf6921f358f0",
-  "startedAt": "2026-12-29T00:45:22.923Z",
+  "commit": "c33b447d6ebd50c2607de2a4c8d67fb9ea46abc1",
+  "startedAt": "2026-12-31T09:37:01.220Z",
   "conditions": {
     "tests": {
       "ok": true,
-      "passed": 7327,
+      "passed": 7425,
       "failed": 0,
       "skipped": 9
     },
@@ -22,53 +22,63 @@
       "steps": [
         {
           "name": "both enter the room and connect",
-          "ms": 13801
+          "ms": 7947
         },
         {
           "name": "a chat message each way appears on the other page",
-          "ms": 8462
+          "ms": 1981
         }
       ],
-      "relayEvents": 108
+      "relayEvents": 84
     }
   },
-  "commitDate": "2026-12-29T08:49:27+09:00",
+  "commitDate": "2026-12-31T15:26:27+09:00",
   "dependency": "0.4.1",
   "installed": [
     {
       "name": "@tik-choco/mistlib",
-      "version": "0.8.0-beta.6",
+      "version": "0.8.0-beta.10",
       "path": "node_modules/@tik-choco/mistlib"
     },
     {
       "name": "@tik-choco/mistlib-web",
-      "version": "0.3.1-beta.7",
+      "version": "0.3.1-beta.9",
       "path": "node_modules/@tik-choco/mistlib-web"
     },
     {
       "name": "@tik-choco/mistseed",
       "version": "0.4.1",
       "path": "node_modules/@tik-choco/mistseed"
+    },
+    {
+      "name": "@tik-choco/mistlib",
+      "version": "0.8.0-beta.6",
+      "path": "node_modules/@tik-choco/mistseed/node_modules/@tik-choco/mistlib"
+    },
+    {
+      "name": "@tik-choco/mistlib-web",
+      "version": "0.3.1-beta.7",
+      "path": "node_modules/@tik-choco/mistseed/node_modules/@tik-choco/mistlib-web"
     }
   ],
   "changedByCommands": 0,
-  "finishedAt": "2026-12-29T00:49:58.596Z",
+  "finishedAt": "2026-12-31T09:40:07.748Z",
   "commands": [
     {
       "step": "clone",
       "command": "git clone --quiet --no-checkout https://github.com/tik-choco/tc-linkai.git <work>/tc-linkai",
       "exitCode": 0,
-      "startedAt": "2026-12-29T00:45:57.443Z",
-      "ms": 1727,
+      "startedAt": "2026-12-31T09:37:01.221Z",
+      "ms": 2292,
       "lines": 1,
       "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
     },
     {
       "step": "checkout",
-      "command": "git -c advice.detachedHead=false checkout --quiet --detach c2b4ca118a70ee9bb86ab0d0a28caf6921f358f0",
+      "command": "git -c advice.detachedHead=false checkout --quiet --detach c33b447d6ebd50c2607de2a4c8d67fb9ea46abc1",
       "exitCode": 0,
-      "startedAt": "2026-12-29T00:45:59.170Z",
-      "ms": 105,
+      "startedAt": "2026-12-31T09:37:03.513Z",
+      "ms": 109,
       "lines": 1,
       "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
     },
@@ -76,44 +86,44 @@
       "step": "commit",
       "command": "git rev-parse HEAD",
       "exitCode": 0,
-      "startedAt": "2026-12-29T00:45:59.275Z",
-      "ms": 4,
+      "startedAt": "2026-12-31T09:37:03.622Z",
+      "ms": 3,
       "lines": 1,
-      "sha256": "3799bd96b5472ac5e26741fe994c6993ec2ef22e47d78d355a4b927dfe2f3a07"
+      "sha256": "a54ef37b2e0485403180321036c21b9610d6c479ae2b176ad02fca922023710b"
     },
     {
       "step": "install",
       "command": "npm ci",
       "exitCode": 0,
-      "startedAt": "2026-12-29T00:45:59.283Z",
-      "ms": 2213,
+      "startedAt": "2026-12-31T09:37:03.629Z",
+      "ms": 2860,
       "lines": 15,
-      "sha256": "b530ad8df5b1c9b4f5e24aeac81fbbd64d804a835e32e2e026bdc00a409df30f"
+      "sha256": "f8473bf08894476c94e5051df0e7fbb39fbb2751cffce3f24c776fcc78f32dd0"
     },
     {
       "step": "tests",
       "command": "npm test",
       "exitCode": 0,
-      "startedAt": "2026-12-29T00:46:01.531Z",
-      "ms": 138423,
+      "startedAt": "2026-12-31T09:37:06.528Z",
+      "ms": 126088,
       "lines": 14,
-      "sha256": "d96d894d78d0c05e6ee2b6f42c95329b971b8a6c842af4a3479499ebdaab19cb"
+      "sha256": "c4128997a5e16c33a0e3953a7d6033cd4f39e2c5fb41e75b1a4065619b38fd92"
     },
     {
       "step": "build",
       "command": "npm run build",
       "exitCode": 0,
-      "startedAt": "2026-12-29T00:48:19.954Z",
-      "ms": 39517,
+      "startedAt": "2026-12-31T09:39:12.616Z",
+      "ms": 17756,
       "lines": 188,
-      "sha256": "e0c69219c680445c93fd27990af5e8c69f7ac56a8a6846f9c2e4b4f32fe29aff"
+      "sha256": "bd94f76de8cd3d938fa9c30700e7de0f5de9a2a16b5d5ba6ac48a35e13966691"
     },
     {
       "step": "status",
       "command": "git status --porcelain",
       "exitCode": 0,
-      "startedAt": "2026-12-29T00:48:59.472Z",
-      "ms": 70,
+      "startedAt": "2026-12-31T09:39:30.372Z",
+      "ms": 59,
       "lines": 1,
       "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
     },
@@ -121,10 +131,10 @@
       "step": "room",
       "command": "node <mistseed>/interop/apps/room.mjs linkai <work>/tc-linkai",
       "exitCode": 0,
-      "startedAt": "2026-12-29T00:49:08.442Z",
-      "ms": 50153,
+      "startedAt": "2026-12-31T09:39:30.431Z",
+      "ms": 37317,
       "lines": 16,
-      "sha256": "06ce613c3ea49d5530c0d16dfd53c733b7f7591936be211aad99b6a1f5ce8ac3"
+      "sha256": "2a2023624da8e2e6c483a787f685a7b7237dedf34d0a82500f9c9c594f485280"
     }
   ],
   "environment": {
@@ -132,10 +142,10 @@
     "npm": "9.2.0",
     "platform": "linux x64",
     "playwrightCore": "1.65.2",
-    "mistseedCommit": "e13ed34ac0437972c506609ef2be7bf619b6a35d",
+    "mistseedCommit": "254d3626a41569e29a0be22e0d6cc188a5bed58e",
     "mistseedSourceChanges": "",
     "scripts": {
-      "apps.mjs": "9a5907ad607e362ec252791248dbba6f1961e74ccb9f1ab718e275d9b42ede22",
+      "apps.mjs": "5f49e7eb342fb2835c60f1ac355c7377eb6086df4a816aa65a85325d1853f894",
       "peers/mcp-gateway/gateway.js": "ca1c5e925065c917e2c2d9dd8a0ea1bc71ae88c397e3f0b4d5c0ac09bdc47fdf",
       "peers/mcp-gateway/index.html": "0b00961e672da8a5eed1c72819231212bca7be3f1c0b066792cea045c7b8c3c2",
       "peers/provider/index.html": "9af46da9a3de0d61f79cf7889e8eea5c6f91bd3e4755d3f557f954aeb22a623a",

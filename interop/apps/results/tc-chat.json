@@ -3,12 +3,12 @@
   "name": "tc-chat",
   "repository": "https://github.com/tik-choco/tc-chat.git",
   "public": true,
-  "commit": "dd13fa415c8a2b82779040dcfd9ec180cae3556a",
-  "startedAt": "2026-12-29T00:45:22.919Z",
+  "commit": "b3db0b387c187dc16efc3f2ef16187ee5c7f5507",
+  "startedAt": "2026-12-31T09:37:01.216Z",
   "conditions": {
     "tests": {
       "ok": true,
-      "passed": 1180,
+      "passed": 1205,
       "failed": 0,
       "skipped": 0
     },
@@ -22,29 +22,29 @@
       "steps": [
         {
           "name": "both open the room and connect",
-          "ms": 1237
+          "ms": 904
         },
         {
           "name": "a message each way appears on the other page",
-          "ms": 325,
+          "ms": 1105,
           "note": "sent 1 and 1 time(s)"
         },
         {
           "name": "bob reloads; a message each way",
-          "ms": 8769,
+          "ms": 9053,
           "note": "sent 2 and 1 time(s)"
         },
         {
           "name": "alice reloads; a message each way",
-          "ms": 8690,
+          "ms": 9078,
           "note": "sent 2 and 1 time(s)"
         }
       ],
-      "relayEvents": 216,
+      "relayEvents": 249,
       "refused": []
     }
   },
-  "commitDate": "2026-12-28T23:26:42+08:00",
+  "commitDate": "2026-12-30T18:41:50+08:00",
   "dependency": "0.4.1",
   "installed": [
     {
@@ -64,22 +64,22 @@
     }
   ],
   "changedByCommands": [],
-  "finishedAt": "2026-12-29T00:46:38.038Z",
+  "finishedAt": "2026-12-31T09:38:20.679Z",
   "commands": [
     {
       "step": "clone",
       "command": "git clone --quiet --no-checkout https://github.com/tik-choco/tc-chat.git <work>/tc-chat",
       "exitCode": 0,
-      "startedAt": "2026-12-29T00:45:22.919Z",
-      "ms": 840,
+      "startedAt": "2026-12-31T09:37:01.216Z",
+      "ms": 1007,
       "lines": 1,
       "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
     },
     {
       "step": "checkout",
-      "command": "git -c advice.detachedHead=false checkout --quiet --detach dd13fa415c8a2b82779040dcfd9ec180cae3556a",
+      "command": "git -c advice.detachedHead=false checkout --quiet --detach b3db0b387c187dc16efc3f2ef16187ee5c7f5507",
       "exitCode": 0,
-      "startedAt": "2026-12-29T00:45:23.760Z",
+      "startedAt": "2026-12-31T09:37:02.223Z",
       "ms": 19,
       "lines": 1,
       "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
@@ -88,17 +88,17 @@
       "step": "commit",
       "command": "git rev-parse HEAD",
       "exitCode": 0,
-      "startedAt": "2026-12-29T00:45:23.779Z",
-      "ms": 3,
+      "startedAt": "2026-12-31T09:37:02.242Z",
+      "ms": 2,
       "lines": 1,
-      "sha256": "4195fcd96600f0096a9cdd1774140544271248718133b698009d31a8b22a21b2"
+      "sha256": "3933651e1c47f393e9408556848779814d5367b5cb9aa1f67c09e13412fe1c1c"
     },
     {
       "step": "install",
       "command": "npm ci",
       "exitCode": 0,
-      "startedAt": "2026-12-29T00:45:23.786Z",
-      "ms": 2473,
+      "startedAt": "2026-12-31T09:37:02.248Z",
+      "ms": 2429,
       "lines": 15,
       "sha256": "258253d4cf112042418bb7c9d1410e40a842f77f31f7deb37fdd125fac533403"
     },
@@ -106,26 +106,26 @@
       "step": "tests",
       "command": "npm test",
       "exitCode": 0,
-      "startedAt": "2026-12-29T00:45:26.315Z",
-      "ms": 38223,
+      "startedAt": "2026-12-31T09:37:04.731Z",
+      "ms": 49216,
       "lines": 12,
-      "sha256": "652d110d454b0159c37435ed421668342c57ddc5242fdeed9a13c84f5335d7d1"
+      "sha256": "799fc54b046b78282e09f5f6ab36589d69b5e4ffa22e8c6edb484476652abd04"
     },
     {
       "step": "build",
       "command": "npm run build",
       "exitCode": 0,
-      "startedAt": "2026-12-29T00:46:04.538Z",
-      "ms": 13742,
+      "startedAt": "2026-12-31T09:37:53.948Z",
+      "ms": 5840,
       "lines": 22,
-      "sha256": "4ca81ef6a420c6a0374fd430a433aa2ebae3562c0213037c05d32a8b39cef00c"
+      "sha256": "29c59034e72f6590842551069f72589dca83f886b6c636e7a90f9243167d290d"
     },
     {
       "step": "status",
       "command": "git status --porcelain",
       "exitCode": 0,
-      "startedAt": "2026-12-29T00:46:18.280Z",
-      "ms": 13,
+      "startedAt": "2026-12-31T09:37:59.788Z",
+      "ms": 16,
       "lines": 1,
       "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
     },
@@ -133,10 +133,10 @@
       "step": "room",
       "command": "node <mistseed>/interop/apps/room.mjs chat <work>/tc-chat",
       "exitCode": 0,
-      "startedAt": "2026-12-29T00:46:18.297Z",
-      "ms": 19737,
+      "startedAt": "2026-12-31T09:37:59.807Z",
+      "ms": 20842,
       "lines": 27,
-      "sha256": "a2242b1678f7ad63c1278e21be2210d4ed6a6b1185c5c5563c922b37ed4d34eb"
+      "sha256": "53d2c26fc396a4c05cc8f107b23ba7344ef997f57ed778c7420c46c4c20f93f3"
     }
   ],
   "environment": {
@@ -144,10 +144,10 @@
     "npm": "9.2.0",
     "platform": "linux x64",
     "playwrightCore": "1.65.2",
-    "mistseedCommit": "e13ed34ac0437972c506609ef2be7bf619b6a35d",
+    "mistseedCommit": "254d3626a41569e29a0be22e0d6cc188a5bed58e",
     "mistseedSourceChanges": "",
     "scripts": {
-      "apps.mjs": "9a5907ad607e362ec252791248dbba6f1961e74ccb9f1ab718e275d9b42ede22",
+      "apps.mjs": "5f49e7eb342fb2835c60f1ac355c7377eb6086df4a816aa65a85325d1853f894",
       "peers/mcp-gateway/gateway.js": "ca1c5e925065c917e2c2d9dd8a0ea1bc71ae88c397e3f0b4d5c0ac09bdc47fdf",
       "peers/mcp-gateway/index.html": "0b00961e672da8a5eed1c72819231212bca7be3f1c0b066792cea045c7b8c3c2",
       "peers/provider/index.html": "9af46da9a3de0d61f79cf7889e8eea5c6f91bd3e4755d3f557f954aeb22a623a",

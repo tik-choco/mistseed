@@ -3,8 +3,8 @@
   "name": "tc-home",
   "repository": "https://github.com/tik-choco/tc-home.git",
   "public": true,
-  "commit": "47619f360cc25e601eedb36d1cfa881242318ca6",
-  "startedAt": "2026-12-29T00:45:22.923Z",
+  "commit": "833436f25fac494b379a29f185607071718c5b2b",
+  "startedAt": "2026-12-31T09:37:01.219Z",
   "conditions": {
     "tests": {
       "ok": true,
@@ -20,7 +20,7 @@
       "check": "the app's own"
     }
   },
-  "commitDate": "2026-12-29T01:35:17+09:00",
+  "commitDate": "2026-12-31T00:52:25+09:00",
   "dependency": "0.4.2",
   "installed": [
     {
@@ -40,22 +40,22 @@
     }
   ],
   "changedByCommands": [],
-  "finishedAt": "2026-12-29T00:46:05.644Z",
+  "finishedAt": "2026-12-31T09:37:26.499Z",
   "commands": [
     {
       "step": "clone",
       "command": "git clone --quiet --no-checkout https://github.com/tik-choco/tc-home.git <work>/tc-home",
       "exitCode": 0,
-      "startedAt": "2026-12-29T00:45:43.390Z",
-      "ms": 901,
+      "startedAt": "2026-12-31T09:37:01.219Z",
+      "ms": 928,
       "lines": 1,
       "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
     },
     {
       "step": "checkout",
-      "command": "git -c advice.detachedHead=false checkout --quiet --detach 47619f360cc25e601eedb36d1cfa881242318ca6",
+      "command": "git -c advice.detachedHead=false checkout --quiet --detach 833436f25fac494b379a29f185607071718c5b2b",
       "exitCode": 0,
-      "startedAt": "2026-12-29T00:45:44.291Z",
+      "startedAt": "2026-12-31T09:37:02.147Z",
       "ms": 7,
       "lines": 1,
       "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
@@ -64,44 +64,44 @@
       "step": "commit",
       "command": "git rev-parse HEAD",
       "exitCode": 0,
-      "startedAt": "2026-12-29T00:45:44.298Z",
-      "ms": 4,
+      "startedAt": "2026-12-31T09:37:02.154Z",
+      "ms": 3,
       "lines": 1,
-      "sha256": "0d9b1c3c5045a00278538d4483370a03a0871cbc5e84bcfb7f89f9e93286137e"
+      "sha256": "a4767204f4c99eccd03700c5b6d48577fdba861961e81473a59f2a7b08658576"
     },
     {
       "step": "install",
       "command": "npm ci",
       "exitCode": 0,
-      "startedAt": "2026-12-29T00:45:44.304Z",
-      "ms": 1275,
+      "startedAt": "2026-12-31T09:37:02.159Z",
+      "ms": 1160,
       "lines": 15,
-      "sha256": "3bac440b7e275d3b58d7092a87e1417a5074f959db60434051ca262b5f9f61dd"
+      "sha256": "e896279eecb67180be1397491f02afbb33d50174a76490b0d76892682a44d602"
     },
     {
       "step": "tests",
       "command": "npm test",
       "exitCode": 0,
-      "startedAt": "2026-12-29T00:45:45.598Z",
-      "ms": 1153,
+      "startedAt": "2026-12-31T09:37:03.340Z",
+      "ms": 1223,
       "lines": 484,
-      "sha256": "0aa5241d741df775e8b43d053aef1f9af8decf9b7a9132ae884aacae0b9a6943"
+      "sha256": "895a736911fd9d36219a836e7f7b7ada5ccc7108655928676e065bce86e547d0"
     },
     {
       "step": "build",
       "command": "npm run build",
       "exitCode": 0,
-      "startedAt": "2026-12-29T00:45:46.751Z",
-      "ms": 2903,
+      "startedAt": "2026-12-31T09:37:04.564Z",
+      "ms": 4932,
       "lines": 15,
-      "sha256": "7661b888ead7e63ba4ae5c15b68afdf36158efe8a5041f66193bda825d0941c7"
+      "sha256": "c2c4d30fbd0f83f749fa535825274ff201f536d0efaa7f0063a186165ffaa3b1"
     },
     {
       "step": "status",
       "command": "git status --porcelain",
       "exitCode": 0,
-      "startedAt": "2026-12-29T00:45:49.654Z",
-      "ms": 6,
+      "startedAt": "2026-12-31T09:37:09.496Z",
+      "ms": 11,
       "lines": 1,
       "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
     },
@@ -109,10 +109,10 @@
       "step": "room",
       "command": "node scripts/room-check.mjs",
       "exitCode": 0,
-      "startedAt": "2026-12-29T00:45:49.702Z",
-      "ms": 15934,
+      "startedAt": "2026-12-31T09:37:09.512Z",
+      "ms": 16987,
       "lines": 8,
-      "sha256": "a762d5f27b272abf004759ba29d980bf1d46bde6ebd3e612f671a4c04cc796c0"
+      "sha256": "6deef160553165e501139a1b1c5277bb013d821192b8be3c850723bd6fe80e76"
     }
   ],
   "environment": {
@@ -120,10 +120,10 @@
     "npm": "9.2.0",
     "platform": "linux x64",
     "playwrightCore": "1.65.2",
-    "mistseedCommit": "e13ed34ac0437972c506609ef2be7bf619b6a35d",
+    "mistseedCommit": "254d3626a41569e29a0be22e0d6cc188a5bed58e",
     "mistseedSourceChanges": "",
     "scripts": {
-      "apps.mjs": "9a5907ad607e362ec252791248dbba6f1961e74ccb9f1ab718e275d9b42ede22",
+      "apps.mjs": "5f49e7eb342fb2835c60f1ac355c7377eb6086df4a816aa65a85325d1853f894",
       "peers/mcp-gateway/gateway.js": "ca1c5e925065c917e2c2d9dd8a0ea1bc71ae88c397e3f0b4d5c0ac09bdc47fdf",
       "peers/mcp-gateway/index.html": "0b00961e672da8a5eed1c72819231212bca7be3f1c0b066792cea045c7b8c3c2",
       "peers/provider/index.html": "9af46da9a3de0d61f79cf7889e8eea5c6f91bd3e4755d3f557f954aeb22a623a",

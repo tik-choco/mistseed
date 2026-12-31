@@ -2,17 +2,17 @@ $ git clone --quiet --no-checkout https://github.com/tik-choco/tc-presenter.git 
 
 [exit code 0]
 
-$ git -c advice.detachedHead=false checkout --quiet --detach 1429edc84ffddf51c812c963d87c1cceead826b5
+$ git -c advice.detachedHead=false checkout --quiet --detach 09d7955a29e3e6f6ae2b5f6e8fd09cc0b9e2d7a6
 
 [exit code 0]
 
 $ git rev-parse HEAD
-1429edc84ffddf51c812c963d87c1cceead826b5
+09d7955a29e3e6f6ae2b5f6e8fd09cc0b9e2d7a6
 [exit code 0]
 
 $ npm ci
 
-added 177 packages, and audited 178 packages in 3s
+added 177 packages, and audited 178 packages in 2s
 
 29 packages are looking for funding
   run `npm fund` for details
@@ -31,44 +31,44 @@ Run `npm audit` for details.
 $ npm test
   ...
 # Subtest: agents write both formats, but not what the audience is looking at
-ok 73 - agents write both formats, but not what the audience is looking at
+ok 74 - agents write both formats, but not what the audience is looking at
   ---
-  duration_ms: 15.294386
+  duration_ms: 20.007157
   type: 'test'
   ...
 # Subtest: HTTP TTS uses shared speed and keeps the actual MIME without an implicit format
-ok 74 - HTTP TTS uses shared speed and keeps the actual MIME without an implicit format
+ok 75 - HTTP TTS uses shared speed and keeps the actual MIME without an implicit format
   ---
-  duration_ms: 34.700275
+  duration_ms: 38.487458
   type: 'test'
   ...
 # Subtest: HTTP TTS caller speed and format override the shared settings
-ok 75 - HTTP TTS caller speed and format override the shared settings
+ok 76 - HTTP TTS caller speed and format override the shared settings
   ---
-  duration_ms: 1.112723
+  duration_ms: 1.34966
   type: 'test'
   ...
 # Subtest: HTTP TTS ignores invalid hints independently
-ok 76 - HTTP TTS ignores invalid hints independently
+ok 77 - HTTP TTS ignores invalid hints independently
   ---
-  duration_ms: 0.827835
+  duration_ms: 0.826642
   type: 'test'
   ...
 # Subtest: room TTS delegates defaults and forwards caller hints, trusting the real MIME
-ok 77 - room TTS delegates defaults and forwards caller hints, trusting the real MIME
+ok 78 - room TTS delegates defaults and forwards caller hints, trusting the real MIME
   ---
-  duration_ms: 1.353839
+  duration_ms: 1.585937
   type: 'test'
   ...
-1..77
-# tests 81
-# suites 1
-# pass 79
+1..78
+# tests 82
+# suites 2
+# pass 80
 # fail 0
 # cancelled 0
 # skipped 2
 # todo 0
-# duration_ms 148499.595677
+# duration_ms 119203.777545
 [exit code 0]
 
 $ npm run build
@@ -111,7 +111,7 @@ dist-cli/engine/assets/pptxgen.es-BFAZcwC4.js                      368.18 kB │
 dist-cli/engine/assets/jspdf.es.min-5GPW-haR.js                    398.54 kB │ gzip:   129.47 kB
 dist-cli/engine/assets/stage-B9QNtGXF.js                           479.69 kB │ gzip:   150.98 kB
 
-✓ built in 899ms
+✓ built in 474ms
 [exit code 0]
 
 $ git status --porcelain
@@ -124,19 +124,19 @@ TAP version 13
 # Subtest: chat: the CLI shares, and the app follows
 ok 1 - chat: the CLI shares, and the app follows
   ---
-  duration_ms: 9735.798279
+  duration_ms: 6665.25122
   type: 'test'
   ...
 # Subtest: slides: the CLI shares, and the app follows
 ok 2 - slides: the CLI shares, and the app follows
   ---
-  duration_ms: 8141.606141
+  duration_ms: 6634.46603
   type: 'test'
   ...
 # Subtest: slides: the app takes over an older deck, presents and shares it, and the CLI receives it
 ok 3 - slides: the app takes over an older deck, presents and shares it, and the CLI receives it
   ---
-  duration_ms: 10792.58779
+  duration_ms: 11776.494404
   type: 'test'
   ...
 1..3
@@ -147,5 +147,5 @@ ok 3 - slides: the app takes over an older deck, presents and shares it, and the
 # cancelled 0
 # skipped 0
 # todo 0
-# duration_ms 29456.939371
+# duration_ms 25720.023592
 [exit code 0]

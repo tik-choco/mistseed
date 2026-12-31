@@ -3,12 +3,12 @@
   "name": "tc-town",
   "repository": "https://github.com/tik-choco/tc-town.git",
   "public": true,
-  "commit": "e274a0ee0c596273a6fde251af42cbfba6307b69",
-  "startedAt": "2026-12-29T00:45:22.923Z",
+  "commit": "0127f76cf8bdba2837de93d8b5b74b8165edadea",
+  "startedAt": "2026-12-31T09:37:01.223Z",
   "conditions": {
     "tests": {
       "ok": true,
-      "passed": 440,
+      "passed": 446,
       "failed": 0,
       "skipped": 0
     },
@@ -22,26 +22,26 @@
       "steps": [
         {
           "name": "both open the app and connect",
-          "ms": 1216
+          "ms": 1558
         },
         {
           "name": "each stores the model that the other shares",
-          "ms": 205
+          "ms": 3
         },
         {
           "name": "b forgets the model, reloads and gets it again",
-          "ms": 8839
+          "ms": 9223
         },
         {
           "name": "a forgets the model, reloads and gets it again",
-          "ms": 9201
+          "ms": 8984
         }
       ],
-      "relayEvents": 204,
+      "relayEvents": 180,
       "refused": []
     }
   },
-  "commitDate": "2026-12-29T01:56:00+09:00",
+  "commitDate": "2026-12-31T17:01:52+09:00",
   "dependency": "0.2.0",
   "installed": [
     {
@@ -61,23 +61,23 @@
     }
   ],
   "changedByCommands": [],
-  "finishedAt": "2026-12-29T00:48:02.711Z",
+  "finishedAt": "2026-12-31T09:38:42.358Z",
   "commands": [
     {
       "step": "clone",
       "command": "git clone --quiet --no-checkout https://github.com/tik-choco/tc-town.git <work>/tc-town",
       "exitCode": 0,
-      "startedAt": "2026-12-29T00:47:04.703Z",
-      "ms": 874,
+      "startedAt": "2026-12-31T09:37:59.804Z",
+      "ms": 793,
       "lines": 1,
       "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
     },
     {
       "step": "checkout",
-      "command": "git -c advice.detachedHead=false checkout --quiet --detach e274a0ee0c596273a6fde251af42cbfba6307b69",
+      "command": "git -c advice.detachedHead=false checkout --quiet --detach 0127f76cf8bdba2837de93d8b5b74b8165edadea",
       "exitCode": 0,
-      "startedAt": "2026-12-29T00:47:05.577Z",
-      "ms": 14,
+      "startedAt": "2026-12-31T09:38:00.597Z",
+      "ms": 12,
       "lines": 1,
       "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
     },
@@ -85,44 +85,44 @@
       "step": "commit",
       "command": "git rev-parse HEAD",
       "exitCode": 0,
-      "startedAt": "2026-12-29T00:47:05.591Z",
-      "ms": 5,
+      "startedAt": "2026-12-31T09:38:00.609Z",
+      "ms": 3,
       "lines": 1,
-      "sha256": "ce61f22d3136b17270e2069b42917277ae9674b04c7d5ee9f3cd02acd933ece8"
+      "sha256": "a2af0a0270e01f5330662e0b1f524c7fe74d1ea5afa826166dbf48ad114fe7c9"
     },
     {
       "step": "install",
       "command": "npm ci",
       "exitCode": 0,
-      "startedAt": "2026-12-29T00:47:05.602Z",
-      "ms": 4463,
+      "startedAt": "2026-12-31T09:38:00.617Z",
+      "ms": 3652,
       "lines": 15,
-      "sha256": "981812e4b66b3a933d4401bc235478c920f1530b25fce51d251bc6f2127cc6d6"
+      "sha256": "f9c6d3c12e7f3b638975fcf654f397e389e3e2902d4444f6b2c1c737527e1023"
     },
     {
       "step": "tests",
       "command": "npm test",
       "exitCode": 0,
-      "startedAt": "2026-12-29T00:47:10.143Z",
-      "ms": 7136,
+      "startedAt": "2026-12-31T09:38:04.330Z",
+      "ms": 7345,
       "lines": 12,
-      "sha256": "81e906a11b67db67dd6336ca6dd1820d4ff1e99535749c10e28152865cf8173c"
+      "sha256": "097e67c6f5b3f5b2d517b0de93164915e22b5100d8b815b2bed6702fadc73124"
     },
     {
       "step": "build",
       "command": "npm run build",
       "exitCode": 0,
-      "startedAt": "2026-12-29T00:47:17.279Z",
-      "ms": 5335,
+      "startedAt": "2026-12-31T09:38:11.675Z",
+      "ms": 5857,
       "lines": 19,
-      "sha256": "9b66607314a6fbb6240409ebf02c04ccf37150731f50df77e28690026e0e218d"
+      "sha256": "65aedcfecfdc8c5bae3d60a5829ad4abce7b2f9a28a05555dadc386b85df14f3"
     },
     {
       "step": "status",
       "command": "git status --porcelain",
       "exitCode": 0,
-      "startedAt": "2026-12-29T00:47:22.614Z",
-      "ms": 8,
+      "startedAt": "2026-12-31T09:38:17.532Z",
+      "ms": 9,
       "lines": 1,
       "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
     },
@@ -130,10 +130,10 @@
       "step": "room",
       "command": "node <mistseed>/interop/apps/room.mjs town <work>/tc-town",
       "exitCode": 0,
-      "startedAt": "2026-12-29T00:47:42.627Z",
-      "ms": 20073,
+      "startedAt": "2026-12-31T09:38:20.649Z",
+      "ms": 21709,
       "lines": 24,
-      "sha256": "a58d218cd6502cca8aa7c0f1071bca9af643bfa003c2d5afc4da4f32e6776ee4"
+      "sha256": "a05a50b2d6effed93fbf4bba7d711980df6d55a27cd08a345826cc8bfb105fc9"
     }
   ],
   "environment": {
@@ -141,10 +141,10 @@
     "npm": "9.2.0",
     "platform": "linux x64",
     "playwrightCore": "1.65.2",
-    "mistseedCommit": "e13ed34ac0437972c506609ef2be7bf619b6a35d",
+    "mistseedCommit": "254d3626a41569e29a0be22e0d6cc188a5bed58e",
     "mistseedSourceChanges": "",
     "scripts": {
-      "apps.mjs": "9a5907ad607e362ec252791248dbba6f1961e74ccb9f1ab718e275d9b42ede22",
+      "apps.mjs": "5f49e7eb342fb2835c60f1ac355c7377eb6086df4a816aa65a85325d1853f894",
       "peers/mcp-gateway/gateway.js": "ca1c5e925065c917e2c2d9dd8a0ea1bc71ae88c397e3f0b4d5c0ac09bdc47fdf",
       "peers/mcp-gateway/index.html": "0b00961e672da8a5eed1c72819231212bca7be3f1c0b066792cea045c7b8c3c2",
       "peers/provider/index.html": "9af46da9a3de0d61f79cf7889e8eea5c6f91bd3e4755d3f557f954aeb22a623a",

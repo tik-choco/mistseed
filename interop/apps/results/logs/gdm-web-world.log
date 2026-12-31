@@ -2,22 +2,22 @@ $ git clone --quiet --no-checkout https://github.com/metaverse-gdm/gdm-web-world
 
 [exit code 0]
 
-$ git -c advice.detachedHead=false checkout --quiet --detach 8f03d76f39839e3f417445f42797a562505d9b03
+$ git -c advice.detachedHead=false checkout --quiet --detach fe43c091e53bb1c4f1b9af98a5f85967754ad3e4
 
 [exit code 0]
 
 $ git rev-parse HEAD
-8f03d76f39839e3f417445f42797a562505d9b03
+fe43c091e53bb1c4f1b9af98a5f85967754ad3e4
 [exit code 0]
 
 $ npm ci
 
-added 257 packages, and audited 258 packages in 11s
+added 257 packages, and audited 258 packages in 9s
 
 67 packages are looking for funding
   run `npm fund` for details
 
-10 vulnerabilities (1 low, 5 moderate, 3 high, 1 critical)
+11 vulnerabilities (7 moderate, 3 high, 1 critical)
 
 To address issues that do not require attention, run:
   npm audit fix
@@ -67,8 +67,8 @@ DOMException [NotSupportedError]: Failed to load external stylesheet "http://loc
 
  Test Files  128 passed (128)
       Tests  1361 passed (1361)
-   Start at  09:45:36
-   Duration  12.96s (transform 27.57s, setup 0ms, import 58.54s, tests 59.35s, environment 50.75s)
+   Start at  18:37:12
+   Duration  22.28s (transform 53.40s, setup 0ms, import 136.25s, tests 94.13s, environment 79.86s)
 [exit code 0]
 
 $ npm run build
@@ -109,7 +109,7 @@ dist/assets/index-Buxm17Ic.js                807.44 kB │ gzip: 273.76 kB
 - Using dynamic import() to code-split the application
 - Use build.rolldownOptions.output.codeSplitting to improve chunking: https://rolldown.rs/reference/OutputOptions.codeSplitting
 - Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
-✓ built in 451ms
+✓ built in 432ms
 [exit code 0]
 
 $ git status --porcelain
@@ -123,7 +123,7 @@ $ node <mistseed>/interop/apps/room.mjs gdm <work>/gdm-web-world /worlds/
   "steps": [
     {
       "name": "the app connects to a provider page",
-      "ms": 1286
+      "ms": 1873
     },
     {
       "name": "the app has the model that the provider shares",
@@ -131,7 +131,7 @@ $ node <mistseed>/interop/apps/room.mjs gdm <work>/gdm-web-world /worlds/
     },
     {
       "name": "the provider reloads and the app connects again",
-      "ms": 663
+      "ms": 829
     }
   ],
   "relayEvents": 75,

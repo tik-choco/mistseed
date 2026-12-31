@@ -18,33 +18,36 @@ after each verdict is the exit code of the command.
 
 | App | Commit | mistseed | Tests | Build | Room | Checked (JST) | Evidence | Verdict |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| gdm-web-world | `8f03d76f39839e3f417445f42797a562505d9b03` | 0.3.1 | pass (0), 1361 tests | pass (0) | pass (0) | 2026-12-29 | [json](../interop/apps/results/gdm-web-world.json), [log](../interop/apps/results/logs/gdm-web-world.log) | **passed** |
+| gdm-web-world | `fe43c091e53bb1c4f1b9af98a5f85967754ad3e4` | 0.3.1 | pass (0), 1361 tests | pass (0) | pass (0) | 2026-12-31 | [json](../interop/apps/results/gdm-web-world.json), [log](../interop/apps/results/logs/gdm-web-world.log) | **passed** |
 | tc-books | `e51835e15564b7e531a48e6ad1888fecacb5ab30` | ^0.2.0 | pass (0), 695 tests | pass (0) | pass (0) | 2026-12-29 | [json](../interop/apps/results/tc-books.json), [log](../interop/apps/results/logs/tc-books.log) | **passed** |
-| tc-chat | `dd13fa415c8a2b82779040dcfd9ec180cae3556a` | 0.4.1 | pass (0), 1180 tests | pass (0) | pass (0) | 2026-12-29 | [json](../interop/apps/results/tc-chat.json), [log](../interop/apps/results/logs/tc-chat.log) | **passed** |
+| tc-chat | `b3db0b387c187dc16efc3f2ef16187ee5c7f5507` | 0.4.1 | pass (0), 1205 tests | pass (0) | pass (0) | 2026-12-31 | [json](../interop/apps/results/tc-chat.json), [log](../interop/apps/results/logs/tc-chat.log) | **passed** |
 | tc-guild | `8dea94d9e69f8a6db54a67bc161a9a1b7d79372d` | ^0.2.0 | pass (0), 148 tests | pass (0) | pass (0) | 2026-12-29 | [json](../interop/apps/results/tc-guild.json), [log](../interop/apps/results/logs/tc-guild.log) | **passed** |
-| tc-home | `47619f360cc25e601eedb36d1cfa881242318ca6` | 0.4.2 | pass (0), 78 tests | pass (0) | pass (0) | 2026-12-29 | [json](../interop/apps/results/tc-home.json), [log](../interop/apps/results/logs/tc-home.log) | **passed** |
+| tc-home | `833436f25fac494b379a29f185607071718c5b2b` | 0.4.2 | pass (0), 78 tests | pass (0) | pass (0) | 2026-12-31 | [json](../interop/apps/results/tc-home.json), [log](../interop/apps/results/logs/tc-home.log) | **passed** |
 | tc-jukebox | `7fb0c0703b7c7acad4f343e08c267047bd9d5b7d` | 0.2.0 | pass (0), 3272 tests | pass (0) | pass (0) | 2026-12-29 | [json](../interop/apps/results/tc-jukebox.json), [log](../interop/apps/results/logs/tc-jukebox.log) | **passed** |
 | tc-lingo | `47ec1a167ea53c2069f7d789c7db1303dcb85bb9` | 0.4.3 | pass (0), 448 tests | pass (0) | pass (0) | 2026-12-29 | [json](../interop/apps/results/tc-lingo.json), [log](../interop/apps/results/logs/tc-lingo.log) | **passed** |
-| tc-linkai (private) | `c2b4ca118a70ee9bb86ab0d0a28caf6921f358f0` | 0.4.1 | pass (0), 7327 tests | pass (0) | pass (0) | 2026-12-29 | [json](../interop/apps/results/tc-linkai.json) | **passed** |
-| tc-livetail | `2ba387a181f656f1e5e7a1b5803f5162f75b7ab6` | 0.2.0 | pass (0), 299 tests | pass (0) | pass (0) | 2026-12-29 | [json](../interop/apps/results/tc-livetail.json), [log](../interop/apps/results/logs/tc-livetail.log) | **passed** |
+| tc-linkai (private) | `c33b447d6ebd50c2607de2a4c8d67fb9ea46abc1` | 0.4.1 | pass (0), 7425 tests | pass (0) | pass (0) | 2026-12-31 | [json](../interop/apps/results/tc-linkai.json) | **passed** |
+| tc-livetail | `b6f185e1464a6a121d3a8b08b309c4094893d6c7` | 0.2.0 | pass (0), 301 tests | pass (0) | pass (0) | 2026-12-31 | [json](../interop/apps/results/tc-livetail.json), [log](../interop/apps/results/logs/tc-livetail.log) | **passed** |
 | tc-meeting | `a82d1ded2f553fb36f45123e2f0232b377bf776f` | 0.4.3 | pass (0), 479 tests | pass (0) | pass (0) | 2026-12-29 | [json](../interop/apps/results/tc-meeting.json), [log](../interop/apps/results/logs/tc-meeting.log) | **passed** |
 | tc-mistllm (private) | `c89b0adbadd6f79925bb8c837b22fda6b49d0820` | 0.4.3 | pass (0), 72 tests | pass (0) | pass (0) | 2026-12-29 | [json](../interop/apps/results/tc-mistllm.json) | **passed** |
 | tc-music | `3d1a94c76f62bffc38f36d36927f82b364f2872a` | 0.4.2 | pass (0), 56 tests | pass (0) | pass (0) | 2026-12-29 | [json](../interop/apps/results/tc-music.json), [log](../interop/apps/results/logs/tc-music.log) | **passed** |
-| tc-news | `e0a48cae07af68e6b79bf1a7f9110058aa6e3fd9` | 0.2.0 | pass (0), 870 tests | pass (0) | pass (0) | 2026-12-29 | [json](../interop/apps/results/tc-news.json), [log](../interop/apps/results/logs/tc-news.log) | **passed** |
-| tc-presenter | `1429edc84ffddf51c812c963d87c1cceead826b5` | 0.2.0 | pass (0), 79 tests | pass (0) | pass (0) | 2026-12-29 | [json](../interop/apps/results/tc-presenter.json), [log](../interop/apps/results/logs/tc-presenter.log) | **passed** |
+| tc-news | `d5843487d7fd7455c77c2aac983aeba5b819dc72` | 0.2.0 | pass (0), 880 tests | pass (0) | pass (0) | 2026-12-31 | [json](../interop/apps/results/tc-news.json), [log](../interop/apps/results/logs/tc-news.log) | **passed** |
+| tc-presenter | `09d7955a29e3e6f6ae2b5f6e8fd09cc0b9e2d7a6` | 0.2.0 | pass (0), 80 tests | pass (0) | pass (0) | 2026-12-31 | [json](../interop/apps/results/tc-presenter.json), [log](../interop/apps/results/logs/tc-presenter.log) | **passed** |
 | tc-streaming (private) | `18ecdd919b51679a9bf0731c40d59921e300cd66` | 0.2.0 | pass (0), 649 tests | pass (0) | pass (0) | 2026-12-29 | [json](../interop/apps/results/tc-streaming.json) | **passed** |
-| tc-town | `e274a0ee0c596273a6fde251af42cbfba6307b69` | 0.2.0 | pass (0), 440 tests | pass (0) | pass (0) | 2026-12-29 | [json](../interop/apps/results/tc-town.json), [log](../interop/apps/results/logs/tc-town.log) | **passed** |
+| tc-town | `0127f76cf8bdba2837de93d8b5b74b8165edadea` | 0.2.0 | pass (0), 446 tests | pass (0) | pass (0) | 2026-12-31 | [json](../interop/apps/results/tc-town.json), [log](../interop/apps/results/logs/tc-town.log) | **passed** |
 | tc-vrm-viewer | `fdb922ddb480f212cfdc49b3bd47ab5c3356c8b2` | 0.2.0 | pass (0), 162 tests | pass (0) | pass (0) | 2026-12-29 | [json](../interop/apps/results/tc-vrm-viewer.json), [log](../interop/apps/results/logs/tc-vrm-viewer.log) | **passed** |
 | tc-vrsns (private) | `8f042f273126ad29a184e52e4cf9df3a28159bda` | 0.4.3 | pass (0), 20 tests | pass (0) | pass (0) | 2026-12-29 | [json](../interop/apps/results/tc-vrsns.json) | **passed** |
-| tc-web-p2p (private) | `8db376cfdc19adf5429756e67a5be7b76d173c86` | 0.2.0 | pass (0), 540 tests | pass (0) | pass (0) | 2026-12-29 | [json](../interop/apps/results/tc-web-p2p.json) | **passed** |
+| tc-web-p2p (private) | `0738635fc50c8bd1fbac8ed69c246cc1cbac06d6` | 0.2.0 | pass (0), 540 tests | pass (0) | pass (0) | 2026-12-31 | [json](../interop/apps/results/tc-web-p2p.json) | **passed** |
 <!-- results:end -->
 
 ## Scope
 
 The list was made on 2026-12-29 from the head of `develop` (or the default branch, where there is no `develop`) of every
 repository of tik-choco, tik-choco-lab and metaverse-gdm that is neither archived nor a fork. An app counts when a
-`package.json` has `@tik-choco/mistseed` in `dependencies` and code other than tests imports it. The commits above are
-those heads. Each repository counts once.
+`package.json` has `@tik-choco/mistseed` in `dependencies` and code other than tests imports it. Each repository counts once.
+
+The heads were compared again on 2026-12-31. Nine apps had moved on (gdm-web-world, tc-chat, tc-home, tc-linkai, tc-livetail,
+tc-news, tc-presenter, tc-town and tc-web-p2p) and were checked again at their new heads; the other ten had not. So every commit
+above was the head of `develop` on 2026-12-31. The list of repositories was not searched again.
 
 Not counted:
 
@@ -68,7 +71,7 @@ shows that the app works, not that mistseed connected it.
 | App | Node | Other side | What must arrive |
 | --- | --- | --- | --- |
 | gdm-web-world | own | provider page | The name of an AI model shared in the room |
-| tc-books, tc-town | own | the same app | The name of the AI model that the other shares, both ways, again after each reloads |
+| tc-books | own | the same app | The name of the AI model that the other shares, both ways, again after each reloads |
 | tc-chat | own | the same app | Chat messages, both ways, again after each reloads |
 | tc-guild | shared | the same app | Offers, both ways, again after a reload |
 | tc-home | shared | the same app | Sites and settings, both ways, after reloads, leaving and joining again. The app's own `scripts/room-check.mjs` |
@@ -79,8 +82,9 @@ shows that the app works, not that mistseed connected it.
 | tc-meeting | shared | the same app, also before its move | Seven scenarios of [interop/tc-meeting](../interop/tc-meeting/README.md) |
 | tc-mistllm | shared | the same app | A question to the provider's (stand-in) AI and its answer, again after the provider reloads |
 | tc-music | shared | provider page | A music model shared in the room, offered in the app's list |
-| tc-news, tc-streaming | signaling | the same app | As tc-books |
+| tc-news, tc-town | shared | the same app | As tc-books |
 | tc-presenter | shared | the real CLI | Slides and presentations, from the CLI to the app and back. Three tests of the app's own `scripts/e2e.mjs` |
+| tc-streaming | signaling | the same app | As tc-books |
 | tc-vrm-viewer | signaling | sender page | A shared file and its sender's name. The app only receives |
 | tc-vrsns | shared | the same app | Six scenarios with chat, positions and voice. The app's own `test:browser` |
 | tc-web-p2p | shared | MCP gateway page | The gateway pairs and reads the article list, again after a reload |

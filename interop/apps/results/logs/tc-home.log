@@ -2,17 +2,17 @@ $ git clone --quiet --no-checkout https://github.com/tik-choco/tc-home.git <work
 
 [exit code 0]
 
-$ git -c advice.detachedHead=false checkout --quiet --detach 47619f360cc25e601eedb36d1cfa881242318ca6
+$ git -c advice.detachedHead=false checkout --quiet --detach 833436f25fac494b379a29f185607071718c5b2b
 
 [exit code 0]
 
 $ git rev-parse HEAD
-47619f360cc25e601eedb36d1cfa881242318ca6
+833436f25fac494b379a29f185607071718c5b2b
 [exit code 0]
 
 $ npm ci
 
-added 133 packages, and audited 134 packages in 995ms
+added 133 packages, and audited 134 packages in 914ms
 
 24 packages are looking for funding
   run `npm fund` for details
@@ -33,31 +33,31 @@ $ npm test
 # Subtest: requests persistence once after the first shortcut is saved
 ok 74 - requests persistence once after the first shortcut is saved
   ---
-  duration_ms: 3.573745
+  duration_ms: 4.117161
   type: 'test'
   ...
 # Subtest: saves a shortcut when the Storage API is missing
 ok 75 - saves a shortcut when the Storage API is missing
   ---
-  duration_ms: 1.023846
+  duration_ms: 1.274217
   type: 'test'
   ...
 # Subtest: distinguishes empty and malformed website addresses
 ok 76 - distinguishes empty and malformed website addresses
   ---
-  duration_ms: 1.182144
+  duration_ms: 1.461702
   type: 'test'
   ...
 # Subtest: accepts website addresses with or without an HTTP scheme
 ok 77 - accepts website addresses with or without an HTTP scheme
   ---
-  duration_ms: 0.130055
+  duration_ms: 0.156356
   type: 'test'
   ...
 # Subtest: treats only trivially different URLs as the same app
 ok 78 - treats only trivially different URLs as the same app
   ---
-  duration_ms: 0.49705
+  duration_ms: 0.681608
   type: 'test'
   ...
 1..78
@@ -68,7 +68,7 @@ ok 78 - treats only trivially different URLs as the same app
 # cancelled 0
 # skipped 0
 # todo 0
-# duration_ms 810.561954
+# duration_ms 876.791318
 [exit code 0]
 
 $ npm run build
@@ -83,10 +83,10 @@ rendering chunks...
 computing gzip size...
 dist/index.html                                2.89 kB │ gzip:   1.27 kB
 dist/assets/mistlib_wasm_bg-Djay8eI1.wasm  2,086.12 kB │ gzip: 763.50 kB
-dist/assets/index-CwOxT01u.css                32.62 kB │ gzip:   6.21 kB
-dist/assets/index-DWaa9Av-.js                163.29 kB │ gzip:  58.89 kB
-✓ built in 541ms
-dist/version.json: {"commit":"47619f360cc25e601eedb36d1cfa881242318ca6","mistseed":"0.4.2","mistlib":"0.8.0-beta.6","mistlibWeb":"0.3.1-beta.7","node":"v22.22.1"}
+dist/assets/index-CdYCUhko.css                32.76 kB │ gzip:   6.22 kB
+dist/assets/index-Dv6zsthw.js                163.29 kB │ gzip:  58.89 kB
+✓ built in 1.36s
+dist/version.json: {"commit":"833436f25fac494b379a29f185607071718c5b2b","mistseed":"0.4.2","mistlib":"0.8.0-beta.6","mistlibWeb":"0.3.1-beta.7","node":"v22.22.1"}
 [exit code 0]
 
 $ git status --porcelain
@@ -94,12 +94,12 @@ $ git status --porcelain
 [exit code 0]
 
 $ node scripts/room-check.mjs
-open: 128 ms
-join: 1556 ms
-messages: 1525 ms
-reload b: 2437 ms
-reload a: 2213 ms
+open: 149 ms
+join: 1555 ms
+messages: 1037 ms
+reload b: 2703 ms
+reload a: 2949 ms
 ok nothing arrives after leaving
 ok joining the same room again
-leave: 7493 ms
+leave: 7843 ms
 [exit code 0]

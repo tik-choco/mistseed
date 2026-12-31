@@ -2,22 +2,22 @@ $ git clone --quiet --no-checkout https://github.com/tik-choco/tc-town.git <work
 
 [exit code 0]
 
-$ git -c advice.detachedHead=false checkout --quiet --detach e274a0ee0c596273a6fde251af42cbfba6307b69
+$ git -c advice.detachedHead=false checkout --quiet --detach 0127f76cf8bdba2837de93d8b5b74b8165edadea
 
 [exit code 0]
 
 $ git rev-parse HEAD
-e274a0ee0c596273a6fde251af42cbfba6307b69
+0127f76cf8bdba2837de93d8b5b74b8165edadea
 [exit code 0]
 
 $ npm ci
 
-added 234 packages, and audited 235 packages in 4s
+added 234 packages, and audited 235 packages in 3s
 
 33 packages are looking for funding
   run `npm fund` for details
 
-14 vulnerabilities (8 moderate, 5 high, 1 critical)
+15 vulnerabilities (8 moderate, 6 high, 1 critical)
 
 To address issues that do not require attention, run:
   npm audit fix
@@ -37,10 +37,10 @@ $ npm test
  RUN  v4.1.10 <work>/tc-town
 
 
- Test Files  35 passed (35)
-      Tests  440 passed (440)
-   Start at  09:47:11
-   Duration  6.11s (transform 22.69s, setup 0ms, import 43.01s, tests 11.39s, environment 8.48s)
+ Test Files  36 passed (36)
+      Tests  446 passed (446)
+   Start at  18:38:05
+   Duration  6.41s (transform 24.53s, setup 0ms, import 46.47s, tests 12.13s, environment 12.08s)
 [exit code 0]
 
 $ npm run build
@@ -49,15 +49,15 @@ $ npm run build
 > tsc -b && vite build
 
 vite v8.1.3 building client environment for production...
-transforming...✓ 1959 modules transformed.
+transforming...✓ 1963 modules transformed.
 rendering chunks...
 computing gzip size...
 dist/index.html                                1.83 kB │ gzip:   0.90 kB
 dist/assets/mistlib_wasm_bg-2CDYSTbS.wasm  1,895.34 kB │ gzip: 700.76 kB
 dist/assets/index-CSrwxNss.css               134.91 kB │ gzip:  18.23 kB
-dist/assets/index-CJSkxfQI.js              1,378.24 kB │ gzip: 390.17 kB
+dist/assets/index-D3jF38MG.js              1,383.79 kB │ gzip: 392.24 kB
 
-✓ built in 576ms
+✓ built in 718ms
 [plugin builtin:vite-reporter]
 (!) Some chunks are larger than 500 kB after minification. Consider:
 - Using dynamic import() to code-split the application
@@ -76,22 +76,22 @@ $ node <mistseed>/interop/apps/room.mjs town <work>/tc-town
   "steps": [
     {
       "name": "both open the app and connect",
-      "ms": 1216
+      "ms": 1558
     },
     {
       "name": "each stores the model that the other shares",
-      "ms": 205
+      "ms": 3
     },
     {
       "name": "b forgets the model, reloads and gets it again",
-      "ms": 8839
+      "ms": 9223
     },
     {
       "name": "a forgets the model, reloads and gets it again",
-      "ms": 9201
+      "ms": 8984
     }
   ],
-  "relayEvents": 204,
+  "relayEvents": 180,
   "refused": []
 }
 [exit code 0]

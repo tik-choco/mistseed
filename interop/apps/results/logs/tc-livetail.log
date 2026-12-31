@@ -2,17 +2,17 @@ $ git clone --quiet --no-checkout https://github.com/tik-choco/tc-livetail.git <
 
 [exit code 0]
 
-$ git -c advice.detachedHead=false checkout --quiet --detach 2ba387a181f656f1e5e7a1b5803f5162f75b7ab6
+$ git -c advice.detachedHead=false checkout --quiet --detach b6f185e1464a6a121d3a8b08b309c4094893d6c7
 
 [exit code 0]
 
 $ git rev-parse HEAD
-2ba387a181f656f1e5e7a1b5803f5162f75b7ab6
+b6f185e1464a6a121d3a8b08b309c4094893d6c7
 [exit code 0]
 
 $ npm ci
 
-added 227 packages, and audited 228 packages in 2s
+added 227 packages, and audited 228 packages in 3s
 
 69 packages are looking for funding
   run `npm fund` for details
@@ -66,9 +66,9 @@ OPTIONS https://owner.github.io/web/ 405 (Method Not Allowed)
 Cross-Origin Request Blocked: The Same Origin Policy disallows reading the remote resource at "https://owner.github.io/web/".
 
  Test Files  21 passed (21)
-      Tests  299 passed (299)
-   Start at  09:46:04
-   Duration  53.51s (transform 19.80s, setup 0ms, import 30.09s, tests 112.85s, environment 8.61s)
+      Tests  301 passed (301)
+   Start at  18:37:15
+   Duration  53.00s (transform 43.16s, setup 0ms, import 69.23s, tests 114.63s, environment 12.64s)
 [exit code 0]
 
 $ npm run build
@@ -98,7 +98,7 @@ dist/assets/mistlib_wasm-L79ySYuN.js                            32.31 kB │ gzi
 dist/assets/Panels-c43RTSPM.js                                 186.92 kB │ gzip:  69.66 kB
 dist/assets/index-C2-srX4-.js                                  278.54 kB │ gzip:  93.70 kB
 
-✓ built in 272ms
+✓ built in 252ms
 [exit code 0]
 
 $ git status --porcelain
@@ -112,16 +112,16 @@ $ bwrap --dev-bind / / --tmpfs /tmp --setenv TMPDIR /tmp node <mistseed>/interop
   "steps": [
     {
       "name": "the dashboard pairs with the real CLI",
-      "ms": 3618
+      "ms": 2398
     },
     {
       "name": "a new line of the log file appears on the dashboard",
-      "ms": 321
+      "ms": 313
     },
     {
       "name": "the dashboard reloads and gets the next line",
-      "ms": 1615,
-      "note": "56 relay events"
+      "ms": 1632,
+      "note": "55 relay events"
     }
   ],
   "relayEvents": 0,

@@ -2,12 +2,12 @@ $ git clone --quiet --no-checkout https://github.com/tik-choco/tc-news.git <work
 
 [exit code 0]
 
-$ git -c advice.detachedHead=false checkout --quiet --detach e0a48cae07af68e6b79bf1a7f9110058aa6e3fd9
+$ git -c advice.detachedHead=false checkout --quiet --detach d5843487d7fd7455c77c2aac983aeba5b819dc72
 
 [exit code 0]
 
 $ git rev-parse HEAD
-e0a48cae07af68e6b79bf1a7f9110058aa6e3fd9
+d5843487d7fd7455c77c2aac983aeba5b819dc72
 [exit code 0]
 
 $ npm ci
@@ -37,10 +37,10 @@ $ npm test
  RUN  v4.1.10 <work>/tc-news
 
 
- Test Files  71 passed (71)
-      Tests  870 passed (870)
-   Start at  09:46:42
-   Duration  6.24s (transform 36.24s, setup 0ms, import 57.42s, tests 13.16s, environment 31.22s)
+ Test Files  73 passed (73)
+      Tests  880 passed (880)
+   Start at  18:37:47
+   Duration  4.65s (transform 23.85s, setup 0ms, import 40.94s, tests 9.41s, environment 26.89s)
 [exit code 0]
 
 $ npm run build
@@ -49,18 +49,18 @@ $ npm run build
 > tsc -b && vite build
 
 vite v8.1.4 building client environment for production...
-transforming...✓ 1978 modules transformed.
+transforming...✓ 1980 modules transformed.
 rendering chunks...
 computing gzip size...
 dist/index.html                                1.72 kB │ gzip:   0.86 kB
 dist/assets/noise_wasm_bg-C49MifiP.wasm      169.30 kB │ gzip:  85.15 kB
 dist/assets/mistlib_wasm_bg-DNlOX4cK.wasm  2,071.12 kB │ gzip: 770.95 kB
 dist/assets/index-VkS9Pr7H.css               126.03 kB │ gzip:  17.07 kB
-dist/assets/provider-4OUd0QSm.js              70.31 kB │ gzip:  21.22 kB
+dist/assets/provider-D69ApbQl.js              70.31 kB │ gzip:  21.22 kB
 dist/assets/wavToMp3-DxyFth0o.js             165.60 kB │ gzip:  58.09 kB
-dist/assets/index-vukfnANw.js                785.75 kB │ gzip: 242.88 kB
+dist/assets/index-D2VoBx1x.js                789.20 kB │ gzip: 244.17 kB
 
-✓ built in 822ms
+✓ built in 668ms
 [plugin builtin:vite-reporter]
 (!) Some chunks are larger than 500 kB after minification. Consider:
 - Using dynamic import() to code-split the application
@@ -79,22 +79,22 @@ $ node <mistseed>/interop/apps/room.mjs news <work>/tc-news
   "steps": [
     {
       "name": "both open the app and connect",
-      "ms": 1036
+      "ms": 1277
     },
     {
       "name": "each stores the model that the other shares",
-      "ms": 719
+      "ms": 104
     },
     {
       "name": "b forgets the model, reloads and gets it again",
-      "ms": 8689
+      "ms": 8908
     },
     {
       "name": "a forgets the model, reloads and gets it again",
-      "ms": 9200
+      "ms": 9279
     }
   ],
-  "relayEvents": 324,
+  "relayEvents": 351,
   "refused": []
 }
 [exit code 0]
