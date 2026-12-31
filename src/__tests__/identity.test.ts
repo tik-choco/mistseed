@@ -333,6 +333,8 @@ describe("node storage backend", () => {
       "content that is cut within the CID": ({ files, root }) => files.set(text, encoder.encode(`see ${root.slice(0, 35)}`)),
       "IndexedDB": ({ root }) => put("fake-app", 1, { list: [new Map([["cid", root]])] }),
       "an IndexedDB key": ({ chunk }) => put("fake-app", chunk, 1),
+      "an IndexedDB database with an empty name": ({ chunk }) => put("", 1, chunk),
+      "an IndexedDB database with a missing name": () => vi.spyOn(indexedDB, "databases").mockResolvedValue([{ version: 1 }]),
       "bytes in IndexedDB": ({ root }) => put("fake-app", 1, encoder.encode(root)),
       "a database that cannot be read": () => vi.spyOn(indexedDB, "databases").mockRejectedValue(new Error("blocked")),
     };
@@ -368,6 +370,7 @@ describe("node storage backend", () => {
       files.set(other, manifest("tc-shared", size, chunk)); files.set(text, encoder.encode("notes"));
       meta.set("m_70696e73", pins({ [root]: [chunk, root], [`bafyrei${"e".repeat(52)}`]: [text] }));
       meta.set(`m_${hex("files")}`, encoder.encode(text)); await put("fake-app", 1, { cid: text });
+      await put("", 1, { cid: text });
       expect(await ensureSharedDidIdentity({ app, backend: await nodeStorageBackend() })).toEqual(old);
       expect([...files.keys()]).toEqual([text]); expect(meta.size).toBe(2);
       expect(origin.removeEntry.mock.calls.map(([name]) => name)).toEqual([chunk, other, root]);

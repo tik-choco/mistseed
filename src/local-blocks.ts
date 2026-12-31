@@ -150,7 +150,12 @@ async function databaseMentions(name: string, mentions: (text: string) => boolea
 /** Whether an IndexedDB database of the origin or the content of a stored file names one of `cids`. Reads all of them, the files last. */
 async function isMentionedInContent(dir: FileSystemDirectoryHandle, cids: string[]): Promise<boolean> {
   const mentions = mentionOf(cids);
-  if (globalThis.indexedDB) for (const { name } of await indexedDB.databases()) if (name && await databaseMentions(name, mentions)) return true;
+  if (globalThis.indexedDB) {
+    for (const { name } of await indexedDB.databases()) {
+      if (typeof name !== "string") throw new Error("An IndexedDB database name is missing");
+      if (await databaseMentions(name, mentions)) return true;
+    }
+  }
   let mentioned = false;
   await forEachFile(dir, async (name, file) => {
     if (!mentioned && !cids.includes(name) && await blobMentions(file, mentions)) mentioned = true;
