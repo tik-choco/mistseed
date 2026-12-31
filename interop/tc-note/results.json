@@ -1,0 +1,227 @@
+{
+  "ok": true,
+  "commit": "afdd67814b8cf89a296d07bb666a2b07e518248b",
+  "checkedAt": "2026-12-31T09:32:58.657Z",
+  "node": "v22.22.1",
+  "sha256": {
+    "move.patch": "ba6f040db38c7e1367171a9ea13b1a853c5b01efb77c68b9725c5225980f9925",
+    "browser.mjs": "7d0bd3dbb58b4e435c7d2efb5e9b2fa7acdba1bd55ca70ffb3225cecae08c161",
+    "run.mjs": "5d1618b05318feab849a77c163de6ea95935c3d0f23d73b00c1af988f0a1905c"
+  },
+  "commands": [
+    {
+      "build": "",
+      "command": "git clone --quiet https://github.com/tik-choco/tc-note.git <work>/old",
+      "code": 0
+    },
+    {
+      "build": "old",
+      "command": "git checkout --quiet --detach afdd67814b8cf89a296d07bb666a2b07e518248b",
+      "code": 0
+    },
+    {
+      "build": "",
+      "command": "git clone --quiet <work>/old <work>/new",
+      "code": 0
+    },
+    {
+      "build": "new",
+      "command": "git apply move.patch",
+      "code": 0
+    },
+    {
+      "build": "old",
+      "command": "npm ci --strict-peer-deps --no-audit --no-fund",
+      "code": 0
+    },
+    {
+      "build": "new",
+      "command": "npm ci --strict-peer-deps --no-audit --no-fund",
+      "code": 0
+    },
+    {
+      "build": "new",
+      "command": "npm run build",
+      "code": 0
+    },
+    {
+      "build": "old",
+      "command": "npm run build",
+      "code": 0
+    },
+    {
+      "build": "new",
+      "command": "npm ls @tik-choco/mistlib @tik-choco/mistlib-web",
+      "code": 0
+    },
+    {
+      "build": "new",
+      "command": "npm test",
+      "code": 0,
+      "tests": "1288 passed (1288)"
+    },
+    {
+      "build": "new",
+      "command": "npx vite build --outDir dist-control --logLevel error",
+      "code": 0
+    }
+  ],
+  "checks": [
+    {
+      "ok": true,
+      "pair": "old-old",
+      "chromium": "159.0.8154.6",
+      "steps": [
+        {
+          "name": "the old build makes today's note and stores its text",
+          "ms": 1972
+        },
+        {
+          "name": "the new build shows the same note, text and index, and Today opens the same id",
+          "ms": 303
+        },
+        {
+          "name": "a second tab has another network id and the same daily note",
+          "ms": 334
+        },
+        {
+          "name": "the note is moved to the shared folder",
+          "ms": 4
+        },
+        {
+          "name": "old and old connect; the daily note goes both ways",
+          "ms": 8792
+        },
+        {
+          "name": "old and old: each reloads and the exchange works again",
+          "ms": 13342
+        },
+        {
+          "name": "both browsers end with the same id, and a's own id never changed",
+          "ms": 6,
+          "note": "7 texts"
+        }
+      ],
+      "relayEvents": 426,
+      "refused": []
+    },
+    {
+      "ok": true,
+      "pair": "new-old",
+      "chromium": "159.0.8154.6",
+      "steps": [
+        {
+          "name": "the old build makes today's note and stores its text",
+          "ms": 1972
+        },
+        {
+          "name": "the new build shows the same note, text and index, and Today opens the same id",
+          "ms": 298
+        },
+        {
+          "name": "a second tab has another network id and the same daily note",
+          "ms": 329
+        },
+        {
+          "name": "the note is moved to the shared folder",
+          "ms": 5
+        },
+        {
+          "name": "new and old connect; the daily note goes both ways",
+          "ms": 7901
+        },
+        {
+          "name": "new and old: each reloads and the exchange works again",
+          "ms": 13447
+        },
+        {
+          "name": "both browsers end with the same id, and a's own id never changed",
+          "ms": 6,
+          "note": "7 texts"
+        }
+      ],
+      "relayEvents": 393,
+      "refused": []
+    },
+    {
+      "ok": true,
+      "pair": "old-new",
+      "chromium": "159.0.8154.6",
+      "steps": [
+        {
+          "name": "the old build makes today's note and stores its text",
+          "ms": 1944
+        },
+        {
+          "name": "the new build shows the same note, text and index, and Today opens the same id",
+          "ms": 266
+        },
+        {
+          "name": "a second tab has another network id and the same daily note",
+          "ms": 365
+        },
+        {
+          "name": "the note is moved to the shared folder",
+          "ms": 6
+        },
+        {
+          "name": "old and new connect; the daily note goes both ways",
+          "ms": 8976
+        },
+        {
+          "name": "old and new: each reloads and the exchange works again",
+          "ms": 13548
+        },
+        {
+          "name": "both browsers end with the same id, and a's own id never changed",
+          "ms": 5,
+          "note": "7 texts"
+        }
+      ],
+      "relayEvents": 429,
+      "refused": []
+    },
+    {
+      "ok": true,
+      "pair": "new-new",
+      "chromium": "159.0.8154.6",
+      "steps": [
+        {
+          "name": "the old build makes today's note and stores its text",
+          "ms": 1957
+        },
+        {
+          "name": "the new build shows the same note, text and index, and Today opens the same id",
+          "ms": 296
+        },
+        {
+          "name": "a second tab has another network id and the same daily note",
+          "ms": 333
+        },
+        {
+          "name": "the note is moved to the shared folder",
+          "ms": 3
+        },
+        {
+          "name": "new and new connect; the daily note goes both ways",
+          "ms": 8818
+        },
+        {
+          "name": "new and new: each reloads and the exchange works again",
+          "ms": 13352
+        },
+        {
+          "name": "both browsers end with the same id, and a's own id never changed",
+          "ms": 4,
+          "note": "7 texts"
+        }
+      ],
+      "relayEvents": 432,
+      "refused": []
+    }
+  ],
+  "control": {
+    "failedAsExpected": true,
+    "error": "AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:"
+  }
+}

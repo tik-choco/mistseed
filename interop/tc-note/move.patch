@@ -1,0 +1,494 @@
+diff --git a/package-lock.json b/package-lock.json
+index a0bac76..6d2b6bd 100644
+--- a/package-lock.json
++++ b/package-lock.json
+@@ -16,9 +16,10 @@
+         "@codemirror/view": "^6.43.6",
+         "@lezer/markdown": "^1.6.4",
+         "@tik-choco/mistai": "0.10.5",
+-        "@tik-choco/mistlib": "0.7.3-beta.6",
++        "@tik-choco/mistlib": "0.8.0-beta.6",
+         "@tik-choco/mistlib-mcp": "^0.2.0",
+-        "@tik-choco/mistlib-web": "0.3.1-beta.5",
++        "@tik-choco/mistlib-web": "0.3.1-beta.7",
++        "@tik-choco/mistseed": "0.4.4",
+         "@tik-choco/mistvault": "^0.4.2",
+         "d3-force": "^3.0.0",
+         "dompurify": "^3.2.4",
+@@ -3127,10 +3128,9 @@
+       }
+     },
+     "node_modules/@tik-choco/mistlib": {
+-      "version": "0.7.3-beta.6",
+-      "resolved": "https://registry.npmjs.org/@tik-choco/mistlib/-/mistlib-0.7.3-beta.6.tgz",
+-      "integrity": "sha512-V0PzZ14kpVN5mdK4pZ44/cm3uRotILrxz8AixyTuIk874O1kSsJ0azZ/FGQJX5GkXJ1Aod/95juUmA/MEKfWAA==",
+-      "license": "MPL-2.0"
++      "version": "0.8.0-beta.6",
++      "resolved": "https://registry.npmjs.org/@tik-choco/mistlib/-/mistlib-0.8.0-beta.6.tgz",
++      "integrity": "sha512-S8L1bxPqHbN7LxpF5LSQroynhi2qHeuRaKbpgs2PI40qAmtGxZz66UgeISb6J2+NSyUdGjxLhaPe0hJTJ9Xt2w=="
+     },
+     "node_modules/@tik-choco/mistlib-mcp": {
+       "version": "0.2.0",
+@@ -3145,12 +3145,79 @@
+       }
+     },
+     "node_modules/@tik-choco/mistlib-web": {
+-      "version": "0.3.1-beta.5",
+-      "resolved": "https://registry.npmjs.org/@tik-choco/mistlib-web/-/mistlib-web-0.3.1-beta.5.tgz",
+-      "integrity": "sha512-BjpYj0dnCU3SZtI/chCWkxt+RvurX7mekY54z+Jkcu8XH2pFQDTp0lC0ERbA5ccFxYyc7m++01qpa32UHaMo4A==",
+-      "license": "Apache-2.0",
++      "version": "0.3.1-beta.7",
++      "resolved": "https://registry.npmjs.org/@tik-choco/mistlib-web/-/mistlib-web-0.3.1-beta.7.tgz",
++      "integrity": "sha512-yQnmLmkqkTwSG8FDP8ck4ze2u1cXZMG6qrwpTgHfiL0QSgEP61Uzkelwxg6Mov0OHY49Z883aYsACPUCivO6MA==",
++      "peerDependencies": {
++        "@tik-choco/mistlib": "0.8.0-beta.6"
++      }
++    },
++    "node_modules/@tik-choco/mistseed": {
++      "version": "0.4.4",
++      "resolved": "https://registry.npmjs.org/@tik-choco/mistseed/-/mistseed-0.4.4.tgz",
++      "integrity": "sha512-Z2NRKuhF3L5QdYcwMIuBqCNLl5Q/JNI985RcC2ghOsaw0T6/O7s5t8G551muEnIIn+kBShxTqhhDPJDZ6/HRDg==",
++      "dependencies": {
++        "@tik-choco/mistai": "0.11.0",
++        "@tik-choco/mistlib": "0.8.0-beta.6",
++        "@tik-choco/mistlib-mcp": "0.2.0",
++        "@tik-choco/mistlib-web": "0.3.1-beta.7",
++        "@tik-choco/mistsign": "0.1.2",
++        "@tik-choco/mistvault": "0.4.1"
++      },
+       "peerDependencies": {
+-        "@tik-choco/mistlib": "0.7.3-beta.6"
++        "preact": "^10.0.0"
++      },
++      "peerDependenciesMeta": {
++        "preact": {
++          "optional": true
++        }
++      }
++    },
++    "node_modules/@tik-choco/mistseed/node_modules/@tik-choco/mistai": {
++      "version": "0.11.0",
++      "resolved": "https://registry.npmjs.org/@tik-choco/mistai/-/mistai-0.11.0.tgz",
++      "integrity": "sha512-AT+e7TRUu0XRzjPBaIaU3AfhMQ7B/ncT8BW4Hn2NCXhiOoTOkiIshK4/nfbZCLtv7LmovcbOm+n2LU363iWM0A==",
++      "peerDependencies": {
++        "preact": "^10.0.0"
++      },
++      "peerDependenciesMeta": {
++        "preact": {
++          "optional": true
++        }
++      }
++    },
++    "node_modules/@tik-choco/mistseed/node_modules/@tik-choco/mistvault": {
++      "version": "0.4.1",
++      "resolved": "https://registry.npmjs.org/@tik-choco/mistvault/-/mistvault-0.4.1.tgz",
++      "integrity": "sha512-Kd8YCgBUI+CkNM7n8Z9XeBXUQzyiYKcEoyIu5PnJq3Z+BxiArfjJb73YeXJ/7zIso66EfFQfRR3kKRKzftvi/Q==",
++      "peerDependencies": {
++        "preact": "^10.0.0",
++        "vitest": ">=1"
++      },
++      "peerDependenciesMeta": {
++        "preact": {
++          "optional": true
++        },
++        "vitest": {
++          "optional": true
++        }
++      }
++    },
++    "node_modules/@tik-choco/mistsign": {
++      "version": "0.1.2",
++      "resolved": "https://registry.npmjs.org/@tik-choco/mistsign/-/mistsign-0.1.2.tgz",
++      "integrity": "sha512-4K+AzfOAYe6OIzsvDCCOHBobNA5NYgaSWJ0G9EbByCiOpsfCrwCHYSWR0hQO+hetQ6YPImgRybUGKIqsZk5LrA==",
++      "peerDependencies": {
++        "@tik-choco/mistseed": ">=0.2.0 <0.5.0",
++        "preact": "^10.0.0"
++      },
++      "peerDependenciesMeta": {
++        "@tik-choco/mistseed": {
++          "optional": true
++        },
++        "preact": {
++          "optional": true
++        }
+       }
+     },
+     "node_modules/@tik-choco/mistvault": {
+diff --git a/package.json b/package.json
+index 701e4c5..92ed521 100644
+--- a/package.json
++++ b/package.json
+@@ -18,9 +18,10 @@
+     "@codemirror/view": "^6.43.6",
+     "@lezer/markdown": "^1.6.4",
+     "@tik-choco/mistai": "0.10.5",
+-    "@tik-choco/mistlib": "0.7.3-beta.6",
++    "@tik-choco/mistlib": "0.8.0-beta.6",
+     "@tik-choco/mistlib-mcp": "^0.2.0",
+-    "@tik-choco/mistlib-web": "0.3.1-beta.5",
++    "@tik-choco/mistlib-web": "0.3.1-beta.7",
++    "@tik-choco/mistseed": "0.4.4",
+     "@tik-choco/mistvault": "^0.4.2",
+     "d3-force": "^3.0.0",
+     "dompurify": "^3.2.4",
+diff --git a/src/lib/__tests__/deviceId.test.ts b/src/lib/__tests__/deviceId.test.ts
+new file mode 100644
+index 0000000..708f92d
+--- /dev/null
++++ b/src/lib/__tests__/deviceId.test.ts
+@@ -0,0 +1,42 @@
++import { memoryStorage } from "@tik-choco/mistvault/testing";
++import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
++
++// A tab of its own: fresh modules and sessionStorage, but the browser's localStorage.
++async function openTab() {
++  vi.resetModules();
++  vi.stubGlobal("sessionStorage", memoryStorage());
++  const { currentDeviceId } = await import("../deviceId");
++  const { currentNodeId } = await import("../mistNode");
++  const { dailyNoteId, weeklyNoteId } = await import("../dailyNotes");
++  return { currentDeviceId, currentNodeId, dailyNoteId, weeklyNoteId };
++}
++
++beforeEach(() => { vi.stubGlobal("localStorage", memoryStorage()); });
++afterEach(() => vi.unstubAllGlobals());
++
++describe("periodic note ids and the network node id", () => {
++  const date = new Date(2026, 11, 31);
++  const saved = "0b0e7c1e-0000-4000-8000-000000000001";
++
++  it("keeps the daily and weekly ids of a browser that used the old connection code", async () => {
++    localStorage.setItem("tc-note:node-id", saved);
++    for (let tab = 0; tab < 2; tab++) {
++      const { currentNodeId, dailyNoteId, weeklyNoteId } = await openTab();
++      const wire = currentNodeId();
++      // The literal ids that the code before mistseed made from this node id.
++      expect(dailyNoteId(date)).toBe(`daily-${saved}-2026-12-31`);
++      expect(weeklyNoteId(date)).toBe(`weekly-${saved}-2026-W53`);
++      expect(wire).not.toBe(saved);
++      expect(localStorage.getItem("tc-note:node-id")).toBe(saved);
++    }
++  });
++
++  it("gives a new browser one permanent id and every tab its own node id", async () => {
++    const a = await openTab();
++    const first = a.dailyNoteId(date), firstNode = a.currentNodeId();
++    const b = await openTab();
++    expect(b.dailyNoteId(date)).toBe(first);
++    expect(b.currentDeviceId()).toBe(localStorage.getItem("tc-note:node-id"));
++    expect(b.currentNodeId()).not.toBe(firstNode);
++  });
++});
+diff --git a/src/lib/__tests__/mistNode.test.ts b/src/lib/__tests__/mistNode.test.ts
+index 995a99f..3ceea5c 100644
+--- a/src/lib/__tests__/mistNode.test.ts
++++ b/src/lib/__tests__/mistNode.test.ts
+@@ -35,6 +35,7 @@ const { MockMistNode, instances } = vi.hoisted(() => {
+     }
+ 
+     sendMessage(): void {}
++    setConfig(): void {}
+ 
+     /** Test helper: simulates the wasm side firing an event for `roomId`. */
+     fire(eventType: number, fromId: string, payload: unknown, roomId: string): void {
+@@ -48,7 +49,7 @@ const { MockMistNode, instances } = vi.hoisted(() => {
+ 
+ vi.mock("@tik-choco/mistlib-web", () => ({ MistNode: MockMistNode }));
+ 
+-// mistNode.ts's getPageNodeId() reads/writes localStorage on first use.
++// mistseed keeps the tab's node id in sessionStorage.
+ function createMemoryStorage(): Storage {
+   const store = new Map<string, string>();
+   return {
+@@ -65,6 +66,7 @@ function createMemoryStorage(): Storage {
+ 
+ beforeAll(() => {
+   vi.stubGlobal("localStorage", createMemoryStorage());
++  vi.stubGlobal("sessionStorage", createMemoryStorage());
+ });
+ 
+ describe("mistai node bridge", () => {
+@@ -98,6 +100,23 @@ describe("mistai node bridge", () => {
+     expect(node.initialized).toBe(true); expect(instances).toHaveLength(1);
+   });
+ 
++  it("reports a failed join and can join the same room again", async () => {
++    const { createSharedMistNode, currentNodeId } = await import("../mistNode");
++    const node = instances[0];
++    const join = vi.spyOn(node, "joinRoomAsync").mockRejectedValueOnce(new Error("no relay"));
++    const handle = createSharedMistNode(currentNodeId());
++    const events: string[] = [];
++    handle.onEvent((_type, from) => events.push(from));
++    await handle.init();
++    await expect(handle.joinRoom("retry-room")).rejects.toThrow("no relay");
++    await handle.joinRoom("retry-room");
++    expect(join).toHaveBeenCalledTimes(2);
++    node.fire(EVENT_RAW, "peer", new Uint8Array([1]), "retry-room");
++    expect(events).toEqual(["peer"]);
++    handle.leaveRoom();
++    join.mockRestore();
++  });
++
+   it("keeps the app room active when a vault transport joins and leaves its own room", async () => {
+     const { createMistVaultTransport } = await import("@tik-choco/mistvault");
+     const { createSharedMistNode, currentNodeId } = await import("../mistNode");
+diff --git a/src/lib/__tests__/periodicNotes.test.ts b/src/lib/__tests__/periodicNotes.test.ts
+index 0223ae1..354e09d 100644
+--- a/src/lib/__tests__/periodicNotes.test.ts
++++ b/src/lib/__tests__/periodicNotes.test.ts
+@@ -16,7 +16,8 @@ vi.mock("@tik-choco/mistlib-web", () => ({
+   }),
+   storage_get: async (cid: string) => blobs.get(cid)!,
+ }));
+-vi.mock("../mistNode", () => ({ ensureMistNode: async () => {}, currentNodeId: () => "self" }));
++vi.mock("../mistNode", () => ({ ensureMistNode: async () => {} }));
++vi.mock("../deviceId", () => ({ currentDeviceId: () => "self" }));
+ 
+ beforeEach(() => {
+   vi.stubGlobal("localStorage", memoryStorage());
+diff --git a/src/lib/dailyNotes.ts b/src/lib/dailyNotes.ts
+index be1ae1e..20138b8 100644
+--- a/src/lib/dailyNotes.ts
++++ b/src/lib/dailyNotes.ts
+@@ -1,7 +1,7 @@
+ // Which notes are daily notes, weekly notes or templates. Daily ids keep the
+ // format the "today" button has always used, so existing notes stay linked.
+ import { createLocalStore, isRecord } from "./localStore";
+-import { currentNodeId } from "./mistNode";
++import { currentDeviceId } from "./deviceId";
+ import type { Folder, NoteMeta } from "./mistlib";
+ 
+ export type PeriodicKind = "daily" | "weekly";
+@@ -41,11 +41,11 @@ export function weekKey(date: Date): string {
+ }
+ 
+ export function dailyNoteId(date: Date): string {
+-  return `daily-${currentNodeId()}-${dateKey(date)}`;
++  return `daily-${currentDeviceId()}-${dateKey(date)}`;
+ }
+ 
+ export function weeklyNoteId(date: Date): string {
+-  return `weekly-${currentNodeId()}-${weekKey(date)}`;
++  return `weekly-${currentDeviceId()}-${weekKey(date)}`;
+ }
+ 
+ export function periodicKind(id: string): PeriodicKind | null {
+diff --git a/src/lib/deviceId.ts b/src/lib/deviceId.ts
+new file mode 100644
+index 0000000..a0de121
+--- /dev/null
++++ b/src/lib/deviceId.ts
+@@ -0,0 +1,15 @@
++const DEVICE_ID_KEY = "tc-note:node-id";
++let deviceId: string | null = null;
++
++/**
++ * This browser's permanent id. Daily and weekly note ids contain it and the vault records it, so neither
++ * the key nor the value may change. It was also the network node id before the move to mistseed, hence the
++ * key's name. On the network use currentNodeId() of ./mistNode, which differs in every tab.
++ */
++export function currentDeviceId(): string {
++  if (!deviceId) {
++    deviceId = localStorage.getItem(DEVICE_ID_KEY) || crypto.randomUUID();
++    localStorage.setItem(DEVICE_ID_KEY, deviceId);
++  }
++  return deviceId;
++}
+diff --git a/src/lib/mistNode.ts b/src/lib/mistNode.ts
+index 97173c9..04ddba8 100644
+--- a/src/lib/mistNode.ts
++++ b/src/lib/mistNode.ts
+@@ -1,45 +1,51 @@
+-import { MistNode } from "@tik-choco/mistlib-web";
+-import { mistSignalingConfig } from "./mistSignaling";
++import type { MistNode } from "@tik-choco/mistlib-web";
+ import { createSharedNodeScope, type MistNodeLike } from "@tik-choco/mistai";
++import { acquireRoom, configureNode, currentNodeId, ensureNode, subscribeRoom } from "@tik-choco/mistseed/node";
+ 
++export { currentNodeId };
+ export type NodeEventHandler = (eventType: number, fromId: string, payload: unknown, roomId: string) => void;
+-const NODE_ID_KEY = "tc-note:node-id";
+-let pageNodeId: string | null = null;
+-let node: InstanceType<typeof MistNode> | null = null;
+-let initPromise: Promise<InstanceType<typeof MistNode>> | null = null;
+-let eventHandler: Parameters<MistNodeLike["onEvent"]>[0] | undefined;
+ 
+-export function currentNodeId(): string {
+-  if (!pageNodeId) {
+-    pageNodeId = localStorage.getItem(NODE_ID_KEY) || crypto.randomUUID();
+-    localStorage.setItem(NODE_ID_KEY, pageNodeId);
+-  }
+-  return pageNodeId;
+-}
++// One id per tab, for the network only. Note ids use currentDeviceId() of ./deviceId instead.
++configureNode({ app: "tc-note", nodeIdKey: "tc-note:wire-id" });
++
++/** The page's one node, shared by storage and every room. */
++export const ensureMistNode: () => Promise<MistNode> = ensureNode;
+ 
+-// Storage and every room share the wrapper's single active node. Install its
+-// event slot once; mistai owns event fan-out and room reference counting.
+-export async function ensureMistNode(): Promise<InstanceType<typeof MistNode>> {
+-  if (node && (node as unknown as { initialized: boolean }).initialized) return node;
+-  if (!initPromise) {
+-    initPromise = (async () => {
+-      if (!node) {
+-        node = new MistNode(currentNodeId(), mistSignalingConfig());
+-        node.onEvent((type, from, payload, room) => eventHandler?.(type, from, payload, room));
+-      }
+-      await node.init();
+-      return node;
+-    })();
+-    void initPromise.then(() => { initPromise = null; }, () => { initPromise = null; });
++let node: MistNode | null = null;
++let eventHandler: Parameters<MistNodeLike["onEvent"]>[0] | undefined;
++const rooms = new Map<string, () => void>();
++
++// mistseed owns the node and the room leases. mistai's scope stays on top because folder sync and the
++// vault wait for joinRoom() to settle.
++async function joinRoom(roomId: string): Promise<void> {
++  node = await ensureNode();
++  if (rooms.has(roomId)) return;
++  const unsubscribe = subscribeRoom(roomId, (type, from, payload) => eventHandler?.(type, from, payload, roomId));
++  let release = () => {};
++  const leave = () => {
++    if (rooms.get(roomId) === leave) rooms.delete(roomId);
++    unsubscribe();
++    release();
++  };
++  rooms.set(roomId, leave);
++  try {
++    const lease = acquireRoom(roomId);
++    release = lease.release;
++    await lease.ready;
++  } catch (error) {
++    leave();
++    throw error;
+   }
+-  return initPromise;
+ }
+ 
+-export const createSharedMistNode = createSharedNodeScope(() => ({
+-  init: async () => { await ensureMistNode(); },
++const scope = createSharedNodeScope(() => ({
++  init: async () => { node = await ensureNode(); },
+   onEvent: handler => { eventHandler = handler; },
+-  joinRoom: async roomId => { const n = await ensureMistNode(); await n.joinRoomAsync(roomId); },
+-  joinRoomAsync: async roomId => { const n = await ensureMistNode(); await n.joinRoomAsync(roomId); },
+-  leaveRoom: roomId => { if (roomId) node?.leaveRoom(roomId); },
++  joinRoom,
++  joinRoomAsync: joinRoom,
++  leaveRoom: roomId => { if (roomId) rooms.get(roomId)?.(); },
+   sendMessage: (toId, payload, delivery, roomId) => { node?.sendMessage(toId, payload, delivery, roomId); },
+ }));
++
++/** Every handle is the page's one node, whatever id its caller keeps (mistai passes the stored device id). */
++export const createSharedMistNode = (_nodeId: string): MistNodeLike => scope(currentNodeId());
+diff --git a/src/lib/mistSignaling.ts b/src/lib/mistSignaling.ts
+deleted file mode 100644
+index 9784adc..0000000
+--- a/src/lib/mistSignaling.ts
++++ /dev/null
+@@ -1,69 +0,0 @@
+-// This is the canonical reference copy
+-// (protocol/docs/data-contracts/reference/mistSignaling.ts). Don't hand-edit the
+-// vendored per-app copies directly — regenerate them with
+-// protocol/scripts/sync-vendored.mjs instead, so drift doesn't creep back in.
+-//
+-// The Nostr signaling namespace every tik-choco app shares. `inviteSalt` and
+-// `inviteCode` together derive the secret that scopes peer discovery, so two
+-// peers only ever see each other when both values match. Every app in this
+-// family must therefore pass the SAME pair, or cross-app rooms — tc-chat rooms,
+-// tc-news's global-articles room, tc-storage folder shares, the mistl DID
+-// pairing room — silently split into per-app islands where each side just sees
+-// an empty room.
+-//
+-// These are NOT secrets. They ship in the JS bundle of public static sites, so
+-// anyone can read them and join the namespace; they separate this family's
+-// discovery traffic from everyone else's, nothing more. Don't treat membership
+-// here as authorization — the wire-level DID signatures do that.
+-//
+-// Why an explicit pair at all: mistlib ships a built-in default
+-// ("nostr-sig-test-local-salt" / "dev-invite-001") that its signaling spec
+-// reserves for local-relay development. Every deployment that left it alone met
+-// every other such deployment on the public relays. The web wrapper now refuses
+-// to build a config without an explicit pair; the engine still defaults, so
+-// native callers (mistl) must set it deliberately.
+-
+-/** Discovery namespace salt. Changing it moves every room to a new namespace. */
+-export const MIST_INVITE_SALT = "tik-choco-v1";
+-
+-/** Discovery namespace code. Public, not a credential — see this file's header. */
+-export const MIST_INVITE_CODE = "tik-choco-public-v1";
+-
+-export type MistSignalingConfig = {
+-  signaling: {
+-    mode: "nostr_auto";
+-    nostr: {
+-      relays: string[];
+-      discoveryKind: number;
+-      messageKind: number;
+-      ttlSeconds: number;
+-      inviteSalt: string;
+-      inviteCode: string;
+-    };
+-  };
+-};
+-
+-/**
+- * The config to hand `new MistNode(id, config)`.
+- *
+- * With an empty `relays` list, mistlib resolves its default relay list.
+- * Auto mode tries local relays first and falls back to public relays.
+- * discoveryKind/messageKind/ttlSeconds mirror
+- * the wrapper's own defaults and are spelled out so an upstream default change
+- * can't silently move this family's traffic.
+- */
+-export function mistSignalingConfig(): MistSignalingConfig {
+-  return {
+-    signaling: {
+-      mode: "nostr_auto",
+-      nostr: {
+-        relays: [],
+-        discoveryKind: 25049,
+-        messageKind: 25050,
+-        ttlSeconds: 600,
+-        inviteSalt: MIST_INVITE_SALT,
+-        inviteCode: MIST_INVITE_CODE,
+-      },
+-    },
+-  };
+-}
+diff --git a/src/lib/vault/index.ts b/src/lib/vault/index.ts
+index fd8481f..a276c4f 100644
+--- a/src/lib/vault/index.ts
++++ b/src/lib/vault/index.ts
+@@ -1,5 +1,6 @@
+ import { createMistVaultTransport, createVault, loadAppState, saveAppState } from "@tik-choco/mistvault";
+ import { storage_add, storage_get } from "@tik-choco/mistlib-web";
++import { currentDeviceId } from "../deviceId";
+ import { createSharedMistNode, currentNodeId, ensureMistNode } from "../mistNode";
+ import { createVaultAdapter } from "./adapter";
+ import { combineVaults } from "./combined";
+@@ -46,7 +47,7 @@ export const subscribeFolderVaults = (listener: () => void) => {
+ export const prepareDeleteOldFolderHead = (room: string) => folderVaults?.prepareDeleteOldHead(room);
+ 
+ export function startFolderVaults(room: string | null, inviteSetting: unknown) {
+-  const scopes = createNoteScopeVaults({ nodeId: currentNodeId(), transportFor });
++  const scopes = createNoteScopeVaults({ nodeId: currentDeviceId(), transportFor });
+   folderVaults = scopes;
+   if (room) scopes.hint(room, inviteSetting);
+   const unsubscribe = scopes.subscribe(notify);
+diff --git a/vite.config.ts b/vite.config.ts
+index 429439e..c90af1f 100644
+--- a/vite.config.ts
++++ b/vite.config.ts
+@@ -100,6 +100,8 @@ export default defineConfig(({ mode }) => {
+     },
+   },
+   test: {
++    // mistseed imports mistlib-web itself; only an inlined package sees the tests' mock of it.
++    server: { deps: { inline: ['@tik-choco/mistseed'] } },
+     // Vitest's default excludes don't cover dotfolders like .claude/ — without
+     // this, `npm test` from the repo root also picks up and re-runs every
+     // test file inside any git worktree checked out under .claude/worktrees/
