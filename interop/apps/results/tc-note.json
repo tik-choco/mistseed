@@ -3,12 +3,12 @@
   "name": "tc-note",
   "repository": "https://github.com/tik-choco/tc-note.git",
   "public": true,
-  "commit": "1054375f4eff1765f1de0319811ceb55cc4de5a7",
-  "startedAt": "2026-12-31T09:55:58.782Z",
+  "commit": "0a43ce49d7040f1ed821f2a951fb90be26731df7",
+  "startedAt": "2026-12-31T11:16:05.993Z",
   "conditions": {
     "tests": {
       "ok": true,
-      "passed": 1288,
+      "passed": 1299,
       "failed": 0,
       "skipped": 0
     },
@@ -23,7 +23,7 @@
       "steps": [
         {
           "name": "the old build makes today's note and stores its text",
-          "ms": 1874
+          "ms": 1881
         },
         {
           "name": "the new build shows the same note, text and index, and Today opens the same id",
@@ -35,23 +35,23 @@
         },
         {
           "name": "the note is moved to the shared folder",
-          "ms": 1
+          "ms": 2
         },
         {
           "name": "new and new connect; the daily note goes both ways",
-          "ms": 8912
+          "ms": 8208
         },
         {
           "name": "new and new: each reloads and the exchange works again",
-          "ms": 13339
+          "ms": 13365
         },
         {
           "name": "both browsers end with the same id, and a's own id never changed",
-          "ms": 7,
+          "ms": 6,
           "note": "7 texts"
         }
       ],
-      "relayEvents": 435,
+      "relayEvents": 429,
       "script": {
         "file": "interop/tc-note/browser.mjs",
         "sha256": "7d0bd3dbb58b4e435c7d2efb5e9b2fa7acdba1bd55ca70ffb3225cecae08c161"
@@ -59,7 +59,7 @@
       "refused": []
     }
   },
-  "commitDate": "2026-12-31T18:40:03+09:00",
+  "commitDate": "2026-12-31T20:12:29+09:00",
   "dependency": "0.4.4",
   "installed": [
     {
@@ -79,22 +79,22 @@
     }
   ],
   "changedByCommands": [],
-  "finishedAt": "2026-12-31T09:56:49.808Z",
+  "finishedAt": "2026-12-31T11:16:56.007Z",
   "commands": [
     {
       "step": "clone",
       "command": "git clone --quiet --no-checkout https://github.com/tik-choco/tc-note.git <work>/tc-note",
       "exitCode": 0,
-      "startedAt": "2026-12-31T09:55:58.782Z",
-      "ms": 848,
+      "startedAt": "2026-12-31T11:16:05.994Z",
+      "ms": 1115,
       "lines": 1,
       "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
     },
     {
       "step": "checkout",
-      "command": "git -c advice.detachedHead=false checkout --quiet --detach 1054375f4eff1765f1de0319811ceb55cc4de5a7",
+      "command": "git -c advice.detachedHead=false checkout --quiet --detach 0a43ce49d7040f1ed821f2a951fb90be26731df7",
       "exitCode": 0,
-      "startedAt": "2026-12-31T09:55:59.631Z",
+      "startedAt": "2026-12-31T11:16:07.110Z",
       "ms": 21,
       "lines": 1,
       "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
@@ -103,17 +103,17 @@
       "step": "commit",
       "command": "git rev-parse HEAD",
       "exitCode": 0,
-      "startedAt": "2026-12-31T09:55:59.653Z",
+      "startedAt": "2026-12-31T11:16:07.131Z",
       "ms": 3,
       "lines": 1,
-      "sha256": "1003062b6ca7dcf42066187e8b3765474e1f3ec23654e3f698ad14b90e978d06"
+      "sha256": "607e1c63c8c1b6c9f0f123dee74fa49d819ddc51e1c4bc6b81ac549e9f94b501"
     },
     {
       "step": "install",
       "command": "npm ci",
       "exitCode": 0,
-      "startedAt": "2026-12-31T09:55:59.660Z",
-      "ms": 3726,
+      "startedAt": "2026-12-31T11:16:07.137Z",
+      "ms": 3077,
       "lines": 16,
       "sha256": "7d725027ed0f1b94b4d76e52f6c69f9b13215ad90be9a203e13f6b3ba3eadd17"
     },
@@ -121,25 +121,25 @@
       "step": "tests",
       "command": "npm test",
       "exitCode": 0,
-      "startedAt": "2026-12-31T09:56:03.448Z",
-      "ms": 15079,
+      "startedAt": "2026-12-31T11:16:10.282Z",
+      "ms": 15083,
       "lines": 12,
-      "sha256": "016f1bdb62b8fddc26dd7eb12a68240d22a247ca6d0b87be8cc097808b5661c8"
+      "sha256": "ebb202622c5bce13e1926861b994617cd2cda48cb368e496b95d4de4876180fa"
     },
     {
       "step": "build",
       "command": "npm run build",
       "exitCode": 0,
-      "startedAt": "2026-12-31T09:56:18.527Z",
-      "ms": 6230,
+      "startedAt": "2026-12-31T11:16:25.366Z",
+      "ms": 6253,
       "lines": 389,
-      "sha256": "70b02070ed0a687ffdbff3e5810789454b27e3313b143100e2dc4649ccc9e468"
+      "sha256": "db8d00d7410ec311103ca82fb43d3e82955b07927fd67d243cad949567896746"
     },
     {
       "step": "status",
       "command": "git status --porcelain",
       "exitCode": 0,
-      "startedAt": "2026-12-31T09:56:24.757Z",
+      "startedAt": "2026-12-31T11:16:31.619Z",
       "ms": 11,
       "lines": 1,
       "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
@@ -148,10 +148,10 @@
       "step": "room",
       "command": "node <mistseed>/interop/apps/room.mjs note <work>/tc-note",
       "exitCode": 0,
-      "startedAt": "2026-12-31T09:56:24.769Z",
-      "ms": 25039,
+      "startedAt": "2026-12-31T11:16:31.630Z",
+      "ms": 24377,
       "lines": 42,
-      "sha256": "7fa80c208e3da459c3646dfa226d01baa9d7f1339c96a5c706dabaa726564511"
+      "sha256": "e97cd9ffa3e6292c4fd10537eb9b2a41db432790c92bc37ed9ef32752d966b73"
     }
   ],
   "environment": {
@@ -159,10 +159,10 @@
     "npm": "9.2.0",
     "platform": "linux x64",
     "playwrightCore": "1.65.2",
-    "mistseedCommit": "4091020cf021c7d4a341322ce1a9c8fc235258b9",
+    "mistseedCommit": "fffef1dc4bcd7e477b0a9323fb3b44958aba57ed",
     "mistseedSourceChanges": "",
     "scripts": {
-      "apps.mjs": "0a5e2ba05db366401287801044b963ea0e87651123f7564f9c26ba7d7598885d",
+      "apps.mjs": "041cf9dda7c569efe2c34d1768cb021a2fe550e842fa7142df2f32cba51fc178",
       "peers/mcp-gateway/gateway.js": "ca1c5e925065c917e2c2d9dd8a0ea1bc71ae88c397e3f0b4d5c0ac09bdc47fdf",
       "peers/mcp-gateway/index.html": "0b00961e672da8a5eed1c72819231212bca7be3f1c0b066792cea045c7b8c3c2",
       "peers/provider/index.html": "9af46da9a3de0d61f79cf7889e8eea5c6f91bd3e4755d3f557f954aeb22a623a",

@@ -17,7 +17,7 @@ export const APPS = [
   app("tc-mistllm", "c89b0adbadd6f79925bb8c837b22fda6b49d0820", { owner: "tik-choco-lab", private: true, room: "mistllm" }),
   app("tc-music", "3d1a94c76f62bffc38f36d36927f82b364f2872a", { room: "music" }),
   app("tc-news", "d5843487d7fd7455c77c2aac983aeba5b819dc72", { room: "news" }),
-  app("tc-note", "1054375f4eff1765f1de0319811ceb55cc4de5a7", { room: "note" }),
+  app("tc-note", "0a43ce49d7040f1ed821f2a951fb90be26731df7", { room: "note" }),
   // Its browser is the headless shell: the full Chromium cannot open its socket below a long temporary path.
   app("tc-presenter", "09d7955a29e3e6f6ae2b5f6e8fd09cc0b9e2d7a6", { browserEnv: "TC_PRESENTER_BROWSER",
     room: ["node", "--test", "--test-name-pattern=follows|takes over", "scripts/e2e.mjs"], roomTests: 3 }),

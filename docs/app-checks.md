@@ -31,7 +31,7 @@ after each verdict is the exit code of the command.
 | tc-mistllm (private) | `c89b0adbadd6f79925bb8c837b22fda6b49d0820` | 0.4.3 | pass (0), 72 tests | pass (0) | pass (0) | 2026-12-29 | [json](../interop/apps/results/tc-mistllm.json) | **passed** |
 | tc-music | `3d1a94c76f62bffc38f36d36927f82b364f2872a` | 0.4.2 | pass (0), 56 tests | pass (0) | pass (0) | 2026-12-29 | [json](../interop/apps/results/tc-music.json), [log](../interop/apps/results/logs/tc-music.log) | **passed** |
 | tc-news | `d5843487d7fd7455c77c2aac983aeba5b819dc72` | 0.2.0 | pass (0), 880 tests | pass (0) | pass (0) | 2026-12-31 | [json](../interop/apps/results/tc-news.json), [log](../interop/apps/results/logs/tc-news.log) | **passed** |
-| tc-note | `1054375f4eff1765f1de0319811ceb55cc4de5a7` | 0.4.4 | pass (0), 1288 tests | pass (0) | pass (0) | 2026-12-31 | [json](../interop/apps/results/tc-note.json), [log](../interop/apps/results/logs/tc-note.log) | **passed** |
+| tc-note | `0a43ce49d7040f1ed821f2a951fb90be26731df7` | 0.4.4 | pass (0), 1299 tests | pass (0) | pass (0) | 2026-12-31 | [json](../interop/apps/results/tc-note.json), [log](../interop/apps/results/logs/tc-note.log) | **passed** |
 | tc-presenter | `09d7955a29e3e6f6ae2b5f6e8fd09cc0b9e2d7a6` | 0.2.0 | pass (0), 80 tests | pass (0) | pass (0) | 2026-12-31 | [json](../interop/apps/results/tc-presenter.json), [log](../interop/apps/results/logs/tc-presenter.log) | **passed** |
 | tc-streaming (private) | `18ecdd919b51679a9bf0731c40d59921e300cd66` | 0.2.0 | pass (0), 649 tests | pass (0) | pass (0) | 2026-12-29 | [json](../interop/apps/results/tc-streaming.json) | **passed** |
 | tc-town | `0127f76cf8bdba2837de93d8b5b74b8165edadea` | 0.2.0 | pass (0), 446 tests | pass (0) | pass (0) | 2026-12-31 | [json](../interop/apps/results/tc-town.json), [log](../interop/apps/results/logs/tc-town.log) | **passed** |
@@ -47,11 +47,21 @@ repository of tik-choco, tik-choco-lab and metaverse-gdm that is neither archive
 `package.json` has `@tik-choco/mistseed` in `dependencies` and code other than tests imports it. Each repository counts once.
 
 tc-note was added on 2026-12-31, when its move to mistseed 0.4.4 was in its `develop` (`1054375f4eff`): `dependencies` has mistseed
-and `src/lib/mistNode.ts` imports it. That makes 20 apps in use, all 20 of them checked and passed.
+and `src/lib/mistNode.ts` imports it. That makes 20 apps in use, all 20 of them checked and passed. Its `develop` then moved on to `0a43ce49d704`, which was checked
+the same day in place of the first commit. It is the same app, so the number in use stays 20.
 
 The heads were compared again on 2026-12-31. Of the 19 apps listed before, nine had moved on (gdm-web-world, tc-chat, tc-home, tc-linkai, tc-livetail,
-tc-news, tc-presenter, tc-town and tc-web-p2p) and were checked again at their new heads; the other ten had not. So every commit
-above, tc-note's included, was the head of `develop` at 18:55 JST on 2026-12-31. The list of repositories was not searched again.
+tc-news, tc-presenter, tc-town and tc-web-p2p) and were checked again at their new heads; the other ten had not. The list of repositories was not searched again.
+
+All 20 commits above were compared with `git ls-remote` once more at 20:17 JST on 2026-12-31, after the new check of tc-note. The two numbers differ:
+
+- **Passed at the fixed commit in the table: 20 of 20.**
+- **Passed, and that commit was still the head of `develop`: 18 of 20**, tc-note's included.
+
+| App | Commit in the table | Head of `develop` at 20:17 JST, not checked |
+| --- | --- | --- |
+| gdm-web-world | `fe43c091e53b` | `581d272ab2003613085d10c203540146b8b77f0d` |
+| tc-web-p2p | `0738635fc50c` | `f0ae437834c7c353ecef820d601ec028aed0f86a` |
 
 Not counted:
 
