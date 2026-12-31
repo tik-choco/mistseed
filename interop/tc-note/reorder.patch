@@ -1,0 +1,232 @@
+diff --git a/src/components/NotePane.tsx b/src/components/NotePane.tsx
+index 630709f..059440f 100644
+--- a/src/components/NotePane.tsx
++++ b/src/components/NotePane.tsx
+@@ -104,6 +104,7 @@ export function NotePane(props: {
+     setBlocksSnapshot: session.setBlocksSnapshot,
+     setContent: session.setContent,
+     activeBlockIndex,
++    setActiveBlockIndex,
+     noteId: activeId,
+     folderRoomId: activeFolder?.roomId ?? null,
+   });
+diff --git a/src/hooks/__tests__/useCollabTyping.test.ts b/src/hooks/__tests__/useCollabTyping.test.ts
+index a75683f..3846e2d 100644
+--- a/src/hooks/__tests__/useCollabTyping.test.ts
++++ b/src/hooks/__tests__/useCollabTyping.test.ts
+@@ -21,6 +21,9 @@ import { useCollab } from "../useCollab";
+ const EVENT_RAW = 0;
+ type Handler = Parameters<MistNodeLike["onEvent"]>[0];
+ 
++/** While set, messages wait here instead, to arrive together in one task. */
++let held: (() => void)[] | null = null;
++
+ /** The two ends of one note's room. Messages arrive as tasks of their own. */
+ function connect(noteId: string): MistNodeLike {
+   const handlers: Record<string, Handler | undefined> = {};
+@@ -29,7 +32,9 @@ function connect(noteId: string): MistNodeLike {
+     joinRoom: async () => {},
+     leaveRoom: () => { delete handlers[me]; },
+     sendMessage: (_to: string | null, payload: Uint8Array) => {
+-      setTimeout(() => handlers[other]?.(EVENT_RAW, me, payload), 0);
++      const deliver = () => handlers[other]?.(EVENT_RAW, me, payload);
++      if (held) held.push(deliver);
++      else setTimeout(deliver, 0);
+     },
+   }) as unknown as MistNodeLike;
+   nodes.set(noteId, end("me", "peer"));
+@@ -47,7 +52,7 @@ function Editor({ initial }: { initial: Note }) {
+   const [active, setActive] = useState(initial.active);
+   useCollab({
+     noteId, folderRoomId: "room", title, blocksSnapshot: blocks, activeBlockIndex: active,
+-    setTitle, setContent, setBlocksSnapshot: setBlocks,
++    setTitle, setContent, setBlocksSnapshot: setBlocks, setActiveBlockIndex: setActive,
+   });
+   screen = {
+     noteId, title, blocks, active, content,
+@@ -67,18 +72,28 @@ const settle = () => new Promise((resolve) => setTimeout(resolve, 120));
+ const peers: CollabSession[] = [];
+ const textOf = (session: CollabSession) => session.order.toArray().map((id) => session.blockContents.get(id));
+ 
+-async function openWithPeer(note: Note) {
++async function openWithPeer(note: Note, theirs = note.blocks) {
+   const peer = new CollabSession({ name: "Peer", color: "#888" }, {}, {
+     ensure: async () => connect(note.noteId), currentId: () => "peer",
+   });
+   peers.push(peer);
+   await peer.join("room");
+-  peer.seed(note.noteId, note.title, note.blocks);
++  peer.seed(note.noteId, note.title, theirs);
+   render(h(Editor, { initial: note }), root);
+   await settle();
+   return peer;
+ }
+ 
++const addAt = (peer: CollabSession, index: number, value: string) => peer.transact(() => {
++  const id = crypto.randomUUID();
++  peer.order.insert(index, [id]);
++  peer.blockContents.set(id, value);
++});
++const removeAt = (peer: CollabSession, index: number) => peer.transact(() => {
++  peer.blockContents.delete(peer.order.get(index));
++  peer.order.delete(index);
++});
++
+ /** One key: the active block gets the character, as in LivePreviewEditor. */
+ async function key(character: string) {
+   const blocks = screen.blocks.slice();
+@@ -94,6 +109,7 @@ describe("typing while a peer has the note open", () => {
+     vi.spyOn(console, "debug").mockImplementation(() => {});
+   });
+   afterEach(() => {
++    held = null;
+     render(null, root);
+     for (const peer of peers.splice(0)) peer.destroy();
+     vi.restoreAllMocks();
+@@ -133,6 +149,79 @@ describe("typing while a peer has the note open", () => {
+     expect(textOf(peer)).toEqual(["theirs++++", "mine"]);
+   });
+ 
++  it("keeps typing in the same block when the peer adds a line above it", async () => {
++    const peer = await openWithPeer({ noteId: "add-above", title: "Title", blocks: ["first", "mine"], active: 1 });
++    await key("1");
++    addAt(peer, 0, "new");
++    await settle();
++    expect(screen.active).toBe(2);
++    await key("2");
++    await settle();
++    expect(screen.blocks).toEqual(["new", "first", "mine12"]);
++    expect(textOf(peer)).toEqual(["new", "first", "mine12"]);
++  });
++
++  it("keeps typing in the same block when the peer removes a line above it", async () => {
++    const peer = await openWithPeer({ noteId: "remove-above", title: "Title", blocks: ["first", "mine", "last"], active: 1 });
++    await key("1");
++    removeAt(peer, 0);
++    await settle();
++    expect(screen.active).toBe(0);
++    await key("2");
++    await settle();
++    expect(screen.blocks).toEqual(["mine12", "last"]);
++    expect(textOf(peer)).toEqual(["mine12", "last"]);
++  });
++
++  it("follows the block through several changes that arrive before the next render", async () => {
++    const peer = await openWithPeer({ noteId: "burst", title: "Title", blocks: ["first", "mine", "last"], active: 1 });
++    const messages: (() => void)[] = held = [];
++    addAt(peer, 0, "new 1");
++    addAt(peer, 0, "new 2");
++    removeAt(peer, 2);
++    held = null;
++    expect(messages.length).toBeGreaterThanOrEqual(3);
++    messages.forEach((deliver) => deliver());
++    await settle();
++    expect(screen.active).toBe(2);
++    await key("1");
++    await settle();
++    expect(textOf(peer)).toEqual(["new 2", "new 1", "mine1", "last"]);
++  });
++
++  it("stays put when the peer changes only what is below", async () => {
++    const peer = await openWithPeer({ noteId: "below", title: "Title", blocks: ["mine", "last"], active: 0 });
++    removeAt(peer, 1);
++    addAt(peer, 1, "new");
++    await settle();
++    await key("1");
++    await settle();
++    expect(textOf(peer)).toEqual(["mine1", "new"]);
++  });
++
++  it("stops editing when the peer removes the block itself", async () => {
++    const peer = await openWithPeer({ noteId: "remove-own", title: "Title", blocks: ["first", "mine", "last"], active: 1 });
++    removeAt(peer, 1);
++    await settle();
++    expect(screen.active).toBeNull();
++    expect(screen.blocks).toEqual(["first", "last"]);
++    expect(textOf(peer)).toEqual(["first", "last"]);
++  });
++
++  it("follows the block when the peer's document has another line above it from the start", async () => {
++    const peer = await openWithPeer({ noteId: "join", title: "Title", blocks: ["first", "mine"], active: 1 }, ["new", "first", "mine"]);
++    expect(screen.active).toBe(2);
++    await key("1");
++    await settle();
++    expect(textOf(peer)).toEqual(["new", "first", "mine1"]);
++  });
++
++  it("does not take a block at the same position for the one being edited", async () => {
++    await openWithPeer({ noteId: "join-other", title: "Title", blocks: ["first", "mine"], active: 1 }, ["new", "first"]);
++    expect(screen.active).toBeNull();
++    expect(screen.blocks).toEqual(["new", "first"]);
++  });
++
+   it("does not write the next note into the document of the one just left", async () => {
+     const peer = await openWithPeer({ noteId: "left", title: "Left", blocks: ["left"], active: 0 });
+     connect("next");
+diff --git a/src/hooks/useCollab.ts b/src/hooks/useCollab.ts
+index 0cfe6af..869d3ea 100644
+--- a/src/hooks/useCollab.ts
++++ b/src/hooks/useCollab.ts
+@@ -88,6 +88,24 @@ export function preserveActiveEdit(
+   return next;
+ }
+ 
++/** Where the block being edited is once `remoteIds` is on screen, or null when
++ * it is gone: the editor then closes, rather than carry on in whichever block
++ * took over its position. */
++export function followActiveBlock(activeIndex: number | null, localIds: string[], remoteIds: string[]): number | null {
++  if (activeIndex === null) return null;
++  const index = remoteIds.indexOf(localIds[activeIndex]);
++  return index < 0 ? null : index;
++}
++
++/** Until the first sync the blocks on screen have ids of their own. This gives
++ * them the ids of the same blocks in the shared document. */
++export function adoptJoinIds(localIds: string[], localValues: string[], remoteIds: string[], remoteValues: string[]): string[] {
++  const matched = reconcileBlockIds(remoteIds, remoteValues, localValues, () => crypto.randomUUID()).ids;
++  // Blocks of an equally long list are matched by position alone, so compare the text.
++  return localIds.map((id, i) =>
++    remoteIds.includes(id) || remoteValues[remoteIds.indexOf(matched[i])] !== localValues[i] ? id : matched[i]);
++}
++
+ // Preserve keystrokes made while the first sync response was in flight.
+ // Match the join-time blocks to the incoming IDs, then replay only local changes.
+ export function replayJoinEdits(session: CollabSession, baseline: { title: string; blocksSnapshot: string[] },
+@@ -152,6 +170,7 @@ interface UseCollabParams {
+   setContent(value: string): void;
+   setBlocksSnapshot(blocks: string[]): void;
+   activeBlockIndex: number | null;
++  setActiveBlockIndex(index: number | null): void;
+ }
+ 
+ export function useCollab(params: UseCollabParams) {
+@@ -196,6 +215,7 @@ export function useCollab(params: UseCollabParams) {
+         if (writing.current) return;
+         const p = latest.current;
+         if (current.current !== session || p.noteId !== noteId || p.folderRoomId !== folderRoomId || !session.order.length) return;
++        const joining = baseline !== null;
+         if (baseline) {
+           const before = baseline;
+           baseline = null;
+@@ -205,15 +225,20 @@ export function useCollab(params: UseCollabParams) {
+         if (nextIds.some(id => typeof id !== "string") || new Set(nextIds).size !== nextIds.length) return;
+         const remote = nextIds.map(id => session.blockContents.get(id) ?? "");
+         if (remote.some(value => typeof value !== "string")) return;
+-        const blocks = preserveActiveEdit(remote, nextIds, p.activeBlockIndex, ids.current, p.blocksSnapshot, values.current);
++        const localIds = joining ? adoptJoinIds(ids.current, p.blocksSnapshot, nextIds, remote) : ids.current;
++        const blocks = preserveActiveEdit(remote, nextIds, p.activeBlockIndex, localIds, p.blocksSnapshot, values.current);
++        const active = followActiveBlock(p.activeBlockIndex, localIds, nextIds);
+         const nextTitle = session.meta.get("title") ?? "";
+         if (typeof nextTitle !== "string") return;
+         ids.current = nextIds;
+         values.current = blocks;
+         applied.current = { blocks, title: nextTitle };
++        // Another update may come before the next render: it starts from this one.
++        latest.current = { ...p, blocksSnapshot: blocks, title: nextTitle, activeBlockIndex: active };
+         p.setBlocksSnapshot(blocks);
+         p.setContent(joinBlocks(blocks));
+         p.setTitle(nextTitle);
++        if (active !== p.activeBlockIndex) p.setActiveBlockIndex(active);
+       },
+     }, { ensure: async () => folderSync.documentNode(noteId), currentId: currentNodeId });
+     current.current = session;

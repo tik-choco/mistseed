@@ -55,11 +55,11 @@ shared document in a plain effect. Preact runs a waiting effect at the start of 
 set its state. The effect wrote text that was one key old, `onDocChange` ran at once for that same write, and the old text
 replaced the newer key.
 
-[typing.patch](typing.patch) applies to `1054375f4eff`. It writes in a layout effect, does not bring the app's own writes back
+[typing.patch](typing.patch) applies to `1054375f4eff`; tc-note's `develop` has the fix since `321bdd516c7e`. It writes in a layout effect, does not bring the app's own writes back
 to the screen, and does not write to the session of a note that was just left. Its unit tests use Preact's own timing.
 
 ```sh
-node interop/tc-note/typing.mjs <tc-note dist> [rounds]   # after npm run build here; at most about a minute
+node interop/tc-note/typing.mjs <tc-note dist> [rounds]   # after npm run build here; one to two minutes
 ```
 
 [typing.mjs](typing.mjs) enters text from both browsers in turn and requires both to show all of it. Results on 2026-12-31:
@@ -79,3 +79,22 @@ node interop/tc-note/typing.mjs <tc-note dist> [rounds]   # after npm run build 
 
 The pastes are synthetic paste events and the conversions use Chromium's `Input.imeSetComposition`; no real clipboard or
 input method was used. Only Chromium was tried.
+
+## Text in the wrong block when a peer adds or removes blocks
+
+At `321bdd516c7e`, tc-note remembers the block being edited by its position only. When a peer adds or removes a block above
+it, the position then belongs to a neighbour, and the next keys go there.
+
+[reorder.patch](reorder.patch) applies to `321bdd516c7e`. `useCollab` finds the block again by its id and moves
+`activeBlockIndex` with it. When the peer removed that very block, editing ends, so that later keys change no other block.
+
+[typing.mjs](typing.mjs) checks this too, after the inputs above; with `0` rounds it checks little else, in less than a
+minute. Results on 2026-12-31, in three notes with each browser as the writer once:
+
+| What the peer does while the other types | Wrong before the fix | Wrong with the fix |
+| --- | --- | --- |
+| Adds a line above, then removes it | 6 of 6 | 0 of 6 |
+| Removes the block being edited | 6 of 6 | 0 of 6 |
+
+The first also requires that the caret stays inside the text and that the editor is not replaced. In the second, "wrong" means
+that the keys went into another block.

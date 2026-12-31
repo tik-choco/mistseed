@@ -1,7 +1,8 @@
-// Checks that tc-note keeps every character entered while a peer has the same note open, in two Chromium processes.
+// Checks that tc-note keeps every character entered while a peer has the same note open, in two Chromium processes,
+// and in the block it was entered in when the peer adds or removes blocks.
 //   node interop/tc-note/typing.mjs <dist> [rounds]
 // The kinds of input are shared out among three pairs of browsers that run at the same time (about a minute).
-// Prints one line of JSON per kind of input, and exits with 1 when any text was lost.
+// Prints one line of JSON per kind of input, and exits with 1 when any text was lost or misplaced.
 import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { createServer } from "node:http";
@@ -133,6 +134,66 @@ const inputs = {
   },
 };
 
+const rows = ({ page }) => page.evaluate(() => Array.from(document.querySelectorAll(".block-row"),
+  row => row.querySelector(".cm-content, .block")?.textContent.trim() ?? ""));
+/** Selects the block with this text and deletes it. */
+async function removeBlock({ page }, value) {
+  const block = page.locator(".block-row", { hasText: value }).locator(".block");
+  await block.click(); // a Shift+click selects from the block that was clicked last
+  await blur({ page });
+  await block.click({ modifiers: ["Shift"] });
+  await sleep(200); // the key is handled by an effect that runs after the next paint
+  await page.keyboard.press("Delete");
+}
+
+/** What the peer does meanwhile. Each gets a block that the writer is typing in and returns how the note is wrong. */
+const changes = {
+  "the peer adds and then removes a line above": async (writer, peer) => {
+    const [head, above, first, second] = ["mine-", "above-", "", ""].map(start => start + randomUUID().slice(0, 18));
+    await newBlock(writer);
+    await writer.page.keyboard.type(`${head}|`, { delay: 40 });
+    await writer.page.keyboard.press("ArrowLeft"); // the caret must stay where it is, too
+    await until("the peer has the block", async () => (await rows(peer)).includes(`${head}|`));
+    await writer.page.evaluate(() => { document.activeElement.dataset.same = "yes"; });
+    const position = async () => (await rows(writer)).findIndex(row => row.startsWith(head));
+    const start = await position();
+    await Promise.all([writer.page.keyboard.type(first, { delay: 100 }), (async () => {
+      await peer.page.locator('.block-row[data-index="0"] .block').click();
+      await peer.page.keyboard.press("End");
+      await peer.page.keyboard.press("Enter");
+      await peer.page.keyboard.type(above, { delay: 40 });
+      await blur(peer);
+    })()]);
+    await until("the line is above", async () => (await rows(writer)).includes(above) && await position() === start + 1);
+    await writer.page.keyboard.type("+");
+    await Promise.all([writer.page.keyboard.type(second, { delay: 100 }), removeBlock(peer, above)]);
+    await until("the line is gone", async () => !(await rows(writer)).includes(above) && await position() === start);
+    await writer.page.keyboard.type("!");
+    await sleep(500);
+    const expected = `${head}${first}+${second}!|`;
+    const [mine, theirs] = await Promise.all([rows(writer), rows(peer)]);
+    const same = await writer.page.evaluate(() => document.activeElement?.dataset.same === "yes");
+    if (!same || !mine.includes(expected) || JSON.stringify(mine) !== JSON.stringify(theirs)) return { expected, same, mine, theirs };
+  },
+  "the peer removes the block being edited": async (writer, peer) => {
+    const [below, value] = ["below-", "gone-"].map(start => start + randomUUID().slice(0, 8));
+    await newBlock(writer);
+    await writer.page.keyboard.type(value, { delay: 40 });
+    await writer.page.keyboard.press("Enter");
+    await writer.page.keyboard.type(below, { delay: 40 });
+    await writer.page.keyboard.press("Home");
+    await writer.page.keyboard.press("ArrowUp"); // back to the block that will go
+    await until("the peer has both", async () => { const shown = await rows(peer); return shown.includes(value) && shown.includes(below); });
+    await removeBlock(peer, value);
+    await until("the block is gone", async () => !(await rows(writer)).some(row => row === value));
+    const expected = await rows(writer);
+    await writer.page.keyboard.type("stray", { delay: 40 });
+    await sleep(500);
+    const [mine, theirs] = await Promise.all([rows(writer), rows(peer)]);
+    if ([mine, theirs].some(shown => JSON.stringify(shown) !== JSON.stringify(expected))) return { expected, mine, theirs };
+  },
+};
+
 /** Opens one shared daily note in two browsers and enters the named kinds of input, from each browser in turn. */
 async function pair(names) {
   const relays = new LocalRelays(), errors = [], now = Date.now();
@@ -199,6 +260,20 @@ async function pair(names) {
   const shown = await Promise.all([text(a.page), text(b.page)]);
   const kept = shown.every(value => value.includes(`block-a-${values[0]}`) && value.includes(`block-b-${values[1]}`));
   console.log(JSON.stringify({ input: "keys in both browsers at once", rounds: 1, lost: kept ? 0 : 1, ...!kept && { example: { entered: values, shown: shown.map(value => value.slice(-170)) } } }));
+
+  await Promise.all([blur(a), blur(b)]);
+  await sleep(500);
+  for (const [name, change] of Object.entries(changes)) {
+    let wrong = 0, example;
+    for (const [writer, peer] of [[a, b], [b, a]]) {
+      const problem = await change(writer, peer).catch(error => ({ error: String(error).split("\n")[0] }));
+      if (problem) { wrong++; example ??= problem; }
+      await Promise.all([blur(a), blur(b)]);
+      await sleep(300);
+    }
+    ok &&= wrong === 0;
+    console.log(JSON.stringify({ change: name, rounds: 2, wrong, ...example && { example } }));
+  }
 
   // What was kept must also be what is stored.
   await Promise.all([blur(a), blur(b)]);
