@@ -3,12 +3,12 @@
   "name": "tc-note",
   "repository": "https://github.com/tik-choco/tc-note.git",
   "public": true,
-  "commit": "0a43ce49d7040f1ed821f2a951fb90be26731df7",
-  "startedAt": "2026-12-31T11:16:05.993Z",
+  "commit": "26228f47af5ae31d7c195ea5579a1d31c35abedf",
+  "startedAt": "2026-12-31T12:19:55.249Z",
   "conditions": {
     "tests": {
       "ok": true,
-      "passed": 1299,
+      "passed": 1328,
       "failed": 0,
       "skipped": 0
     },
@@ -23,35 +23,35 @@
       "steps": [
         {
           "name": "the old build makes today's note and stores its text",
-          "ms": 1881
+          "ms": 1890
         },
         {
           "name": "the new build shows the same note, text and index, and Today opens the same id",
-          "ms": 159
+          "ms": 162
         },
         {
           "name": "a second tab has another network id and the same daily note",
-          "ms": 273
+          "ms": 272
         },
         {
           "name": "the note is moved to the shared folder",
-          "ms": 2
+          "ms": 1
         },
         {
           "name": "new and new connect; the daily note goes both ways",
-          "ms": 8208
+          "ms": 8326
         },
         {
           "name": "new and new: each reloads and the exchange works again",
-          "ms": 13365
+          "ms": 13711
         },
         {
           "name": "both browsers end with the same id, and a's own id never changed",
-          "ms": 6,
+          "ms": 5,
           "note": "7 texts"
         }
       ],
-      "relayEvents": 429,
+      "relayEvents": 435,
       "script": {
         "file": "interop/tc-note/browser.mjs",
         "sha256": "7d0bd3dbb58b4e435c7d2efb5e9b2fa7acdba1bd55ca70ffb3225cecae08c161"
@@ -59,7 +59,7 @@
       "refused": []
     }
   },
-  "commitDate": "2026-12-31T20:12:29+09:00",
+  "commitDate": "2026-12-31T21:15:13+09:00",
   "dependency": "0.4.4",
   "installed": [
     {
@@ -79,22 +79,22 @@
     }
   ],
   "changedByCommands": [],
-  "finishedAt": "2026-12-31T11:16:56.007Z",
+  "finishedAt": "2026-12-31T12:20:45.444Z",
   "commands": [
     {
       "step": "clone",
       "command": "git clone --quiet --no-checkout https://github.com/tik-choco/tc-note.git <work>/tc-note",
       "exitCode": 0,
-      "startedAt": "2026-12-31T11:16:05.994Z",
-      "ms": 1115,
+      "startedAt": "2026-12-31T12:19:55.250Z",
+      "ms": 863,
       "lines": 1,
       "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
     },
     {
       "step": "checkout",
-      "command": "git -c advice.detachedHead=false checkout --quiet --detach 0a43ce49d7040f1ed821f2a951fb90be26731df7",
+      "command": "git -c advice.detachedHead=false checkout --quiet --detach 26228f47af5ae31d7c195ea5579a1d31c35abedf",
       "exitCode": 0,
-      "startedAt": "2026-12-31T11:16:07.110Z",
+      "startedAt": "2026-12-31T12:19:56.114Z",
       "ms": 21,
       "lines": 1,
       "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
@@ -103,17 +103,17 @@
       "step": "commit",
       "command": "git rev-parse HEAD",
       "exitCode": 0,
-      "startedAt": "2026-12-31T11:16:07.131Z",
+      "startedAt": "2026-12-31T12:19:56.136Z",
       "ms": 3,
       "lines": 1,
-      "sha256": "607e1c63c8c1b6c9f0f123dee74fa49d819ddc51e1c4bc6b81ac549e9f94b501"
+      "sha256": "32e77c34df5aa3dee7af23fa56ffa63c41ed246fcc45b0c81237838a1d308ca2"
     },
     {
       "step": "install",
       "command": "npm ci",
       "exitCode": 0,
-      "startedAt": "2026-12-31T11:16:07.137Z",
-      "ms": 3077,
+      "startedAt": "2026-12-31T12:19:56.143Z",
+      "ms": 3104,
       "lines": 16,
       "sha256": "7d725027ed0f1b94b4d76e52f6c69f9b13215ad90be9a203e13f6b3ba3eadd17"
     },
@@ -121,25 +121,25 @@
       "step": "tests",
       "command": "npm test",
       "exitCode": 0,
-      "startedAt": "2026-12-31T11:16:10.282Z",
-      "ms": 15083,
+      "startedAt": "2026-12-31T12:19:59.312Z",
+      "ms": 15057,
       "lines": 12,
-      "sha256": "ebb202622c5bce13e1926861b994617cd2cda48cb368e496b95d4de4876180fa"
+      "sha256": "db89bc03a146809216cc8bee4f50e84ebdb332adea8fa6797a3776f45f3bdded"
     },
     {
       "step": "build",
       "command": "npm run build",
       "exitCode": 0,
-      "startedAt": "2026-12-31T11:16:25.366Z",
-      "ms": 6253,
+      "startedAt": "2026-12-31T12:20:14.370Z",
+      "ms": 6218,
       "lines": 389,
-      "sha256": "db8d00d7410ec311103ca82fb43d3e82955b07927fd67d243cad949567896746"
+      "sha256": "52f48788151d54a0d9502ad6111994946941d57bd4087c4f63f68594ec228f37"
     },
     {
       "step": "status",
       "command": "git status --porcelain",
       "exitCode": 0,
-      "startedAt": "2026-12-31T11:16:31.619Z",
+      "startedAt": "2026-12-31T12:20:20.588Z",
       "ms": 11,
       "lines": 1,
       "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
@@ -148,10 +148,10 @@
       "step": "room",
       "command": "node <mistseed>/interop/apps/room.mjs note <work>/tc-note",
       "exitCode": 0,
-      "startedAt": "2026-12-31T11:16:31.630Z",
-      "ms": 24377,
+      "startedAt": "2026-12-31T12:20:20.600Z",
+      "ms": 24844,
       "lines": 42,
-      "sha256": "e97cd9ffa3e6292c4fd10537eb9b2a41db432790c92bc37ed9ef32752d966b73"
+      "sha256": "338b73a8d46e23e573a5c5c3f54e226564e789bfb899ab78fe5eec3bf18d2f35"
     }
   ],
   "environment": {
@@ -159,10 +159,10 @@
     "npm": "9.2.0",
     "platform": "linux x64",
     "playwrightCore": "1.65.2",
-    "mistseedCommit": "fffef1dc4bcd7e477b0a9323fb3b44958aba57ed",
+    "mistseedCommit": "393b4bca83b98d0e3f8ea27bdadd8530a13a868d",
     "mistseedSourceChanges": "",
     "scripts": {
-      "apps.mjs": "041cf9dda7c569efe2c34d1768cb021a2fe550e842fa7142df2f32cba51fc178",
+      "apps.mjs": "dbfd989eeb3a22cbfb9e2a0d6cdd90d38f2a6ec7543f949dea506b9586a77d6c",
       "peers/mcp-gateway/gateway.js": "ca1c5e925065c917e2c2d9dd8a0ea1bc71ae88c397e3f0b4d5c0ac09bdc47fdf",
       "peers/mcp-gateway/index.html": "0b00961e672da8a5eed1c72819231212bca7be3f1c0b066792cea045c7b8c3c2",
       "peers/provider/index.html": "9af46da9a3de0d61f79cf7889e8eea5c6f91bd3e4755d3f557f954aeb22a623a",

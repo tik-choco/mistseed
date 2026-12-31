@@ -2,12 +2,12 @@ $ git clone --quiet --no-checkout https://github.com/tik-choco/tc-note.git <work
 
 [exit code 0]
 
-$ git -c advice.detachedHead=false checkout --quiet --detach 0a43ce49d7040f1ed821f2a951fb90be26731df7
+$ git -c advice.detachedHead=false checkout --quiet --detach 26228f47af5ae31d7c195ea5579a1d31c35abedf
 
 [exit code 0]
 
 $ git rev-parse HEAD
-0a43ce49d7040f1ed821f2a951fb90be26731df7
+26228f47af5ae31d7c195ea5579a1d31c35abedf
 [exit code 0]
 
 $ npm ci
@@ -38,34 +38,34 @@ $ npm test
  RUN  v4.1.9 <work>/tc-note
 
 
- Test Files  120 passed (120)
-      Tests  1299 passed (1299)
-   Start at  20:16:10
-   Duration  14.43s (transform 22.67s, setup 0ms, import 35.56s, tests 29.18s, environment 11ms)
+ Test Files  121 passed (121)
+      Tests  1328 passed (1328)
+   Start at  21:19:59
+   Duration  14.41s (transform 22.13s, setup 0ms, import 35.70s, tests 39.99s, environment 11ms)
 [exit code 0]
 
 $ npm run build
-dist/assets/vennDiagram-L72KCM5P-C6LD4T2i.js                41.19 kB │ gzip:    15.12 kB
-dist/assets/xychartDiagram-FW5EYKEG-D84Qqwk9.js             41.64 kB │ gzip:    11.69 kB
+dist/assets/vennDiagram-L72KCM5P-BEWl4RL4.js                41.19 kB │ gzip:    15.12 kB
+dist/assets/xychartDiagram-FW5EYKEG-RshxitUH.js             41.64 kB │ gzip:    11.69 kB
 dist/assets/chunk-ZIRB5QZD-C6fEPe3t.js                      41.86 kB │ gzip:    14.23 kB
-dist/assets/src-JfFx4u_Y.js                                 43.00 kB │ gzip:    15.08 kB
-dist/assets/chunk-Q4XR5HBZ-Cs4VP3hI.js                      46.87 kB │ gzip:    14.76 kB
-dist/assets/chunk-V7JOEXUC-CMmEa3mF.js                      48.88 kB │ gzip:    15.78 kB
-dist/assets/chunk-PUDLZKDR-Dpqnn6lG.js                      60.23 kB │ gzip:    19.56 kB
-dist/assets/c4Diagram-LMCZKHZV-B_O4pleK.js                  69.20 kB │ gzip:    19.34 kB
-dist/assets/ganttDiagram-NO4QXBWP-xwxVIpKk.js               69.43 kB │ gzip:    22.78 kB
-dist/assets/blockDiagram-677ZJIJ3-DJSj3ClY.js               72.76 kB │ gzip:    20.75 kB
-dist/assets/cose-bilkent-JH36ORCC-CtqVtURz.js               81.44 kB │ gzip:    21.60 kB
-dist/assets/chunk-ZGVPDNZ5-hAMLpiCz.js                     101.88 kB │ gzip:    24.88 kB
-dist/assets/swimlanes-5IMT3BWC-uJ2PjXpx.js                 114.11 kB │ gzip:    39.18 kB
-dist/assets/sequenceDiagram-DBY2YBRQ-CYTZotfI.js           115.86 kB │ gzip:    30.61 kB
-dist/assets/architectureDiagram-ZJ3FMSHR-B4Cc1IK6.js       148.91 kB │ gzip:    41.10 kB
-dist/assets/chunk-WYO6CB5R-DlICwYHm.js                     207.61 kB │ gzip:    27.16 kB
+dist/assets/src-DI5cV2LP.js                                 43.00 kB │ gzip:    15.08 kB
+dist/assets/chunk-Q4XR5HBZ-DhcG7mJs.js                      46.87 kB │ gzip:    14.76 kB
+dist/assets/chunk-V7JOEXUC-N233Acdx.js                      48.88 kB │ gzip:    15.78 kB
+dist/assets/chunk-PUDLZKDR-DkdsOWjH.js                      60.23 kB │ gzip:    19.56 kB
+dist/assets/c4Diagram-LMCZKHZV-BJUlxITh.js                  69.20 kB │ gzip:    19.34 kB
+dist/assets/ganttDiagram-NO4QXBWP-BRrjcoYM.js               69.43 kB │ gzip:    22.78 kB
+dist/assets/blockDiagram-677ZJIJ3-BJJeq0TL.js               72.76 kB │ gzip:    20.75 kB
+dist/assets/cose-bilkent-JH36ORCC-7M5UuLgP.js               81.44 kB │ gzip:    21.60 kB
+dist/assets/chunk-ZGVPDNZ5-ZTPy7Zqf.js                     101.88 kB │ gzip:    24.88 kB
+dist/assets/swimlanes-5IMT3BWC-DEiot7x8.js                 114.11 kB │ gzip:    39.18 kB
+dist/assets/sequenceDiagram-DBY2YBRQ-BMYHCyC0.js           115.86 kB │ gzip:    30.61 kB
+dist/assets/architectureDiagram-ZJ3FMSHR-xXpRL5cP.js       148.91 kB │ gzip:    41.10 kB
+dist/assets/chunk-WYO6CB5R-CKCFsEPj.js                     207.61 kB │ gzip:    27.16 kB
 dist/assets/katex-CddkPoXu.js                              258.88 kB │ gzip:    77.46 kB
-dist/assets/pdf-BGUgmX26.js                                394.41 kB │ gzip:   115.17 kB
+dist/assets/pdf-LA2uPVoi.js                                394.41 kB │ gzip:   115.17 kB
 dist/assets/cytoscape.esm-B3I8pqwA.js                      435.31 kB │ gzip:   137.88 kB
 dist/assets/chunk-KEIR6QF5-BfrZ3jm6.js                     662.69 kB │ gzip:   143.24 kB
-dist/assets/index-DloYwBef.js                            3,114.75 kB │ gzip: 1,007.17 kB
+dist/assets/index-D79z9SFa.js                            3,116.54 kB │ gzip: 1,007.79 kB
 
 [INEFFECTIVE_DYNAMIC_IMPORT] src/lib/agent-tools/provider.ts is dynamically imported by src/main.tsx but also statically imported by src/components/AgentToolsSettings.tsx, dynamic import will not move module into another chunk.
 
@@ -74,14 +74,14 @@ dist/assets/index-DloYwBef.js                            3,114.75 kB │ gzip: 1
 - Using dynamic import() to code-split the application
 - Use build.rolldownOptions.output.codeSplitting to improve chunking: https://rolldown.rs/reference/OutputOptions.codeSplitting
 - Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
-✓ built in 947ms
+✓ built in 938ms
 Browserslist: browsers data (caniuse-lite) is 6 months old. Please run:
   npx update-browserslist-db@latest
   Why you should do it regularly: https://github.com/browserslist/update-db#readme
 
 PWA v1.3.0
 mode      generateSW
-precache  136 entries (9461.87 KiB)
+precache  136 entries (9463.62 KiB)
 files generated
   dist/sw.js
   dist/workbox-2fbc6a65.js
@@ -97,35 +97,35 @@ $ node <mistseed>/interop/apps/room.mjs note <work>/tc-note
   "steps": [
     {
       "name": "the old build makes today's note and stores its text",
-      "ms": 1881
+      "ms": 1890
     },
     {
       "name": "the new build shows the same note, text and index, and Today opens the same id",
-      "ms": 159
+      "ms": 162
     },
     {
       "name": "a second tab has another network id and the same daily note",
-      "ms": 273
+      "ms": 272
     },
     {
       "name": "the note is moved to the shared folder",
-      "ms": 2
+      "ms": 1
     },
     {
       "name": "new and new connect; the daily note goes both ways",
-      "ms": 8208
+      "ms": 8326
     },
     {
       "name": "new and new: each reloads and the exchange works again",
-      "ms": 13365
+      "ms": 13711
     },
     {
       "name": "both browsers end with the same id, and a's own id never changed",
-      "ms": 6,
+      "ms": 5,
       "note": "7 texts"
     }
   ],
-  "relayEvents": 429,
+  "relayEvents": 435,
   "refused": [],
   "script": {
     "file": "interop/tc-note/browser.mjs",
