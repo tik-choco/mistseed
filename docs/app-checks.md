@@ -89,6 +89,24 @@ Not in the table:
 Earlier lists of checked apps did not name the commits, and the commits guessed for them afterwards are not evidence.
 Nothing from them is used here: every app in the table was checked again.
 
+## tc-vrm-viewer is not to be retired
+
+Recorded on 2027-01-01. **tc-vrm-viewer stays in development and in the joint release (A6)** of the apps that share the DID record on
+`tik-choco.github.io`.
+
+Grounds:
+
+- The apps to be retired are tc-papers and tc-pdf-viewer only, as in the table above. tc-vrm-viewer is not among them, and its result counts.
+- tc-chat's [release rules for the shared DID](https://github.com/tik-choco/tc-chat/blob/b3db0b387c187dc16efc3f2ef16187ee5c7f5507/docs/shared-did-release.md)
+  name tc-vrm-viewer in the `tik-choco.github.io` group, whose apps are released together.
+- At `995dd2c8a090`, the head of its `develop` on 2027-01-01, no document in tc-vrm-viewer says that it is to be retired.
+
+**Unconfirmed discrepancy**: an earlier note calls tc-vrm-viewer an app to be retired. Its source has not been found, so it is neither
+confirmed nor refuted. If the source is found, correct this section.
+
+This section approves no release and changes no condition. A6 follows its existing approval and the conditions in tc-chat's rules.
+Whether they are met now is not judged here.
+
 ## What each room check shows
 
 "Node" tells how much of the connection is mistseed's: **shared** means the app's rooms run on mistseed's shared node,
