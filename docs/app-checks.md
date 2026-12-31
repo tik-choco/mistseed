@@ -119,6 +119,27 @@ lines and the SHA-256 of its output, the counts of the tests, the steps of the r
 `results/logs/<app>.log` has the last 40 lines of each output, with the temporary and home directories replaced. Repositories marked
 private have no log here: the JSON has counts and hashes only.
 
+### tc-linkai: the head of `develop`
+
+tc-linkai is private and has no log here, so this is how its commit was compared with the head of `develop`, at 2026-12-31 18:48:10 JST,
+after its check had ended. The exit code was 0, and the head was the commit in the table:
+
+```console
+$ git ls-remote https://github.com/tik-choco/tc-linkai.git refs/heads/develop
+c33b447d6ebd50c2607de2a4c8d67fb9ea46abc1	refs/heads/develop
+```
+
+That the check ran on this commit can be seen without access to the repository. The output of its `commit` step (`git rev-parse HEAD`
+in the clone) is recorded as a SHA-256, and this prints the same value, `a54ef37b2e0485403180321036c21b9610d6c479ae2b176ad02fca922023710b`:
+
+```sh
+printf %s c33b447d6ebd50c2607de2a4c8d67fb9ea46abc1 | sha256sum
+node -p 'JSON.parse(fs.readFileSync("interop/apps/results/tc-linkai.json")).commands.find(({ step }) => step === "commit").sha256'
+```
+
+`git ls-remote` needs read access to the repository. `develop` can move on at any time; a different head then means that the app has
+to be checked again, not that this record is wrong.
+
 ## Run it again
 
 ```sh
