@@ -101,7 +101,7 @@ Grounds:
   name tc-vrm-viewer in the `tik-choco.github.io` group, whose apps are released together.
 - At `995dd2c8a090`, the head of its `develop` on 2027-01-01, no document in tc-vrm-viewer says that it is to be retired.
 
-**Unconfirmed discrepancy**: an earlier note calls tc-vrm-viewer an app to be retired. Its source has not been found, so it is neither
+**Unconfirmed discrepancy**: a work note of 2026-12-27 calls tc-vrm-viewer an app to be retired. Its source has not been found, so it is neither
 confirmed nor refuted. If the source is found, correct this section.
 
 This section approves no release and changes no condition. A6 follows its existing approval and the conditions in tc-chat's rules.
