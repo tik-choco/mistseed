@@ -2,17 +2,17 @@ $ git clone --quiet --no-checkout https://github.com/tik-choco/tc-vrm-viewer.git
 
 [exit code 0]
 
-$ git -c advice.detachedHead=false checkout --quiet --detach fdb922ddb480f212cfdc49b3bd47ab5c3356c8b2
+$ git -c advice.detachedHead=false checkout --quiet --detach 995dd2c8a090a8f0de10a3d95d3d2e2edc6f9a8f
 
 [exit code 0]
 
 $ git rev-parse HEAD
-fdb922ddb480f212cfdc49b3bd47ab5c3356c8b2
+995dd2c8a090a8f0de10a3d95d3d2e2edc6f9a8f
 [exit code 0]
 
 $ npm ci
 
-added 125 packages, and audited 127 packages in 2s
+added 125 packages, and audited 127 packages in 5s
 
 26 packages are looking for funding
   run `npm fund` for details
@@ -31,44 +31,44 @@ Run `npm audit` for details.
 $ npm test
   ...
 # Subtest: a file without a VRM animation is rejected with a message
-ok 158 - a file without a VRM animation is rejected with a message
+ok 199 - a file without a VRM animation is rejected with a message
   ---
-  duration_ms: 1.823125
+  duration_ms: 1.938544
   type: 'test'
   ...
 # Subtest: WebGL is reported unavailable when getContext returns nothing
-ok 159 - WebGL is reported unavailable when getContext returns nothing
+ok 200 - WebGL is reported unavailable when getContext returns nothing
   ---
-  duration_ms: 2.394336
+  duration_ms: 1.643967
   type: 'test'
   ...
 # Subtest: WebGL is reported unavailable when getContext throws
-ok 160 - WebGL is reported unavailable when getContext throws
+ok 201 - WebGL is reported unavailable when getContext throws
   ---
-  duration_ms: 0.21138
+  duration_ms: 0.202563
   type: 'test'
   ...
 # Subtest: WebGL is reported available when a WebGL1 context can be created
-ok 161 - WebGL is reported available when a WebGL1 context can be created
+ok 202 - WebGL is reported available when a WebGL1 context can be created
   ---
-  duration_ms: 0.161565
+  duration_ms: 0.164811
   type: 'test'
   ...
 # Subtest: a failing WebGL check renders a localized notice with guidance
-ok 162 - a failing WebGL check renders a localized notice with guidance
+ok 203 - a failing WebGL check renders a localized notice with guidance
   ---
-  duration_ms: 1.724639
+  duration_ms: 1.787679
   type: 'test'
   ...
-1..162
-# tests 162
+1..203
+# tests 203
 # suites 0
-# pass 162
+# pass 203
 # fail 0
 # cancelled 0
 # skipped 0
 # todo 0
-# duration_ms 5627.38836
+# duration_ms 6976.791951
 [exit code 0]
 
 $ npm run build
@@ -77,7 +77,7 @@ $ npm run build
 > tsc -b && vite build
 
 vite v8.1.3 building client environment for production...
-transforming...✓ 1854 modules transformed.
+transforming...✓ 1855 modules transformed.
 rendering chunks...
 computing gzip size...
 dist/index.html                                2.54 kB │ gzip:   1.05 kB
@@ -85,9 +85,9 @@ dist/third-party-licenses.txt                 43.66 kB │ gzip:   8.10 kB
 dist/assets/mistlib_wasm_bg-Djay8eI1.wasm  2,086.11 kB │ gzip: 772.77 kB
 dist/assets/index-CpaaYOUb.css                29.26 kB │ gzip:   5.65 kB
 dist/assets/mistlib_wasm-C7RjSmVg.js          30.96 kB │ gzip:   9.19 kB
-dist/assets/index-Fp5rR51x.js                920.93 kB │ gzip: 242.95 kB
+dist/assets/index-DjRDdrfq.js                924.54 kB │ gzip: 244.36 kB
 
-✓ built in 631ms
+✓ built in 498ms
 [plugin builtin:vite-reporter]
 (!) Some chunks are larger than 500 kB after minification. Consider:
 - Using dynamic import() to code-split the application
@@ -109,18 +109,18 @@ $ node <mistseed>/interop/apps/room.mjs vrmViewer <work>/tc-vrm-viewer
   "steps": [
     {
       "name": "the viewer joins the sender's room and connects",
-      "ms": 1724
+      "ms": 1319
     },
     {
       "name": "the viewer shows the sender and stores the shared file",
-      "ms": 90
+      "ms": 17
     },
     {
       "name": "the sender reloads; the next file arrives too",
-      "ms": 763
+      "ms": 431
     }
   ],
-  "relayEvents": 84,
+  "relayEvents": 66,
   "refused": []
 }
 [exit code 0]

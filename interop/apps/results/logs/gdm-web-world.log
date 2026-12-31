@@ -2,12 +2,12 @@ $ git clone --quiet --no-checkout https://github.com/metaverse-gdm/gdm-web-world
 
 [exit code 0]
 
-$ git -c advice.detachedHead=false checkout --quiet --detach fe43c091e53bb1c4f1b9af98a5f85967754ad3e4
+$ git -c advice.detachedHead=false checkout --quiet --detach 6bf1c71ae746c2b0246eb94187742fbc660ee458
 
 [exit code 0]
 
 $ git rev-parse HEAD
-fe43c091e53bb1c4f1b9af98a5f85967754ad3e4
+6bf1c71ae746c2b0246eb94187742fbc660ee458
 [exit code 0]
 
 $ npm ci
@@ -65,10 +65,10 @@ DOMException [NotSupportedError]: Failed to load external stylesheet "http://loc
     at <work>/gdm-web-world/src/publicBuild.test.ts:15:33
     at async file://<work>/gdm-web-world/node_modules/@vitest/runner/dist/chunk-artifact.js:1903:20
 
- Test Files  128 passed (128)
-      Tests  1361 passed (1361)
-   Start at  18:37:12
-   Duration  22.28s (transform 53.40s, setup 0ms, import 136.25s, tests 94.13s, environment 79.86s)
+ Test Files  129 passed (129)
+      Tests  1365 passed (1365)
+   Start at  02:19:27
+   Duration  18.62s (transform 37.81s, setup 0ms, import 89.38s, tests 73.68s, environment 60.55s)
 [exit code 0]
 
 $ npm run build
@@ -109,7 +109,7 @@ dist/assets/index-Buxm17Ic.js                807.44 kB │ gzip: 273.76 kB
 - Using dynamic import() to code-split the application
 - Use build.rolldownOptions.output.codeSplitting to improve chunking: https://rolldown.rs/reference/OutputOptions.codeSplitting
 - Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
-✓ built in 432ms
+✓ built in 388ms
 [exit code 0]
 
 $ git status --porcelain
@@ -123,7 +123,7 @@ $ node <mistseed>/interop/apps/room.mjs gdm <work>/gdm-web-world /worlds/
   "steps": [
     {
       "name": "the app connects to a provider page",
-      "ms": 1873
+      "ms": 1130
     },
     {
       "name": "the app has the model that the provider shares",
@@ -131,7 +131,7 @@ $ node <mistseed>/interop/apps/room.mjs gdm <work>/gdm-web-world /worlds/
     },
     {
       "name": "the provider reloads and the app connects again",
-      "ms": 829
+      "ms": 530
     }
   ],
   "relayEvents": 75,

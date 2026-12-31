@@ -3,12 +3,12 @@
   "name": "gdm-web-world",
   "repository": "https://github.com/metaverse-gdm/gdm-web-world.git",
   "public": true,
-  "commit": "fe43c091e53bb1c4f1b9af98a5f85967754ad3e4",
-  "startedAt": "2026-12-31T09:37:01.213Z",
+  "commit": "6bf1c71ae746c2b0246eb94187742fbc660ee458",
+  "startedAt": "2026-12-31T17:19:16.678Z",
   "conditions": {
     "tests": {
       "ok": true,
-      "passed": 1361,
+      "passed": 1365,
       "failed": 0,
       "skipped": 0
     },
@@ -22,7 +22,7 @@
       "steps": [
         {
           "name": "the app connects to a provider page",
-          "ms": 1873
+          "ms": 1130
         },
         {
           "name": "the app has the model that the provider shares",
@@ -30,14 +30,14 @@
         },
         {
           "name": "the provider reloads and the app connects again",
-          "ms": 829
+          "ms": 530
         }
       ],
       "relayEvents": 75,
       "refused": []
     }
   },
-  "commitDate": "2026-12-31T04:05:38+09:00",
+  "commitDate": "2026-12-31T20:23:53+09:00",
   "dependency": "0.3.1",
   "installed": [
     {
@@ -57,23 +57,23 @@
     }
   ],
   "changedByCommands": [],
-  "finishedAt": "2026-12-31T09:37:46.685Z",
+  "finishedAt": "2026-12-31T17:20:02.215Z",
   "commands": [
     {
       "step": "clone",
       "command": "git clone --quiet --no-checkout https://github.com/metaverse-gdm/gdm-web-world.git <work>/gdm-web-world",
       "exitCode": 0,
-      "startedAt": "2026-12-31T09:37:01.214Z",
-      "ms": 812,
+      "startedAt": "2026-12-31T17:19:16.679Z",
+      "ms": 800,
       "lines": 1,
       "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
     },
     {
       "step": "checkout",
-      "command": "git -c advice.detachedHead=false checkout --quiet --detach fe43c091e53bb1c4f1b9af98a5f85967754ad3e4",
+      "command": "git -c advice.detachedHead=false checkout --quiet --detach 6bf1c71ae746c2b0246eb94187742fbc660ee458",
       "exitCode": 0,
-      "startedAt": "2026-12-31T09:37:02.026Z",
-      "ms": 22,
+      "startedAt": "2026-12-31T17:19:17.479Z",
+      "ms": 23,
       "lines": 1,
       "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
     },
@@ -81,17 +81,17 @@
       "step": "commit",
       "command": "git rev-parse HEAD",
       "exitCode": 0,
-      "startedAt": "2026-12-31T09:37:02.048Z",
-      "ms": 3,
+      "startedAt": "2026-12-31T17:19:17.502Z",
+      "ms": 4,
       "lines": 1,
-      "sha256": "d138498f68d7012f9b505399be9562cb5cbcfcdf8740bc9b2ee4e7dc450853e9"
+      "sha256": "8777ca606775cd0b5949f963b32d2d7c75199f5d723eead3473de958e79e6a67"
     },
     {
       "step": "install",
       "command": "npm ci",
       "exitCode": 0,
-      "startedAt": "2026-12-31T09:37:02.054Z",
-      "ms": 9612,
+      "startedAt": "2026-12-31T17:19:17.508Z",
+      "ms": 9389,
       "lines": 15,
       "sha256": "1cb707c225c1a94f115a6051886bec32f7d110806340180e0c2e639f71077829"
     },
@@ -99,26 +99,26 @@
       "step": "tests",
       "command": "npm test",
       "exitCode": 0,
-      "startedAt": "2026-12-31T09:37:11.731Z",
-      "ms": 23220,
+      "startedAt": "2026-12-31T17:19:26.949Z",
+      "ms": 19476,
       "lines": 67,
-      "sha256": "ff056b8ee6ae2c736500a93e88cd202866a6f25d007742507b481b99f7216521"
+      "sha256": "49ad916a2ccd2f1d6157fab334067d15fa9c7598c88c528bec7aa98d286bbf80"
     },
     {
       "step": "build",
       "command": "npm run build",
       "exitCode": 0,
-      "startedAt": "2026-12-31T09:37:34.951Z",
-      "ms": 8305,
+      "startedAt": "2026-12-31T17:19:46.426Z",
+      "ms": 7785,
       "lines": 38,
-      "sha256": "c619c4c93313073e639c82fd70e541d425e2bd7b001d14ccf0d242c095b478e2"
+      "sha256": "7531b57527574912d8f41b5572ad480fc772fa5680ee77c8c4070b25fc7788a6"
     },
     {
       "step": "status",
       "command": "git status --porcelain",
       "exitCode": 0,
-      "startedAt": "2026-12-31T09:37:43.256Z",
-      "ms": 13,
+      "startedAt": "2026-12-31T17:19:54.211Z",
+      "ms": 12,
       "lines": 1,
       "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
     },
@@ -126,10 +126,10 @@
       "step": "room",
       "command": "node <mistseed>/interop/apps/room.mjs gdm <work>/gdm-web-world /worlds/",
       "exitCode": 0,
-      "startedAt": "2026-12-31T09:37:43.273Z",
-      "ms": 3411,
+      "startedAt": "2026-12-31T17:19:59.848Z",
+      "ms": 2367,
       "lines": 20,
-      "sha256": "037fe2e7a1e27b591ee9e473d08c191374ebccbc383e801adc4a57f138e3e174"
+      "sha256": "12b6b65aed980f74846703f8fe48f680558e87e2356701758d96246e261e13ad"
     }
   ],
   "environment": {
@@ -137,10 +137,10 @@
     "npm": "9.2.0",
     "platform": "linux x64",
     "playwrightCore": "1.65.2",
-    "mistseedCommit": "254d3626a41569e29a0be22e0d6cc188a5bed58e",
+    "mistseedCommit": "1ce9208ec580ec47df5b4d46387bc55ad26ce341",
     "mistseedSourceChanges": "",
     "scripts": {
-      "apps.mjs": "5f49e7eb342fb2835c60f1ac355c7377eb6086df4a816aa65a85325d1853f894",
+      "apps.mjs": "00f6a6e2a2a51aee29d778b05101711df45b20dfbfef3f69d39197d1f94389f1",
       "peers/mcp-gateway/gateway.js": "ca1c5e925065c917e2c2d9dd8a0ea1bc71ae88c397e3f0b4d5c0ac09bdc47fdf",
       "peers/mcp-gateway/index.html": "0b00961e672da8a5eed1c72819231212bca7be3f1c0b066792cea045c7b8c3c2",
       "peers/provider/index.html": "9af46da9a3de0d61f79cf7889e8eea5c6f91bd3e4755d3f557f954aeb22a623a",
@@ -148,7 +148,7 @@
       "peers/vrm-sender/index.html": "fcf28e102289a7e32eb188c936458d94880bd93cd39973334161a216091aa0df",
       "peers/vrm-sender/sender.js": "f0f47ecaae9503a97b5de4d2d140aa1a37fc1ca8a893872c6778e96c08461992",
       "room.mjs": "0d21ac9209e9ecf0a218c0e992eebfa8e65c2a60d6f162e0bf8891d59ab0ce77",
-      "rooms.mjs": "0f999990c2e7b6d4107cc6bc41190d9c5aad62626e22f619ead366752cc0b533",
+      "rooms.mjs": "a4632a3ef5da3ec7ca78cf3808827d1307f5c0f0507070cf0b48363939c4d4d1",
       "run.mjs": "20b600dcd860da97115ce646e157c6eded22b23946a518176f254cd0baf53e81",
       "table.mjs": "f0d8f85b9eae8938fb7eb6da6eca59adc554e3a6cf85841762000d7d752cd275"
     }

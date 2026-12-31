@@ -18,14 +18,14 @@ after each verdict is the exit code of the command.
 
 | App | Commit | mistseed | Tests | Build | Room | Checked (JST) | Evidence | Verdict |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| gdm-web-world | `fe43c091e53bb1c4f1b9af98a5f85967754ad3e4` | 0.3.1 | pass (0), 1361 tests | pass (0) | pass (0) | 2026-12-31 | [json](../interop/apps/results/gdm-web-world.json), [log](../interop/apps/results/logs/gdm-web-world.log) | **passed** |
-| tc-books | `e51835e15564b7e531a48e6ad1888fecacb5ab30` | ^0.2.0 | pass (0), 695 tests | pass (0) | pass (0) | 2026-12-29 | [json](../interop/apps/results/tc-books.json), [log](../interop/apps/results/logs/tc-books.log) | **passed** |
+| gdm-web-world | `6bf1c71ae746c2b0246eb94187742fbc660ee458` | 0.3.1 | pass (0), 1365 tests | pass (0) | pass (0) | 2027-01-01 | [json](../interop/apps/results/gdm-web-world.json), [log](../interop/apps/results/logs/gdm-web-world.log) | **passed** |
+| tc-books | `5eacf97416438f0522dffc03b6c1e4ae2bf84901` | ^0.2.0 | pass (0), 737 tests | pass (0) | pass (0) | 2027-01-01 | [json](../interop/apps/results/tc-books.json), [log](../interop/apps/results/logs/tc-books.log) | **passed** |
 | tc-chat | `b3db0b387c187dc16efc3f2ef16187ee5c7f5507` | 0.4.1 | pass (0), 1205 tests | pass (0) | pass (0) | 2026-12-31 | [json](../interop/apps/results/tc-chat.json), [log](../interop/apps/results/logs/tc-chat.log) | **passed** |
 | tc-guild | `8dea94d9e69f8a6db54a67bc161a9a1b7d79372d` | ^0.2.0 | pass (0), 148 tests | pass (0) | pass (0) | 2026-12-29 | [json](../interop/apps/results/tc-guild.json), [log](../interop/apps/results/logs/tc-guild.log) | **passed** |
 | tc-home | `833436f25fac494b379a29f185607071718c5b2b` | 0.4.2 | pass (0), 78 tests | pass (0) | pass (0) | 2026-12-31 | [json](../interop/apps/results/tc-home.json), [log](../interop/apps/results/logs/tc-home.log) | **passed** |
 | tc-jukebox | `7fb0c0703b7c7acad4f343e08c267047bd9d5b7d` | 0.2.0 | pass (0), 3272 tests | pass (0) | pass (0) | 2026-12-29 | [json](../interop/apps/results/tc-jukebox.json), [log](../interop/apps/results/logs/tc-jukebox.log) | **passed** |
-| tc-lingo | `47ec1a167ea53c2069f7d789c7db1303dcb85bb9` | 0.4.3 | pass (0), 448 tests | pass (0) | pass (0) | 2026-12-29 | [json](../interop/apps/results/tc-lingo.json), [log](../interop/apps/results/logs/tc-lingo.log) | **passed** |
-| tc-linkai (private) | `c33b447d6ebd50c2607de2a4c8d67fb9ea46abc1` | 0.4.1 | pass (0), 7425 tests | pass (0) | pass (0) | 2026-12-31 | [json](../interop/apps/results/tc-linkai.json) | **passed** |
+| tc-lingo | `3361c4a3c61c5174e28c1c555337119b823040a3` | 0.4.3 | pass (0), 490 tests | pass (0) | pass (0) | 2027-01-01 | [json](../interop/apps/results/tc-lingo.json), [log](../interop/apps/results/logs/tc-lingo.log) | **passed** |
+| tc-linkai (private) | `e1b62b7c19143114a5150c4969ec93083883892f` | 0.4.1 | pass (0), 7495 tests | pass (0) | pass (0) | 2027-01-01 | [json](../interop/apps/results/tc-linkai.json) | **passed** |
 | tc-livetail | `b6f185e1464a6a121d3a8b08b309c4094893d6c7` | 0.2.0 | pass (0), 301 tests | pass (0) | pass (0) | 2026-12-31 | [json](../interop/apps/results/tc-livetail.json), [log](../interop/apps/results/logs/tc-livetail.log) | **passed** |
 | tc-meeting | `a82d1ded2f553fb36f45123e2f0232b377bf776f` | 0.4.3 | pass (0), 479 tests | pass (0) | pass (0) | 2026-12-29 | [json](../interop/apps/results/tc-meeting.json), [log](../interop/apps/results/logs/tc-meeting.log) | **passed** |
 | tc-mistllm (private) | `c89b0adbadd6f79925bb8c837b22fda6b49d0820` | 0.4.3 | pass (0), 72 tests | pass (0) | pass (0) | 2026-12-29 | [json](../interop/apps/results/tc-mistllm.json) | **passed** |
@@ -35,9 +35,9 @@ after each verdict is the exit code of the command.
 | tc-presenter | `09d7955a29e3e6f6ae2b5f6e8fd09cc0b9e2d7a6` | 0.2.0 | pass (0), 80 tests | pass (0) | pass (0) | 2026-12-31 | [json](../interop/apps/results/tc-presenter.json), [log](../interop/apps/results/logs/tc-presenter.log) | **passed** |
 | tc-streaming (private) | `18ecdd919b51679a9bf0731c40d59921e300cd66` | 0.2.0 | pass (0), 649 tests | pass (0) | pass (0) | 2026-12-29 | [json](../interop/apps/results/tc-streaming.json) | **passed** |
 | tc-town | `0127f76cf8bdba2837de93d8b5b74b8165edadea` | 0.2.0 | pass (0), 446 tests | pass (0) | pass (0) | 2026-12-31 | [json](../interop/apps/results/tc-town.json), [log](../interop/apps/results/logs/tc-town.log) | **passed** |
-| tc-vrm-viewer | `fdb922ddb480f212cfdc49b3bd47ab5c3356c8b2` | 0.2.0 | pass (0), 162 tests | pass (0) | pass (0) | 2026-12-29 | [json](../interop/apps/results/tc-vrm-viewer.json), [log](../interop/apps/results/logs/tc-vrm-viewer.log) | **passed** |
+| tc-vrm-viewer | `995dd2c8a090a8f0de10a3d95d3d2e2edc6f9a8f` | 0.2.0 | pass (0), 203 tests | pass (0) | pass (0) | 2027-01-01 | [json](../interop/apps/results/tc-vrm-viewer.json), [log](../interop/apps/results/logs/tc-vrm-viewer.log) | **passed** |
 | tc-vrsns (private) | `8f042f273126ad29a184e52e4cf9df3a28159bda` | 0.4.3 | pass (0), 20 tests | pass (0) | pass (0) | 2026-12-29 | [json](../interop/apps/results/tc-vrsns.json) | **passed** |
-| tc-web-p2p (private) | `0738635fc50c8bd1fbac8ed69c246cc1cbac06d6` | 0.2.0 | pass (0), 540 tests | pass (0) | pass (0) | 2026-12-31 | [json](../interop/apps/results/tc-web-p2p.json) | **passed** |
+| tc-web-p2p (private) | `75fec15375b64415b8dd703fbb95f6f0a6241131` | 0.2.0 | pass (0), 543 tests | pass (0) | pass (0) | 2027-01-01 | [json](../interop/apps/results/tc-web-p2p.json) | **passed** |
 <!-- results:end -->
 
 ## Scope
@@ -47,31 +47,41 @@ repository of tik-choco, tik-choco-lab and metaverse-gdm that is neither archive
 `package.json` has `@tik-choco/mistseed` in `dependencies` and code other than tests imports it. Each repository counts once.
 
 tc-note was added on 2026-12-31, when its move to mistseed 0.4.4 was in its `develop` (`1054375f4eff`): `dependencies` has mistseed
-and `src/lib/mistNode.ts` imports it. That makes 20 apps in use, all 20 of them checked and passed. Its `develop` then moved on twice, to `0a43ce49d704`
-and to `26228f47af5a`. Each was checked the same day in place of the one before. It is the same app, so the number in use stays 20.
+and `src/lib/mistNode.ts` imports it. That made 20 apps in use, all 20 of them checked and passed. Its `develop` then moved on twice, to `0a43ce49d704`
+and to `26228f47af5a`. Each was checked the same day in place of the one before. It is the same app, so the number in use stayed 20.
 At `26228f47af5a` all three conditions passed: 1328 tests with none failed or skipped, the build, and the seven steps of the room check.
 
 The heads were compared again on 2026-12-31. Of the 19 apps listed before, nine had moved on (gdm-web-world, tc-chat, tc-home, tc-linkai, tc-livetail,
 tc-news, tc-presenter, tc-town and tc-web-p2p) and were checked again at their new heads; the other ten had not. The list of repositories was not searched again.
 
-All 20 commits above were compared with `git ls-remote` once more at 21:20 JST on 2026-12-31, after the new check of tc-note. The two numbers differ:
+On 2027-01-01 the heads were compared again, and seven had moved on since their last check. Six were checked at their new heads in
+one run (2:19 to 2:21 JST), under the same conditions, and all six passed:
 
-- **Passed at the fixed commit in the table: 20 of 20.**
-- **Passed, and that commit was still the head of `develop`: 17 of 20**, tc-note's included. The other three have moved on, and their new heads are not checked:
+| App | Commit before | Commit checked | Tests passed / failed / skipped | Room |
+| --- | --- | --- | --- | --- |
+| gdm-web-world | `fe43c091e53b` | `6bf1c71ae746` | 1365 / 0 / 0 | 3 steps |
+| tc-books | `e51835e15564` | `5eacf9741643` | 737 / 0 / 0 | 4 steps |
+| tc-lingo | `47ec1a167ea5` | `3361c4a3c61c` | 490 / 0 / 0 | 6 scenarios |
+| tc-linkai | `c33b447d6ebd` | `e1b62b7c1914` | 7495 / 0 / 9 | 2 steps |
+| tc-vrm-viewer | `fdb922ddb480` | `995dd2c8a090` | 203 / 0 / 0 | 3 steps |
+| tc-web-p2p | `0738635fc50c` | `75fec15375b6` | 543 / 0 / 0 | 3 steps |
 
-| App | Commit in the table | Head of `develop` at 21:20 JST, not checked |
-| --- | --- | --- |
-| gdm-web-world | `fe43c091e53b` | `6bf1c71ae746c2b0246eb94187742fbc660ee458` |
-| tc-linkai | `c33b447d6ebd` | `491a70a55c96f7213be6222fe2ee14bedfa91b8f` |
-| tc-web-p2p | `0738635fc50c` | `f0ae437834c7c353ecef820d601ec028aed0f86a` |
+The seventh, tc-note, is being changed in work of its own and was left out of this run. Its result is still that of `26228f47af5a`.
 
-Not counted:
+All 20 commits above were compared with `git ls-remote` once more after the run, at 02:22 JST on 2027-01-01. The numbers differ:
+
+- **Passed at the fixed commit in the table: 20.**
+- **Passed, and that commit was still the head of `develop`: 19.** The other is tc-note, whose head
+  `0866232bdf6f4132526db050a76f77ac4f4df110` is not checked.
+- **In use: 21.** The 20 of the table and tc-space, whose move reached its `develop` on 2027-01-01. tc-space is not checked at that commit.
+
+Not in the table:
 
 | Repository | Reason |
 | --- | --- |
 | tc-papers, tc-pdf-viewer | They depend on mistseed but are to be retired. Left out by decision, not checked, and in neither number |
-| tc-space | Its move is ready and checked as a patch ([interop/tc-space](../interop/tc-space/README.md)), but is not in its `develop` yet |
-| tc-translate | **Not passed, because it no longer uses mistseed.** Its move (`05d3e854794f`) was undone by `b45a17495e781275166f9e5a019631ab3ef13de3`, a commit about the deploy workflow that was the head of `develop` on 2026-12-29. Earlier checks of the move do not count for the current head |
+| tc-space | **In use, but not checked yet.** Its move is in its `develop` (`10238db57a5e`, mistseed 0.4.4). The checks of the move as a patch ([interop/tc-space](../interop/tc-space/README.md)) do not count for that commit. It is to be added here in work of its own |
+| tc-translate | **Not passed, because it no longer uses mistseed.** Its move (`05d3e854794f`) was undone by `b45a17495e781275166f9e5a019631ab3ef13de3`, a commit about the deploy workflow that was the head of `develop` on 2026-12-29. Earlier checks of the move do not count for the current head. On 2027-01-01 its head (`ed70e66c8f77`) still had no dependency on mistseed |
 | mistsign, mistvault | Libraries; mistvault uses mistseed only in its interop tests |
 | mistseed | This repository |
 
@@ -145,19 +155,19 @@ private have no log here: the JSON has counts and hashes only.
 
 ### tc-linkai: the head of `develop`
 
-tc-linkai is private and has no log here, so this is how its commit was compared with the head of `develop`, at 2026-12-31 18:48:10 JST,
-after its check had ended. The exit code was 0, and the head was the commit in the table. It has since moved on ([Scope](#scope)):
+tc-linkai is private and has no log here, so this is how its commit was compared with the head of `develop`, at 2027-01-01 02:22 JST,
+after its check had ended. The head was the commit in the table:
 
 ```console
 $ git ls-remote https://github.com/tik-choco/tc-linkai.git refs/heads/develop
-c33b447d6ebd50c2607de2a4c8d67fb9ea46abc1	refs/heads/develop
+e1b62b7c19143114a5150c4969ec93083883892f	refs/heads/develop
 ```
 
 That the check ran on this commit can be seen without access to the repository. The output of its `commit` step (`git rev-parse HEAD`
-in the clone) is recorded as a SHA-256, and this prints the same value, `a54ef37b2e0485403180321036c21b9610d6c479ae2b176ad02fca922023710b`:
+in the clone) is recorded as a SHA-256, and this prints the same value, `ec23632b0318bb0b74f19bb1683dfc907c5e4150e2995a974d1610fb65d17371`:
 
 ```sh
-printf %s c33b447d6ebd50c2607de2a4c8d67fb9ea46abc1 | sha256sum
+printf %s e1b62b7c19143114a5150c4969ec93083883892f | sha256sum
 node -p 'JSON.parse(fs.readFileSync("interop/apps/results/tc-linkai.json")).commands.find(({ step }) => step === "commit").sha256'
 ```
 

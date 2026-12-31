@@ -3,12 +3,12 @@
   "name": "tc-linkai",
   "repository": "https://github.com/tik-choco/tc-linkai.git",
   "public": false,
-  "commit": "c33b447d6ebd50c2607de2a4c8d67fb9ea46abc1",
-  "startedAt": "2026-12-31T09:37:01.220Z",
+  "commit": "e1b62b7c19143114a5150c4969ec93083883892f",
+  "startedAt": "2026-12-31T17:19:16.685Z",
   "conditions": {
     "tests": {
       "ok": true,
-      "passed": 7425,
+      "passed": 7495,
       "failed": 0,
       "skipped": 9
     },
@@ -22,17 +22,17 @@
       "steps": [
         {
           "name": "both enter the room and connect",
-          "ms": 7947
+          "ms": 7878
         },
         {
           "name": "a chat message each way appears on the other page",
-          "ms": 1981
+          "ms": 957
         }
       ],
       "relayEvents": 84
     }
   },
-  "commitDate": "2026-12-31T15:26:27+09:00",
+  "commitDate": "2026-12-31T22:50:23+09:00",
   "dependency": "0.4.1",
   "installed": [
     {
@@ -62,22 +62,22 @@
     }
   ],
   "changedByCommands": 0,
-  "finishedAt": "2026-12-31T09:40:07.748Z",
+  "finishedAt": "2026-12-31T17:21:52.114Z",
   "commands": [
     {
       "step": "clone",
       "command": "git clone --quiet --no-checkout https://github.com/tik-choco/tc-linkai.git <work>/tc-linkai",
       "exitCode": 0,
-      "startedAt": "2026-12-31T09:37:01.221Z",
-      "ms": 2292,
+      "startedAt": "2026-12-31T17:19:16.685Z",
+      "ms": 1636,
       "lines": 1,
       "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
     },
     {
       "step": "checkout",
-      "command": "git -c advice.detachedHead=false checkout --quiet --detach c33b447d6ebd50c2607de2a4c8d67fb9ea46abc1",
+      "command": "git -c advice.detachedHead=false checkout --quiet --detach e1b62b7c19143114a5150c4969ec93083883892f",
       "exitCode": 0,
-      "startedAt": "2026-12-31T09:37:03.513Z",
+      "startedAt": "2026-12-31T17:19:18.321Z",
       "ms": 109,
       "lines": 1,
       "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
@@ -86,17 +86,17 @@
       "step": "commit",
       "command": "git rev-parse HEAD",
       "exitCode": 0,
-      "startedAt": "2026-12-31T09:37:03.622Z",
+      "startedAt": "2026-12-31T17:19:18.430Z",
       "ms": 3,
       "lines": 1,
-      "sha256": "a54ef37b2e0485403180321036c21b9610d6c479ae2b176ad02fca922023710b"
+      "sha256": "ec23632b0318bb0b74f19bb1683dfc907c5e4150e2995a974d1610fb65d17371"
     },
     {
       "step": "install",
       "command": "npm ci",
       "exitCode": 0,
-      "startedAt": "2026-12-31T09:37:03.629Z",
-      "ms": 2860,
+      "startedAt": "2026-12-31T17:19:18.436Z",
+      "ms": 2989,
       "lines": 15,
       "sha256": "f8473bf08894476c94e5051df0e7fbb39fbb2751cffce3f24c776fcc78f32dd0"
     },
@@ -104,26 +104,26 @@
       "step": "tests",
       "command": "npm test",
       "exitCode": 0,
-      "startedAt": "2026-12-31T09:37:06.528Z",
-      "ms": 126088,
+      "startedAt": "2026-12-31T17:19:21.512Z",
+      "ms": 107732,
       "lines": 14,
-      "sha256": "c4128997a5e16c33a0e3953a7d6033cd4f39e2c5fb41e75b1a4065619b38fd92"
+      "sha256": "5bcfeeecc661f27e6c846e11c0211ecc4d13edf9d64eab1098dd6818a81001fb"
     },
     {
       "step": "build",
       "command": "npm run build",
       "exitCode": 0,
-      "startedAt": "2026-12-31T09:39:12.616Z",
-      "ms": 17756,
+      "startedAt": "2026-12-31T17:21:09.244Z",
+      "ms": 16842,
       "lines": 188,
-      "sha256": "bd94f76de8cd3d938fa9c30700e7de0f5de9a2a16b5d5ba6ac48a35e13966691"
+      "sha256": "55f4d8d2c4213bd61411e2332a3a04cf19a214acdec46069940651a1682f44c9"
     },
     {
       "step": "status",
       "command": "git status --porcelain",
       "exitCode": 0,
-      "startedAt": "2026-12-31T09:39:30.372Z",
-      "ms": 59,
+      "startedAt": "2026-12-31T17:21:26.086Z",
+      "ms": 44,
       "lines": 1,
       "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
     },
@@ -131,10 +131,10 @@
       "step": "room",
       "command": "node <mistseed>/interop/apps/room.mjs linkai <work>/tc-linkai",
       "exitCode": 0,
-      "startedAt": "2026-12-31T09:39:30.431Z",
-      "ms": 37317,
+      "startedAt": "2026-12-31T17:21:26.130Z",
+      "ms": 25984,
       "lines": 16,
-      "sha256": "2a2023624da8e2e6c483a787f685a7b7237dedf34d0a82500f9c9c594f485280"
+      "sha256": "ea34c1fddb4b03947c1692fd43b6c44b2730ae92336e34c8cf4c8c774d7144c7"
     }
   ],
   "environment": {
@@ -142,10 +142,10 @@
     "npm": "9.2.0",
     "platform": "linux x64",
     "playwrightCore": "1.65.2",
-    "mistseedCommit": "254d3626a41569e29a0be22e0d6cc188a5bed58e",
+    "mistseedCommit": "1ce9208ec580ec47df5b4d46387bc55ad26ce341",
     "mistseedSourceChanges": "",
     "scripts": {
-      "apps.mjs": "5f49e7eb342fb2835c60f1ac355c7377eb6086df4a816aa65a85325d1853f894",
+      "apps.mjs": "00f6a6e2a2a51aee29d778b05101711df45b20dfbfef3f69d39197d1f94389f1",
       "peers/mcp-gateway/gateway.js": "ca1c5e925065c917e2c2d9dd8a0ea1bc71ae88c397e3f0b4d5c0ac09bdc47fdf",
       "peers/mcp-gateway/index.html": "0b00961e672da8a5eed1c72819231212bca7be3f1c0b066792cea045c7b8c3c2",
       "peers/provider/index.html": "9af46da9a3de0d61f79cf7889e8eea5c6f91bd3e4755d3f557f954aeb22a623a",
@@ -153,7 +153,7 @@
       "peers/vrm-sender/index.html": "fcf28e102289a7e32eb188c936458d94880bd93cd39973334161a216091aa0df",
       "peers/vrm-sender/sender.js": "f0f47ecaae9503a97b5de4d2d140aa1a37fc1ca8a893872c6778e96c08461992",
       "room.mjs": "0d21ac9209e9ecf0a218c0e992eebfa8e65c2a60d6f162e0bf8891d59ab0ce77",
-      "rooms.mjs": "0f999990c2e7b6d4107cc6bc41190d9c5aad62626e22f619ead366752cc0b533",
+      "rooms.mjs": "a4632a3ef5da3ec7ca78cf3808827d1307f5c0f0507070cf0b48363939c4d4d1",
       "run.mjs": "20b600dcd860da97115ce646e157c6eded22b23946a518176f254cd0baf53e81",
       "table.mjs": "f0d8f85b9eae8938fb7eb6da6eca59adc554e3a6cf85841762000d7d752cd275"
     }

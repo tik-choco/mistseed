@@ -2,12 +2,12 @@ $ git clone --quiet --no-checkout https://github.com/tik-choco/tc-lingo.git <wor
 
 [exit code 0]
 
-$ git -c advice.detachedHead=false checkout --quiet --detach 47ec1a167ea53c2069f7d789c7db1303dcb85bb9
+$ git -c advice.detachedHead=false checkout --quiet --detach 3361c4a3c61c5174e28c1c555337119b823040a3
 
 [exit code 0]
 
 $ git rev-parse HEAD
-47ec1a167ea53c2069f7d789c7db1303dcb85bb9
+3361c4a3c61c5174e28c1c555337119b823040a3
 [exit code 0]
 
 $ npm ci
@@ -33,31 +33,31 @@ $ npm test
 # Subtest: mistai room TTS forwards caller speed/format, falls back to shared speed and reports real MIME
 ok 16 - mistai room TTS forwards caller speed/format, falls back to shared speed and reports real MIME
   ---
-  duration_ms: 5.948884
+  duration_ms: 10.586731
   type: 'test'
   ...
 # Subtest: app room TTS helper fills shared speed and lets explicit caller hints win
 ok 17 - app room TTS helper fills shared speed and lets explicit caller hints win
   ---
-  duration_ms: 2.175361
+  duration_ms: 3.019688
   type: 'test'
   ...
 # Subtest: sync dispatches peer events and ignores AOI events
 ok 18 - sync dispatches peer events and ignores AOI events
   ---
-  duration_ms: 3.026741
+  duration_ms: 6.803029
   type: 'test'
   ...
 # Subtest: HTTP speech uses resolved shared speed and trusts the real response MIME
 ok 19 - HTTP speech uses resolved shared speed and trusts the real response MIME
   ---
-  duration_ms: 30.41223
+  duration_ms: 31.766094
   type: 'test'
   ...
 # Subtest: HTTP speech omits absent and invalid speed hints
 ok 20 - HTTP speech omits absent and invalid speed hints
   ---
-  duration_ms: 2.908527
+  duration_ms: 2.742114
   type: 'test'
   ...
 1..20
@@ -68,7 +68,7 @@ ok 20 - HTTP speech omits absent and invalid speed hints
 # cancelled 0
 # skipped 0
 # todo 0
-# duration_ms 554.404319
+# duration_ms 973.536259
 [exit code 0]
 
 $ npm run build
@@ -78,14 +78,14 @@ $ npm run build
 
 i18n: 693 keys complete in en, ja, zh-CN, zh-TW
 vite v8.1.4 building client environment for production...
-transforming...✓ 1994 modules transformed.
+transforming...✓ 1995 modules transformed.
 rendering chunks...
 computing gzip size...
 dist/index.html                                1.62 kB │ gzip:   0.87 kB
 dist/assets/noise_wasm_bg-C49MifiP.wasm      169.30 kB │ gzip:  85.15 kB
 dist/assets/mistlib_wasm_bg-2CDYSTbS.wasm  1,895.34 kB │ gzip: 700.76 kB
 dist/assets/index-vniqMXw5.css               117.35 kB │ gzip:  17.54 kB
-dist/assets/index-DFMfr8bf.js              1,008.36 kB │ gzip: 300.60 kB
+dist/assets/index-C1Ap-Fx-.js              1,011.94 kB │ gzip: 302.00 kB
 
 [INEFFECTIVE_DYNAMIC_IMPORT] src/lib/agent-tools/provider.ts is dynamically imported by src/main.tsx but also statically imported by src/views/SettingsView.tsx, dynamic import will not move module into another chunk.
 
@@ -94,7 +94,7 @@ dist/assets/index-DFMfr8bf.js              1,008.36 kB │ gzip: 300.60 kB
 - Using dynamic import() to code-split the application
 - Use build.rolldownOptions.output.codeSplitting to improve chunking: https://rolldown.rs/reference/OutputOptions.codeSplitting
 - Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
-✓ built in 604ms
+✓ built in 681ms
 [exit code 0]
 
 $ git status --porcelain
@@ -102,35 +102,35 @@ $ git status --porcelain
 [exit code 0]
 
 $ npm run test:did-sync
-      duration_ms: 47093.037535
+      duration_ms: 45786.684405
       type: 'test'
       ...
-    # connect: 4044 ms
-    # sync both ways: 14575 ms
-    # close a: 12937 ms
-    # open a and catch up: 502 ms
-    # sync both ways again: 14344 ms
+    # connect: 3077 ms
+    # sync both ways: 14522 ms
+    # close a: 12931 ms
+    # open a and catch up: 526 ms
+    # sync both ways again: 14337 ms
     # Subtest: reconnects after a is reloaded
     ok 5 - reconnects after a is reloaded
       ---
-      duration_ms: 41905.209126
+      duration_ms: 41181.799615
       type: 'test'
       ...
-    # connect: 3459 ms
-    # sync both ways: 14496 ms
-    # reload a: 8847 ms
+    # connect: 2550 ms
+    # sync both ways: 14697 ms
+    # reload a: 9219 ms
     # sync both ways again: 14319 ms
     # Subtest: does not connect devices that are linked to different IDs
     ok 6 - does not connect devices that are linked to different IDs
       ---
-      duration_ms: 15230.706948
+      duration_ms: 14229.950795
       type: 'test'
       ...
-    # stay apart: 14342 ms
+    # stay apart: 13677 ms
     1..6
 ok 1 - automatic sync between two browsers
   ---
-  duration_ms: 54072.194535
+  duration_ms: 52612.708328
   type: 'suite'
   ...
 1..1
@@ -141,5 +141,5 @@ ok 1 - automatic sync between two browsers
 # cancelled 0
 # skipped 0
 # todo 0
-# duration_ms 54088.934153
+# duration_ms 52626.050167
 [exit code 0]

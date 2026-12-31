@@ -3,12 +3,12 @@
   "name": "tc-web-p2p",
   "repository": "https://github.com/tik-choco/tc-web-p2p.git",
   "public": false,
-  "commit": "0738635fc50c8bd1fbac8ed69c246cc1cbac06d6",
-  "startedAt": "2026-12-31T09:37:01.223Z",
+  "commit": "75fec15375b64415b8dd703fbb95f6f0a6241131",
+  "startedAt": "2026-12-31T17:19:16.688Z",
   "conditions": {
     "tests": {
       "ok": true,
-      "passed": 540,
+      "passed": 543,
       "failed": 0,
       "skipped": 0
     },
@@ -22,23 +22,23 @@
       "steps": [
         {
           "name": "the site pairs with the gateway page",
-          "ms": 1996
+          "ms": 2536
         },
         {
           "name": "the gateway reads the article list from the site",
-          "ms": 19,
-          "note": "article.list returned 13409 characters"
+          "ms": 18,
+          "note": "article.list returned 13421 characters"
         },
         {
           "name": "the site reloads and the gateway reads again",
-          "ms": 9165,
-          "note": "article.list returned 13409 characters"
+          "ms": 8666,
+          "note": "article.list returned 13421 characters"
         }
       ],
-      "relayEvents": 117
+      "relayEvents": 141
     }
   },
-  "commitDate": "2026-12-31T00:07:20+09:00",
+  "commitDate": "2026-12-31T23:27:30+09:00",
   "dependency": "0.2.0",
   "installed": [
     {
@@ -58,23 +58,23 @@
     }
   ],
   "changedByCommands": 0,
-  "finishedAt": "2026-12-31T09:39:14.380Z",
+  "finishedAt": "2026-12-31T17:20:33.062Z",
   "commands": [
     {
       "step": "clone",
       "command": "git clone --quiet --no-checkout https://github.com/tik-choco/tc-web-p2p.git <work>/tc-web-p2p",
       "exitCode": 0,
-      "startedAt": "2026-12-31T09:38:14.443Z",
-      "ms": 1360,
+      "startedAt": "2026-12-31T17:19:37.626Z",
+      "ms": 1509,
       "lines": 1,
       "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
     },
     {
       "step": "checkout",
-      "command": "git -c advice.detachedHead=false checkout --quiet --detach 0738635fc50c8bd1fbac8ed69c246cc1cbac06d6",
+      "command": "git -c advice.detachedHead=false checkout --quiet --detach 75fec15375b64415b8dd703fbb95f6f0a6241131",
       "exitCode": 0,
-      "startedAt": "2026-12-31T09:38:15.803Z",
-      "ms": 50,
+      "startedAt": "2026-12-31T17:19:39.135Z",
+      "ms": 68,
       "lines": 1,
       "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
     },
@@ -82,17 +82,17 @@
       "step": "commit",
       "command": "git rev-parse HEAD",
       "exitCode": 0,
-      "startedAt": "2026-12-31T09:38:15.853Z",
-      "ms": 4,
+      "startedAt": "2026-12-31T17:19:39.203Z",
+      "ms": 7,
       "lines": 1,
-      "sha256": "697d31a84fa01b2be368495fecf723996fe063a5ef9417c6e73954be65c993a6"
+      "sha256": "1fc260a0d804b7a84317fea2523f502cb2f11280d94931adf46206ddce636635"
     },
     {
       "step": "install",
       "command": "npm ci",
       "exitCode": 0,
-      "startedAt": "2026-12-31T09:38:15.862Z",
-      "ms": 1496,
+      "startedAt": "2026-12-31T17:19:39.215Z",
+      "ms": 1447,
       "lines": 15,
       "sha256": "824eb73965b8e96b195e90ad90eb54014f227a5162128401b2e44c5da345c7ef"
     },
@@ -100,26 +100,26 @@
       "step": "tests",
       "command": "npm test",
       "exitCode": 0,
-      "startedAt": "2026-12-31T09:38:17.380Z",
-      "ms": 7792,
-      "lines": 3256,
-      "sha256": "c2fc0c2e3f4fe0a80fbdbb8c66740845c9a8b50ef0a5eb1a825f1d25d030afa6"
+      "startedAt": "2026-12-31T17:19:40.676Z",
+      "ms": 6680,
+      "lines": 3274,
+      "sha256": "8496fab7281a691cd4fe44be5da002078e565fa40c351d07d7fac701bc1c0fb5"
     },
     {
       "step": "build",
       "command": "npm run build",
       "exitCode": 0,
-      "startedAt": "2026-12-31T09:38:25.173Z",
-      "ms": 37377,
+      "startedAt": "2026-12-31T17:19:47.357Z",
+      "ms": 33879,
       "lines": 767,
-      "sha256": "aa961710c24470889bdb2e7ec6e8a0486e32c13625de169814fd40ea2095bb6d"
+      "sha256": "eee491aa32b27b5d9faae93d3e17967423aa75c37c99b6ad98a927917d0aa514"
     },
     {
       "step": "status",
       "command": "git status --porcelain",
       "exitCode": 0,
-      "startedAt": "2026-12-31T09:39:02.550Z",
-      "ms": 26,
+      "startedAt": "2026-12-31T17:20:21.237Z",
+      "ms": 22,
       "lines": 1,
       "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
     },
@@ -127,10 +127,10 @@
       "step": "room",
       "command": "node <mistseed>/interop/apps/room.mjs webP2p <work>/tc-web-p2p",
       "exitCode": 0,
-      "startedAt": "2026-12-31T09:39:02.576Z",
-      "ms": 11803,
+      "startedAt": "2026-12-31T17:20:21.259Z",
+      "ms": 11802,
       "lines": 25,
-      "sha256": "0c03773fde87db72e62adfe34db31dcab7747f23725d7f732dc206b50b01288a"
+      "sha256": "3c1c79b31466121b30051b7d9ead4a13f05f6741f5377ee4f69aa1c24c519c80"
     }
   ],
   "environment": {
@@ -138,10 +138,10 @@
     "npm": "9.2.0",
     "platform": "linux x64",
     "playwrightCore": "1.65.2",
-    "mistseedCommit": "254d3626a41569e29a0be22e0d6cc188a5bed58e",
+    "mistseedCommit": "1ce9208ec580ec47df5b4d46387bc55ad26ce341",
     "mistseedSourceChanges": "",
     "scripts": {
-      "apps.mjs": "5f49e7eb342fb2835c60f1ac355c7377eb6086df4a816aa65a85325d1853f894",
+      "apps.mjs": "00f6a6e2a2a51aee29d778b05101711df45b20dfbfef3f69d39197d1f94389f1",
       "peers/mcp-gateway/gateway.js": "ca1c5e925065c917e2c2d9dd8a0ea1bc71ae88c397e3f0b4d5c0ac09bdc47fdf",
       "peers/mcp-gateway/index.html": "0b00961e672da8a5eed1c72819231212bca7be3f1c0b066792cea045c7b8c3c2",
       "peers/provider/index.html": "9af46da9a3de0d61f79cf7889e8eea5c6f91bd3e4755d3f557f954aeb22a623a",
@@ -149,7 +149,7 @@
       "peers/vrm-sender/index.html": "fcf28e102289a7e32eb188c936458d94880bd93cd39973334161a216091aa0df",
       "peers/vrm-sender/sender.js": "f0f47ecaae9503a97b5de4d2d140aa1a37fc1ca8a893872c6778e96c08461992",
       "room.mjs": "0d21ac9209e9ecf0a218c0e992eebfa8e65c2a60d6f162e0bf8891d59ab0ce77",
-      "rooms.mjs": "0f999990c2e7b6d4107cc6bc41190d9c5aad62626e22f619ead366752cc0b533",
+      "rooms.mjs": "a4632a3ef5da3ec7ca78cf3808827d1307f5c0f0507070cf0b48363939c4d4d1",
       "run.mjs": "20b600dcd860da97115ce646e157c6eded22b23946a518176f254cd0baf53e81",
       "table.mjs": "f0d8f85b9eae8938fb7eb6da6eca59adc554e3a6cf85841762000d7d752cd275"
     }
