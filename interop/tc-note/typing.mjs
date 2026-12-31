@@ -146,6 +146,16 @@ async function removeBlock({ page }, value) {
   await page.keyboard.press("Delete");
 }
 
+/** Drags the block with this text to below the other one, by its handle. */
+async function moveBlock({ page }, value, target) {
+  const row = text => page.locator(".block-row", { hasText: text });
+  // The page must not scroll once the button is down: the browser would then start no drag.
+  await row(target).evaluate(element => element.scrollIntoView({ block: "center" }));
+  await row(value).hover();
+  const { height } = await row(target).boundingBox();
+  await row(value).locator(".block-drag-handle").dragTo(row(target), { targetPosition: { x: 60, y: height - 2 } });
+}
+
 /** What the peer does meanwhile. Each gets a block that the writer is typing in and returns how the note is wrong. */
 const changes = {
   "the peer adds and then removes a line above": async (writer, peer) => {
@@ -174,6 +184,45 @@ const changes = {
     const [mine, theirs] = await Promise.all([rows(writer), rows(peer)]);
     const same = await writer.page.evaluate(() => document.activeElement?.dataset.same === "yes");
     if (!same || !mine.includes(expected) || JSON.stringify(mine) !== JSON.stringify(theirs)) return { expected, same, mine, theirs };
+  },
+  "the peer moves the block being edited, then the one above it": async (writer, peer) => {
+    const [above, head, below, first, second, third] = ["above-", "mine-", "below-", "", "", ""].map(start => start + randomUUID().slice(0, 12));
+    await newBlock(writer);
+    for (const [i, value] of [above, head, below].entries()) {
+      if (i) await writer.page.keyboard.press("Enter");
+      await writer.page.keyboard.type(value, { delay: 40 });
+    }
+    await writer.page.keyboard.press("Home");
+    await writer.page.keyboard.press("ArrowUp");
+    await writer.page.keyboard.press("End");
+    await until("the peer has all three", async () => { const shown = await rows(peer); return [above, head, below].every(value => shown.includes(value)); });
+    const order = async () => (await rows(writer)).map(row => [above, head, below].find(value => row.startsWith(value))).filter(Boolean).join();
+    await Promise.all([writer.page.keyboard.type(first, { delay: 100 }), moveBlock(peer, head, below)]);
+    await until("the block has moved", async () => await order() === [above, below, head].join());
+    await writer.page.keyboard.type(second, { delay: 40 });
+    await Promise.all([writer.page.keyboard.type(third, { delay: 100 }), moveBlock(peer, above, head)]);
+    await until("the block above has moved", async () => await order() === [below, head, above].join());
+    await writer.page.keyboard.type("!");
+    await sleep(500);
+    const expected = [below, `${head}${first}${second}${third}!`, above];
+    const [mine, theirs] = (await Promise.all([rows(writer), rows(peer)])).map(shown => shown.slice(-3));
+    if ([mine, theirs].some(shown => JSON.stringify(shown) !== JSON.stringify(expected))) return { expected, mine, theirs };
+  },
+  "the peer presses Enter above the empty block being edited, and both type": async (writer, peer) => {
+    const [above, theirs, mine] = ["above-", "theirs-", "mine-"].map(start => start + randomUUID().slice(0, 18));
+    await newBlock(writer);
+    await writer.page.keyboard.type(above, { delay: 40 });
+    await writer.page.keyboard.press("Enter");
+    await until("the peer has both", async () => (await rows(peer)).at(-2) === above);
+    await peer.page.locator(".block-row", { hasText: above }).locator(".block").click();
+    await peer.page.keyboard.press("End");
+    await peer.page.keyboard.press("Enter");
+    await until("the line is there", async () => (await rows(writer)).at(-3) === above);
+    await Promise.all([writer.page.keyboard.type(mine, { delay: 40 }), peer.page.keyboard.type(theirs, { delay: 40 })]);
+    await sleep(500);
+    const expected = [above, theirs, mine];
+    const [here, there] = (await Promise.all([rows(writer), rows(peer)])).map(shown => shown.slice(-3));
+    if ([here, there].some(shown => JSON.stringify(shown) !== JSON.stringify(expected))) return { expected, writer: here, peer: there };
   },
   "the peer removes the block being edited": async (writer, peer) => {
     const [below, value] = ["below-", "gone-"].map(start => start + randomUUID().slice(0, 8));

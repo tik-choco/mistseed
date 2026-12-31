@@ -98,3 +98,37 @@ minute. Results on 2026-12-31, in three notes with each browser as the writer on
 
 The first also requires that the caret stays inside the text and that the editor is not replaced. In the second, "wrong" means
 that the keys went into another block.
+
+tc-note's `develop` has this fix since `0a43ce49d704`.
+
+## Two people in one block after a move or an Enter
+
+At `cb4ae8b440db`, tc-note works out which block is which from the text alone, in `reconcileBlockIds`. Two edits got the
+wrong answer:
+
+- **Moving a block.** The number of blocks stays the same, so every id stayed in its place and the texts were exchanged.
+  Whoever was typing in one of those blocks went on in another.
+- **Enter above an empty block.** The new line and the empty block are both empty. The new line took the id of the block
+  that the other person was in, and both then typed into the same block.
+
+[moving.patch](moving.patch) applies to `cb4ae8b440db`:
+
+- The actions that add, remove, split, join or move blocks record which old block each new one continues. The text is
+  compared only for lists without a record, such as a restored version.
+- A moved block keeps its id. When two people move the same block at once, its id is in the list twice; every peer then
+  drops the same copy.
+- The browser takes the focus from an editor that is moved in the page. The editor now takes it back. Without this part,
+  typing stops when the peer moves the block being edited (6 of 6).
+
+[typing.mjs](typing.mjs) checks both. Results on 2026-12-31, counted as above:
+
+| What the peer does while the other types | Wrong before the fix | Wrong with the fix |
+| --- | --- | --- |
+| Drags the block being edited down, then the one above it | 6 of 6 | 0 of 6 |
+| Presses Enter above the empty block being edited, and both type | 6 of 6 | 0 of 6 |
+
+With the patch, the inputs and the other changes above still pass, all 1323 tests and the build pass, and
+[browser.mjs](browser.mjs) passes with `cb4ae8b440db` in one browser and the patched build in the other, both ways round.
+That pair was not tried with moves or Enter. A conversion (IME) that is open while the peer moves the block was not tried either.
+
+Still open: leaving a block removes every empty block in the note, also one that a peer is in. That peer's editor closes.

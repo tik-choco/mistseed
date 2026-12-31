@@ -1,0 +1,878 @@
+diff --git a/src/components/LivePreviewEditor.tsx b/src/components/LivePreviewEditor.tsx
+index ca34f8d..6cd13b8 100644
+--- a/src/components/LivePreviewEditor.tsx
++++ b/src/components/LivePreviewEditor.tsx
+@@ -287,6 +287,15 @@ export function LivePreviewEditor(props: Props) {
+   // Backspace-merge, or collab re-key remount) is NOT mistaken for the user
+   // clicking away. Only genuine blurs deactivate the block.
+   const destroyingRef = useRef(false);
++  // A peer may move this block, and the browser takes the focus from an element
++  // that is moved in the page. That happens between this render and the layout
++  // effects below: such a blur is ignored, and the focus is put back.
++  const renderingRef = useRef(false);
++  const hadFocusRef = useRef(false);
++  // Not view.hasFocus, which is false while another window is in front.
++  const isFocused = () => !!viewRef.current && viewRef.current.root.activeElement === viewRef.current.contentDOM;
++  renderingRef.current = true;
++  hadFocusRef.current = isFocused();
+   // Latest props, read by the long-lived CM handlers so they never close over
+   // a stale render.
+   const cb = useRef(props);
+@@ -509,6 +518,11 @@ export function LivePreviewEditor(props: Props) {
+     return true;
+   }
+ 
++  useLayoutEffect(() => {
++    renderingRef.current = false;
++    if (hadFocusRef.current && !isFocused()) viewRef.current?.focus();
++  });
++
+   // Mount the editor once; it lives for as long as this block is active.
+   useLayoutEffect(() => {
+     const host = hostRef.current;
+@@ -577,7 +591,7 @@ export function LivePreviewEditor(props: Props) {
+             blur: (e) => {
+               // Ignore the blur emitted while the editor is being unmounted
+               // programmatically — that's a focus hand-off, not a click-away.
+-              if (destroyingRef.current) return false;
++              if (destroyingRef.current || renderingRef.current) return false;
+               setToolbarRect(null);
+               // Clicking straight into another block focuses that block's
+               // rendered div (tabIndex=0) on mousedown, so this blur fires
+diff --git a/src/components/NotePane.tsx b/src/components/NotePane.tsx
+index 3fd4cce..1458d0c 100644
+--- a/src/components/NotePane.tsx
++++ b/src/components/NotePane.tsx
+@@ -5,6 +5,7 @@ import { extractOutline } from "../lib/outline";
+ import { joinBlocks, splitBlocks } from "../lib/blocks";
+ import { collectBibliography } from "../lib/bibtex";
+ import { isImeComposing, isOutsideNoteBody } from "../lib/util";
++import { spliceBlocks } from "../lib/blockDiff";
+ import { createBlockActions, pendingBlockCaret } from "../lib/blockActions";
+ import {
+   rangeText,
+@@ -302,10 +303,8 @@ export function NotePane(props: {
+     clearBlockSelection();
+     showToast(t("app.blocksDeleted", { count }), () => {
+       if (activeIdRef.current !== noteId) return;
+-      const restored = blocksSnapshotRef.current.slice();
+-      for (const [index, block] of removed) {
+-        restored.splice(Math.min(index, restored.length), 0, block);
+-      }
++      const restored = removed.reduce(
++        (blocks, [index, block]) => spliceBlocks(blocks, index, 0, block), blocksSnapshotRef.current);
+       session.setBlocksSnapshot(restored);
+       session.setContent(joinBlocks(restored));
+     });
+diff --git a/src/hooks/__tests__/useCollabTyping.test.ts b/src/hooks/__tests__/useCollabTyping.test.ts
+index 3846e2d..4d2679e 100644
+--- a/src/hooks/__tests__/useCollabTyping.test.ts
++++ b/src/hooks/__tests__/useCollabTyping.test.ts
+@@ -15,6 +15,7 @@ vi.mock("../../lib/folderSync", () => ({
+ vi.mock("../../lib/mistNode", () => ({ currentNodeId: () => "me", createSharedMistNode: vi.fn() }));
+ 
+ import { CollabSession } from "../../lib/collab";
++import { createBlockActions } from "../../lib/blockActions";
+ import { joinBlocks } from "../../lib/blocks";
+ import { useCollab } from "../useCollab";
+ 
+@@ -222,6 +223,115 @@ describe("typing while a peer has the note open", () => {
+     expect(screen.blocks).toEqual(["new", "first"]);
+   });
+ 
++  /** The handlers of the block editor on this side. */
++  const actions = () => createBlockActions({
++    content: screen.content, blocksSnapshot: screen.blocks, activeBlockIndex: screen.active,
++    setContent: () => {}, setBlocksSnapshot: (blocks) => screen.set({ blocks }), setActiveBlockIndex: (active) => screen.set({ active }),
++  });
++  const writeAt = (peer: CollabSession, id: string, value: string) => peer.transact(() => { peer.blockContents.set(id, value); });
++
++  it("leaves the peer's text in its own block when this side reorders blocks", async () => {
++    const peer = await openWithPeer({ noteId: "reorder", title: "Title", blocks: ["one", "two", "three"], active: null });
++    const [one, two, three] = peer.order.toArray();
++    actions().reorderBlock(0, 3);
++    await settle();
++    expect(peer.order.toArray()).toEqual([two, three, one]);
++    writeAt(peer, two, "two, by the peer");
++    await settle();
++    expect(screen.blocks).toEqual(["two, by the peer", "three", "one"]);
++  });
++
++  it("keeps what the peer types while this side's reordering is on its way", async () => {
++    const peer = await openWithPeer({ noteId: "reorder-typing", title: "Title", blocks: ["one", "two", "three"], active: null });
++    const two = peer.order.get(1);
++    actions().reorderBlock(0, 3);
++    writeAt(peer, two, "two, by the peer");
++    await settle();
++    expect(screen.blocks).toEqual(["two, by the peer", "three", "one"]);
++    expect(textOf(peer)).toEqual(["two, by the peer", "three", "one"]);
++  });
++
++  it("keeps typing in the same block when the peer moves it", async () => {
++    const peer = await openWithPeer({ noteId: "moved", title: "Title", blocks: ["one", "mine", "three"], active: 1 });
++    await key("1");
++    peer.transact(() => {
++      const id = peer.order.get(1);
++      peer.order.delete(1);
++      peer.order.insert(0, [id]);
++    });
++    await settle();
++    expect(screen.active).toBe(0);
++    await key("2");
++    await settle();
++    expect(textOf(peer)).toEqual(["mine12", "one", "three"]);
++  });
++
++  it("does not take the empty block the peer is in when this side presses Enter above it", async () => {
++    const peer = await openWithPeer({ noteId: "enter", title: "Title", blocks: ["one", ""], active: 0 });
++    const theirs = peer.order.get(1);
++    actions().splitBlockAtCursor(0, 3);
++    await task();
++    for (const character of "new") await key(character);
++    writeAt(peer, theirs, "theirs");
++    await settle();
++    expect(peer.order.get(2)).toBe(theirs);
++    expect(screen.blocks).toEqual(["one", "new", "theirs"]);
++    expect(textOf(peer)).toEqual(["one", "new", "theirs"]);
++  });
++
++  it("removes the selected empty block, not the one next to it that the peer is in", async () => {
++    const peer = await openWithPeer({ noteId: "remove", title: "Title", blocks: ["one", "", ""], active: null });
++    const theirs = peer.order.get(2);
++    actions().removeBlocks([1]);
++    await settle();
++    expect(peer.order.toArray()[1]).toBe(theirs);
++  });
++
++  it("does not move the peer's empty block when leaving a block with a blank line in it", async () => {
++    const peer = await openWithPeer({ noteId: "leave", title: "Title", blocks: ["one\n\ntwo", "", "three"], active: 0 });
++    const [first, theirs, last] = peer.order.toArray();
++    actions().deactivateBlock();
++    await settle();
++    expect(textOf(peer)).toEqual(["one", "two", "three"]);
++    const ids = peer.order.toArray();
++    expect(ids).not.toContain(theirs);
++    expect([ids[0], ids[2]]).toEqual([first, last]);
++  });
++
++  it("settles on one order when both sides move the same block at once", async () => {
++    const peer = await openWithPeer({ noteId: "both", title: "Title", blocks: ["one", "two", "three"], active: null });
++    const [one, two, three] = peer.order.toArray();
++    actions().reorderBlock(0, 3);
++    peer.transact(() => { peer.order.delete(0); peer.order.insert(1, [one]); });
++    await settle();
++    const order = peer.order.toArray();
++    expect(order.slice().sort()).toEqual([one, two, three].sort());
++    expect(screen.blocks).toEqual(textOf(peer));
++    writeAt(peer, two, "two!");
++    await settle();
++    expect(screen.blocks).toEqual(textOf(peer));
++    expect(screen.blocks).toContain("two!");
++  });
++
++  it("keeps blocks apart that were added and moved before the first sync", async () => {
++    const messages: (() => void)[] = [];
++    const note = { noteId: "join-enter", title: "Title", blocks: ["one", "", "three"], active: 0 };
++    held = messages;
++    const opening = openWithPeer(note);
++    await settle();
++    actions().splitBlockAtCursor(0, 3);
++    await task();
++    actions().reorderBlock(3, 0);
++    await task();
++    held = null;
++    messages.forEach((deliver) => deliver());
++    const peer = await opening;
++    const [one, theirs, three] = ["0", "1", "2"].map((end) => peer.order.toArray().find((id) => id.endsWith(`-${end}`))!);
++    await settle();
++    expect(screen.blocks).toEqual(["three", "one", "", ""]);
++    expect(peer.order.toArray()).toEqual([three, one, expect.any(String), theirs]);
++  });
++
+   it("does not write the next note into the document of the one just left", async () => {
+     const peer = await openWithPeer({ noteId: "left", title: "Left", blocks: ["left"], active: 0 });
+     connect("next");
+diff --git a/src/hooks/useCollab.ts b/src/hooks/useCollab.ts
+index eab9c41..1c01f00 100644
+--- a/src/hooks/useCollab.ts
++++ b/src/hooks/useCollab.ts
+@@ -7,7 +7,7 @@ import {
+   type CollabUser,
+   type PeerInfo,
+ } from "../lib/collab";
+-import { reconcileBlockIds, type BlockReconciliation } from "../lib/blockDiff";
++import { forgetOrigins, originsSince, reconcileBlockIds, type BlockOrigins, type BlockReconciliation } from "../lib/blockDiff";
+ import { joinBlocks } from "../lib/blocks";
+ import { loadAppSettings } from "../lib/appSettings";
+ import { translate } from "../lib/i18n";
+@@ -101,15 +101,16 @@ export function followBlock(index: number | null, localIds: string[], remoteIds:
+  * them the ids of the same blocks in the shared document. */
+ export function adoptJoinIds(localIds: string[], localValues: string[], remoteIds: string[], remoteValues: string[]): string[] {
+   const matched = reconcileBlockIds(remoteIds, remoteValues, localValues, () => crypto.randomUUID()).ids;
+-  // Blocks of an equally long list are matched by position alone, so compare the text.
++  // Blocks of an equally long list may be matched by position alone, so compare the text.
+   return localIds.map((id, i) =>
+     remoteIds.includes(id) || remoteValues[remoteIds.indexOf(matched[i])] !== localValues[i] ? id : matched[i]);
+ }
+ 
+ // Preserve keystrokes made while the first sync response was in flight.
+ // Match the join-time blocks to the incoming IDs, then replay only local changes.
++// `origins` says which join-time block each current one is, when that is known.
+ export function replayJoinEdits(session: CollabSession, baseline: { title: string; blocksSnapshot: string[] },
+-  current: { title: string; blocksSnapshot: string[] }): void {
++  current: { title: string; blocksSnapshot: string[] }, origins?: BlockOrigins): void {
+   const localBlocks = current.blocksSnapshot;
+   if (baseline.title === current.title && baseline.blocksSnapshot === localBlocks) return;
+   const ids = session.order.toArray();
+@@ -120,8 +121,14 @@ export function replayJoinEdits(session: CollabSession, baseline: { title: strin
+     if (baseline.blocksSnapshot === localBlocks || (remote.length === localBlocks.length &&
+         remote.every((value, i) => value === localBlocks[i]))) return;
+     const baseIds = reconcileBlockIds(ids, remote, baseline.blocksSnapshot, makeId).ids;
+-    const edits = reconcileBlockIds(baseIds, baseline.blocksSnapshot, localBlocks, makeId);
++    const edits = reconcileBlockIds(baseIds, baseline.blocksSnapshot, localBlocks, makeId, origins);
+     const order = [...ids];
++    const place = (id: string) => {
++      const next = edits.ids.slice(edits.ids.indexOf(id) + 1).find(other => order.includes(other));
++      const index = next === undefined ? order.length : order.indexOf(next);
++      session.order.insert(index, [id]);
++      order.splice(index, 0, id);
++    };
+     for (const id of edits.removedIds) {
+       const index = order.indexOf(id);
+       if (index < 0) continue;
+@@ -129,19 +136,31 @@ export function replayJoinEdits(session: CollabSession, baseline: { title: strin
+       session.order.delete(index);
+       session.blockContents.delete(id);
+     }
++    // Moved blocks: taken out together, then put back where they are now.
++    const moved = edits.orderOps.flatMap(op => op.type === "insert" ? op.ids : []).filter(id => order.includes(id));
++    for (const id of moved) {
++      const index = order.indexOf(id);
++      order.splice(index, 1);
++      session.order.delete(index);
++    }
++    moved.reverse().forEach(place);
+     for (const { id, value } of edits.contentWrites) {
+-      if (!order.includes(id)) {
+-        const position = edits.ids.indexOf(id);
+-        const next = edits.ids.slice(position + 1).find(other => order.includes(other));
+-        const index = next === undefined ? order.length : order.indexOf(next);
+-        session.order.insert(index, [id]);
+-        order.splice(index, 0, id);
+-      }
++      if (!order.includes(id)) place(id);
+       session.blockContents.set(id, value);
+     }
+   });
+ }
+ 
++/** Two peers moving the same block at once each insert its id again. Every peer
++ * keeps the first of them, so all end up with the same order. */
++export function dropRepeatedIds(session: CollabSession): void {
++  const order = session.order.toArray();
++  if (new Set(order).size === order.length) return;
++  session.transact(() => {
++    for (let i = order.length - 1; i >= 0; i--) if (order.indexOf(order[i]) < i) session.order.delete(i);
++  });
++}
++
+ export type BlockIdPlan = { next: string[]; base: string[]; diff: BlockReconciliation };
+ 
+ /** The id changes for a new block list, computed once so the ids used to key
+@@ -156,7 +175,7 @@ export function planBlockIds(
+   makeId: () => string,
+ ): BlockIdPlan {
+   if (cached && cached.next === next && cached.base === ids) return cached;
+-  return { next, base: ids, diff: reconcileBlockIds(ids, values, next, makeId) };
++  return { next, base: ids, diff: reconcileBlockIds(ids, values, next, makeId, originsSince(values, next)) };
+ }
+ 
+ export type RoomSource = "folder" | null;
+@@ -210,6 +229,7 @@ export function useCollab(params: UseCollabParams) {
+     }
+     let timer: ReturnType<typeof setTimeout>;
+     let baseline: UseCollabParams | null = latest.current;
++    const baselineIds = ids.current;
+     const session = new CollabSession(user, {
+       onStatusChange: setStatus,
+       onPeersChange: setPeers,
+@@ -218,11 +238,15 @@ export function useCollab(params: UseCollabParams) {
+         if (writing.current) return;
+         const p = latest.current;
+         if (current.current !== session || p.noteId !== noteId || p.folderRoomId !== folderRoomId || !session.order.length) return;
++        dropRepeatedIds(session);
+         const joining = baseline !== null;
+         if (baseline) {
+           const before = baseline;
+           baseline = null;
+-          replayJoinEdits(session, before, p);
++          replayJoinEdits(session, before, p, ids.current.map(id => {
++            const index = baselineIds.indexOf(id);
++            return index < 0 ? null : index;
++          }));
+         }
+         const nextIds = session.order.toArray();
+         if (nextIds.some(id => typeof id !== "string") || new Set(nextIds).size !== nextIds.length) return;
+@@ -282,6 +306,7 @@ export function useCollab(params: UseCollabParams) {
+     plan.current = null;
+     ids.current = diff.ids;
+     values.current = blocksSnapshot;
++    forgetOrigins(blocksSnapshot);
+     const session = current.current;
+     // Right after a switch, the session of the previous note is still there:
+     // it is closed by the effect above, which runs later than this one.
+diff --git a/src/lib/__tests__/blockDiff.test.ts b/src/lib/__tests__/blockDiff.test.ts
+index 1d4dee8..f7b3a2c 100644
+--- a/src/lib/__tests__/blockDiff.test.ts
++++ b/src/lib/__tests__/blockDiff.test.ts
+@@ -1,5 +1,5 @@
+ import { describe, it, expect } from "vitest";
+-import { reconcileBlockIds } from "../blockDiff";
++import { filterBlocks, forgetOrigins, originsSince, pickBlocks, reconcileBlockIds, spliceBlocks, type BlockReconciliation } from "../blockDiff";
+ 
+ function makeId(): () => string {
+   let n = 0;
+@@ -60,4 +60,69 @@ describe("reconcileBlockIds", () => {
+       { type: "insert", index: 0, ids: ["new-0"] },
+     ]);
+   });
++
++  it("moves the id along with a reordered block, writing no text", () => {
++    const result = reconcileBlockIds(["a", "b", "c"], ["one", "two", "three"], ["two", "three", "one"], makeId());
++    expect(result.ids).toEqual(["b", "c", "a"]);
++    expect(result.contentWrites).toEqual([]);
++    expect(result.removedIds).toEqual([]);
++    expect(result.orderOps).toEqual([
++      { type: "delete", index: 0, count: 1 },
++      { type: "insert", index: 2, ids: ["a"] },
++    ]);
++  });
++
++  it("tells a moved block from one edited at the same time", () => {
++    const result = reconcileBlockIds(["a", "b", "c"], ["one", "two", "three"], ["two", "one", "THREE"], makeId());
++    expect(result.ids).toEqual(["b", "a", "c"]);
++    expect(result.contentWrites).toEqual([{ id: "c", value: "THREE" }]);
++  });
++
++  it("follows what an edit recorded where the text is ambiguous", () => {
++    const before = ["one", ""];
++    const after = spliceBlocks(before, 0, 1, "one", ""); // Enter at the end of "one"
++    const result = reconcileBlockIds(["a", "b"], before, after, makeId(), originsSince(before, after));
++    expect(result.ids).toEqual(["a", "new-0", "b"]);
++    expect(result.orderOps).toEqual([{ type: "insert", index: 1, ids: ["new-0"] }]);
++  });
++
++  it("combines the records of several steps, and only back to the list they started from", () => {
++    const before = ["", "", "x", ""];
++    const step = filterBlocks(before, (index) => index !== 0);
++    const after = spliceBlocks(step, 0, 0, "");
++    expect(originsSince(before, after)).toEqual([null, 1, 2, 3]);
++    expect(originsSince(["", "", "x", ""], after)).toBeUndefined();
++    forgetOrigins(after);
++    expect(originsSince(before, after)).toBeUndefined();
++  });
++
++  it("always yields ops that turn the old order into the new one", () => {
++    let seed = 7;
++    const random = (n: number) => (seed = (seed * 48271) % 2147483647) % n;
++    const replay = (ids: string[], result: BlockReconciliation) => {
++      const order = ids.slice();
++      for (const op of result.orderOps) {
++        if (op.type === "delete") order.splice(op.index, op.count);
++        else order.splice(op.index, 0, ...op.ids);
++      }
++      return order;
++    };
++    for (let round = 0; round < 500; round++) {
++      const before = Array.from({ length: random(7) }, () => ["", "x", "y", "z"][random(4)]);
++      const ids = before.map((_, i) => `id-${i}`);
++      const order = before.map((_, i) => i).filter(() => random(5) > 0).sort(() => random(3) - 1);
++      const moved = pickBlocks(before, order);
++      const after = spliceBlocks(moved, random(moved.length + 1), random(3), ...["", "new"].slice(random(3)));
++      for (const origins of [originsSince(before, after), undefined]) {
++        const result = reconcileBlockIds(ids, before, after, makeId(), origins);
++        expect(replay(ids, result)).toEqual(result.ids);
++        expect(new Set(result.ids).size).toBe(after.length);
++        const values = new Map(ids.map((id, i) => [id, before[i]]));
++        result.removedIds.forEach((id) => values.delete(id));
++        result.contentWrites.forEach(({ id, value }) => values.set(id, value));
++        expect(result.ids.map((id) => values.get(id))).toEqual(after);
++        expect(values.size).toBe(after.length);
++      }
++    }
++  });
+ });
+diff --git a/src/lib/blockActions.ts b/src/lib/blockActions.ts
+index 52c67a1..54582ca 100644
+--- a/src/lib/blockActions.ts
++++ b/src/lib/blockActions.ts
+@@ -1,5 +1,6 @@
+ import { mergeBlockText, scaffoldCaret, splitBlockText } from "./blockEditing";
+ import { shiftedCaret, shiftListItems } from "./listIndent";
++import { filterBlocks, pickBlocks, recordOrigins, spliceBlocks, type BlockOrigins } from "./blockDiff";
+ import { insertPasteAtCursor, joinBlocks, splitBlocks, type PastePayload } from "./blocks";
+ 
+ // Cross-block caret hand-off: whenever an action activates a *different*
+@@ -54,11 +55,22 @@ export function createBlockActions(state: {
+     // applyDocToLocalState in useCollab.ts, which now keeps both in sync,
+     // but this avoids relying on that invariant holding everywhere.
+     const fresh = splitBlocks(joinBlocks(state.blocksSnapshot)).filter((b) => b.trim() !== "");
++    // The first piece of each block continues it. (Pieces differ from `fresh`
++    // when an unclosed fence swallowed the blocks below it.)
++    const from: BlockOrigins = [];
++    const pieces = blocksSnapshot.flatMap((block, index) => {
++      const parts = splitBlocks(block).filter((b) => b.trim() !== "");
++      parts.forEach((_, part) => from.push(part === 0 ? index : null));
++      return parts;
++    });
++    if (pieces.length === fresh.length && pieces.every((piece, i) => piece === fresh[i])) {
++      recordOrigins(fresh, blocksSnapshot, from);
++    }
+     setBlocksSnapshot(fresh.length ? fresh : [""]);
+   }
+ 
+   function addBlockAtEnd() {
+-    const next = [...blocksSnapshot, ""];
++    const next = spliceBlocks(blocksSnapshot, blocksSnapshot.length, 0, "");
+     setBlocksSnapshot(next);
+     setActiveBlockIndex(next.length - 1);
+   }
+@@ -86,8 +98,7 @@ export function createBlockActions(state: {
+       return;
+     }
+     const { before, after, caret } = splitBlockText(blocksSnapshot[index], cursor);
+-    const next = blocksSnapshot.slice();
+-    next.splice(index, 1, before, after);
++    const next = spliceBlocks(blocksSnapshot, index, 1, before, after);
+     setBlocksSnapshot(next);
+     setContent(joinBlocks(next));
+     // The new block is "after" — the text past the split point — so the
+@@ -103,8 +114,7 @@ export function createBlockActions(state: {
+     const prev = blocksSnapshot[index - 1];
+     const merged = mergeBlockText(prev, blocksSnapshot[index]);
+     if (merged) {
+-      const next = blocksSnapshot.slice();
+-      next.splice(index - 1, 2, merged.text);
++      const next = spliceBlocks(blocksSnapshot, index - 1, 2, merged.text);
+       setBlocksSnapshot(next);
+       setContent(joinBlocks(next));
+     }
+@@ -124,8 +134,7 @@ export function createBlockActions(state: {
+       setActiveBlockIndex(index + 1);
+       return;
+     }
+-    const next = blocksSnapshot.slice();
+-    next.splice(index, 2, merged.text);
++    const next = spliceBlocks(blocksSnapshot, index, 2, merged.text);
+     setBlocksSnapshot(next);
+     setContent(joinBlocks(next));
+     // An empty block deleted from its end disappears and the next one takes
+@@ -143,8 +152,7 @@ export function createBlockActions(state: {
+     const at = blocksSnapshot[index - 1].length + 1 + caret;
+     const text = shiftListItems(joined, at, at, 1);
+     if (text === null || text === joined) return;
+-    const next = blocksSnapshot.slice();
+-    next.splice(index - 1, 2, text);
++    const next = spliceBlocks(blocksSnapshot, index - 1, 2, text);
+     setBlocksSnapshot(next);
+     setContent(joinBlocks(next));
+     pendingBlockCaret.target = { index: index - 1, caret: shiftedCaret(joined, text, at) };
+@@ -186,11 +194,10 @@ export function createBlockActions(state: {
+   // dropped files) so they show that UI right away instead of raw markdown.
+   function insertBlocksAfter(index: number, scaffolds: string[], focus: boolean) {
+     if (scaffolds.length === 0) return;
+-    const next = blocksSnapshot.slice();
+     // Inserting from an empty line fills that line instead of leaving it behind.
+-    const replace = next[index] !== undefined && next[index].trim() === "";
++    const replace = blocksSnapshot[index]?.trim() === "";
+     const at = replace ? index : index + 1;
+-    next.splice(at, replace ? 1 : 0, ...scaffolds);
++    const next = spliceBlocks(blocksSnapshot, at, replace ? 1 : 0, ...scaffolds);
+     setBlocksSnapshot(next);
+     setContent(joinBlocks(next));
+     if (focus) pendingBlockCaret.target = { index: at, caret: scaffoldCaret(scaffolds[0]) };
+@@ -204,7 +211,7 @@ export function createBlockActions(state: {
+   // Removes the given block indices (used by block-selection delete/cut).
+   function removeBlocks(indices: number[]) {
+     const toRemove = new Set(indices);
+-    const next = blocksSnapshot.filter((_, i) => !toRemove.has(i));
++    const next = filterBlocks(blocksSnapshot, (i) => !toRemove.has(i));
+     const fresh = next.length ? next : [""];
+     setBlocksSnapshot(fresh);
+     setContent(joinBlocks(fresh));
+@@ -217,10 +224,10 @@ export function createBlockActions(state: {
+   // the removal that happens first.
+   function reorderBlock(from: number, to: number) {
+     if (from === to) return;
+-    const next = blocksSnapshot.slice();
+-    const [moved] = next.splice(from, 1);
++    const order = blocksSnapshot.map((_, index) => index);
+     const insertAt = from < to ? to - 1 : to;
+-    next.splice(insertAt, 0, moved);
++    order.splice(insertAt, 0, ...order.splice(from, 1));
++    const next = pickBlocks(blocksSnapshot, order);
+     setBlocksSnapshot(next);
+     setContent(joinBlocks(next));
+     const active = state.activeBlockIndex;
+diff --git a/src/lib/blockDiff.ts b/src/lib/blockDiff.ts
+index 87399ad..08b1d11 100644
+--- a/src/lib/blockDiff.ts
++++ b/src/lib/blockDiff.ts
+@@ -6,13 +6,62 @@
+ // the new one, so two peers making structural edits at the same time don't
+ // interleave into duplicated blocks either.
+ //
+-// The common case (typing into a block) never changes the block count, so
+-// it's handled as a pure positional update: ids are kept, only the content
+-// at the edited index differs. Structural edits (split/merge/add/delete)
+-// change the count, so positions are no longer meaningful; those are
+-// reconciled by finding the longest common subsequence of block *values*
+-// between the old and new list, matching unchanged blocks by identity and
+-// minting fresh ids only for blocks that are genuinely new.
++// Everything rests on one question: which old block, if any, is each new
++// block? The text alone cannot always tell — of two empty blocks in a row,
++// either may be the one just added — and a wrong guess hands the block a peer
++// is typing in to someone else. So the actions that add, remove or move blocks
++// record the answer (recordOrigins). It is inferred from the text only for
++// lists that come without one, such as a restored version.
++
++/** For each new block, the index of the old block it continues, or null when it is new. */
++export type BlockOrigins = (number | null)[];
++
++const recorded = new WeakMap<string[], { base: string[]; from: BlockOrigins }>();
++
++/** Notes how `next` was made from `base`, and returns `next`. */
++export function recordOrigins(next: string[], base: string[], from: BlockOrigins): string[] {
++  recorded.set(next, { base, from });
++  return next;
++}
++
++/** What was recorded between `base` and `next`, over any number of steps. */
++export function originsSince(base: string[], next: string[]): BlockOrigins | undefined {
++  let step = recorded.get(next);
++  let from = step?.from;
++  while (step && from && step.base !== base) {
++    step = recorded.get(step.base);
++    from = step && from.map((index) => (index === null ? null : step!.from[index]));
++  }
++  return from;
++}
++
++/** Drops the record once it is used, so that old lists are not kept alive. */
++export function forgetOrigins(next: string[]): void {
++  recorded.delete(next);
++}
++
++/** Array.splice on a copy of `blocks`. The other blocks keep their identity, and
++ * so does a replaced block that is still there unchanged; when as many blocks
++ * are put in as taken out, each continues the one in its place. */
++export function spliceBlocks(blocks: string[], start: number, count: number, ...items: string[]): string[] {
++  const at = Math.min(start, blocks.length);
++  const replaced = blocks.slice(at, at + count);
++  const from: BlockOrigins = inferOrigins(replaced, items).map((index) => (index === null ? null : at + index));
++  const all = blocks.map((_, index) => index);
++  const next = blocks.slice();
++  next.splice(at, count, ...items);
++  return recordOrigins(next, blocks, [...all.slice(0, at), ...from, ...all.slice(at + replaced.length)]);
++}
++
++/** Array.filter by index, recorded. */
++export function filterBlocks(blocks: string[], keep: (index: number) => boolean): string[] {
++  return pickBlocks(blocks, blocks.map((_, index) => index).filter(keep));
++}
++
++/** The blocks at `indices`, in that order, recorded. */
++export function pickBlocks(blocks: string[], indices: number[]): string[] {
++  return recordOrigins(indices.map((index) => blocks[index]), blocks, indices);
++}
+ 
+ export type OrderOp =
+   | { type: "delete"; index: number; count: number }
+@@ -24,7 +73,8 @@ export interface BlockReconciliation {
+   removedIds: string[];
+   /** exact (id, value) pairs that need writing to the content map. */
+   contentWrites: { id: string; value: string }[];
+-  /** positional insert/delete ops that replay the old order array into the new one, in order. */
++  /** positional insert/delete ops that replay the old order array into the new one, in order.
++   * A moved block is deleted and inserted again under the same id. */
+   orderOps: OrderOp[];
+ }
+ 
+@@ -33,31 +83,97 @@ export function reconcileBlockIds(
+   prevValues: string[],
+   nextValues: string[],
+   makeId: () => string,
++  origins: BlockOrigins = inferOrigins(prevValues, nextValues),
+ ): BlockReconciliation {
+-  if (prevValues.length === nextValues.length) {
+-    // Same block count: assume index-stable positions (this is what every
+-    // editing operation in blockActions.ts that preserves length does), so
+-    // only the indices whose content actually changed need writing.
+-    const contentWrites: { id: string; value: string }[] = [];
+-    for (let i = 0; i < nextValues.length; i++) {
+-      if (nextValues[i] !== prevValues[i]) {
+-        contentWrites.push({ id: prevIds[i], value: nextValues[i] });
+-      }
++  const ids: string[] = [];
++  const contentWrites: { id: string; value: string }[] = [];
++  origins.forEach((from, i) => {
++    const id = from === null ? makeId() : prevIds[from];
++    ids.push(id);
++    if (from === null || prevValues[from] !== nextValues[i]) contentWrites.push({ id, value: nextValues[i] });
++  });
++  const used = new Set(origins);
++  const removedIds = prevIds.filter((_, index) => !used.has(index));
++
++  // Replay as deletes and inserts around the blocks that stay in place. `pos`
++  // is where we are in the order array as it is being transformed.
++  const orderOps: OrderOp[] = [];
++  const staying = longestIncreasing(origins);
++  let pos = 0;
++  let prev = 0;
++  let inserted: string[] = [];
++  const closeGap = (until: number) => {
++    if (until > prev) orderOps.push({ type: "delete", index: pos, count: until - prev });
++    if (inserted.length) orderOps.push({ type: "insert", index: pos, ids: inserted });
++    pos += inserted.length;
++    inserted = [];
++  };
++  origins.forEach((from, i) => {
++    if (from === null || !staying.has(from)) {
++      inserted.push(ids[i]);
++      return;
++    }
++    closeGap(from);
++    prev = from + 1;
++    pos++;
++  });
++  closeGap(prevIds.length);
++  return { ids, removedIds, contentWrites, orderOps };
++}
++
++/** The most blocks that are still in their old relative order: all others moved. */
++function longestIncreasing(origins: BlockOrigins): Set<number> {
++  const tails: number[] = []; // tails[n] ends the best run of n + 1 blocks so far
++  const before = new Map<number, number | undefined>();
++  for (const from of origins) {
++    if (from === null) continue;
++    let lo = 0;
++    let hi = tails.length;
++    while (lo < hi) {
++      const mid = (lo + hi) >> 1;
++      if (tails[mid] < from) lo = mid + 1;
++      else hi = mid;
+     }
+-    return { ids: prevIds, removedIds: [], contentWrites, orderOps: [] };
++    before.set(from, tails[lo - 1]);
++    tails[lo] = from;
+   }
+-  return lcsReconcile(prevIds, prevValues, nextValues, makeId);
++  const staying = new Set<number>();
++  for (let from = tails.at(-1); from !== undefined; from = before.get(from)) staying.add(from);
++  return staying;
++}
++
++function inferOrigins(prevValues: string[], nextValues: string[]): BlockOrigins {
++  return prevValues.length === nextValues.length
++    ? matchSameCount(prevValues, nextValues)
++    : matchCommon(prevValues, nextValues);
+ }
+ 
+-// Longest-common-subsequence match on block content, back-tracked into a
+-// keep/insert/delete script, then compressed into positional order ops.
++// Same block count: usually one block was edited in place. When several
++// differ, those that only changed places are found by their text.
++function matchSameCount(prevValues: string[], nextValues: string[]): BlockOrigins {
++  const changed = nextValues.map((_, i) => i).filter((i) => prevValues[i] !== nextValues[i]);
++  const origins: BlockOrigins = nextValues.map((_, i) => i);
++  if (changed.length < 2) return origins;
++  const free = new Map<string, number[]>();
++  for (const i of changed) {
++    const same = free.get(prevValues[i]);
++    if (same) same.push(i);
++    else free.set(prevValues[i], [i]);
++  }
++  const moved = new Set<number>();
++  const rest: number[] = [];
++  for (const i of changed) {
++    const from = free.get(nextValues[i])?.shift();
++    if (from === undefined) rest.push(i);
++    else moved.add(origins[i] = from);
++  }
++  for (const i of rest) if (moved.has(i)) origins[i] = null;
++  return origins;
++}
++
++// Longest-common-subsequence match on block content.
+ // Blocks are typically few dozen at most, so the O(n*m) DP table is cheap.
+-function lcsReconcile(
+-  prevIds: string[],
+-  prevValues: string[],
+-  nextValues: string[],
+-  makeId: () => string,
+-): BlockReconciliation {
++function matchCommon(prevValues: string[], nextValues: string[]): BlockOrigins {
+   const n = prevValues.length;
+   const m = nextValues.length;
+   const dp: number[][] = Array.from({ length: n + 1 }, () => new Array(m + 1).fill(0));
+@@ -67,80 +183,13 @@ function lcsReconcile(
+         prevValues[i] === nextValues[j] ? dp[i + 1][j + 1] + 1 : Math.max(dp[i + 1][j], dp[i][j + 1]);
+     }
+   }
+-
+-  const nextIds: string[] = [];
+-  const matchedPrevIndices = new Set<number>();
+-  const contentWrites: { id: string; value: string }[] = [];
+-  const script: Array<"keep" | "delete" | "insert"> = [];
+-
++  const origins: BlockOrigins = new Array(m).fill(null);
+   let i = 0;
+   let j = 0;
+   while (i < n && j < m) {
+-    if (prevValues[i] === nextValues[j] && dp[i][j] === dp[i + 1][j + 1] + 1) {
+-      nextIds.push(prevIds[i]);
+-      matchedPrevIndices.add(i);
+-      script.push("keep");
+-      i++;
+-      j++;
+-    } else if (dp[i + 1][j] >= dp[i][j + 1]) {
+-      script.push("delete");
+-      i++;
+-    } else {
+-      const id = makeId();
+-      nextIds.push(id);
+-      contentWrites.push({ id, value: nextValues[j] });
+-      script.push("insert");
+-      j++;
+-    }
+-  }
+-  while (i < n) {
+-    script.push("delete");
+-    i++;
+-  }
+-  while (j < m) {
+-    const id = makeId();
+-    nextIds.push(id);
+-    contentWrites.push({ id, value: nextValues[j] });
+-    script.push("insert");
+-    j++;
++    if (prevValues[i] === nextValues[j] && dp[i][j] === dp[i + 1][j + 1] + 1) origins[j++] = i++;
++    else if (dp[i + 1][j] >= dp[i][j + 1]) i++;
++    else j++;
+   }
+-
+-  // Compress the script into positional ops: `pos` tracks where we are in
+-  // the order array *as it's being transformed*, so deletes and inserts
+-  // land at the right place regardless of how earlier ops already shifted
+-  // things (the same idea as applying a text diff as an edit script).
+-  const orderOps: OrderOp[] = [];
+-  let pos = 0;
+-  let k = 0;
+-  let nextIdx = 0;
+-  while (k < script.length) {
+-    const kind = script[k];
+-    if (kind === "keep") {
+-      pos++;
+-      nextIdx++;
+-      k++;
+-      continue;
+-    }
+-    if (kind === "delete") {
+-      let count = 0;
+-      while (k < script.length && script[k] === "delete") {
+-        count++;
+-        k++;
+-      }
+-      orderOps.push({ type: "delete", index: pos, count });
+-      continue;
+-    }
+-    // insert run
+-    const ids: string[] = [];
+-    while (k < script.length && script[k] === "insert") {
+-      ids.push(nextIds[nextIdx]);
+-      nextIdx++;
+-      k++;
+-    }
+-    orderOps.push({ type: "insert", index: pos, ids });
+-    pos += ids.length;
+-  }
+-
+-  const removedIds = prevIds.filter((_, idx) => !matchedPrevIndices.has(idx));
+-  return { ids: nextIds, removedIds, contentWrites, orderOps };
++  return origins;
+ }
+diff --git a/src/lib/blocks.ts b/src/lib/blocks.ts
+index b4e0f5a..40a59d6 100644
+--- a/src/lib/blocks.ts
++++ b/src/lib/blocks.ts
+@@ -1,3 +1,5 @@
++import { spliceBlocks } from "./blockDiff";
++
+ // Splits markdown into block-level chunks on blank lines, while keeping
+ // fenced code blocks and own-line $$ display-math fences intact (a blank line
+ // inside either fence must not split the block). Each block renders
+@@ -104,9 +106,7 @@ export function insertPasteAtCursor(
+   const text = pastedText.replace(/\r\n?/g, "\n");
+ 
+   const inline = (value: string, caret: number): InsertPasteResult => {
+-    const next = blocks.slice();
+-    next[safeIndex] = value;
+-    return { blocks: next, activeIndex: safeIndex, caret };
++    return { blocks: spliceBlocks(blocks, safeIndex, 1, value), activeIndex: safeIndex, caret };
+   };
+ 
+   if (!options.splitIntoBlocks) {
+@@ -129,10 +129,8 @@ export function insertPasteAtCursor(
+   const last = segments[segments.length - 1];
+   const newBlocks = [before + first, ...middle, last + after];
+ 
+-  const next = blocks.slice();
+-  next.splice(safeIndex, 1, ...newBlocks);
+   return {
+-    blocks: next,
++    blocks: spliceBlocks(blocks, safeIndex, 1, ...newBlocks),
+     activeIndex: safeIndex + newBlocks.length - 1,
+     caret: last.length,
+   };
+diff --git a/src/lib/rangeSelection.ts b/src/lib/rangeSelection.ts
+index 81f9533..2f386a0 100644
+--- a/src/lib/rangeSelection.ts
++++ b/src/lib/rangeSelection.ts
+@@ -1,5 +1,6 @@
+ // Text selections that span several rendered blocks: reading them from the DOM
+ // and applying copy/delete/paste to the markdown blocks underneath.
++import { filterBlocks, spliceBlocks } from "./blockDiff";
+ import { isAtomicBlock, mergeBlockText } from "./blockEditing";
+ import { insertPasteAtCursor, joinBlocks } from "./blocks";
+ import { sourceOffsetFromRendered } from "./clickOffset";
+@@ -38,8 +39,7 @@ export function replaceRange(blocks: string[], { start, end }: BlockRange, inser
+   const merged = mergeBlockText(head, tail);
+   const joined = merged ? [merged.text] : [head, tail];
+   const caret = merged ? merged.caret : head.length;
+-  const next = blocks.slice();
+-  next.splice(start.index, end.index - start.index + 1, ...joined);
++  const next = spliceBlocks(blocks, start.index, end.index - start.index + 1, ...joined);
+   if (!insert) return { blocks: next, activeIndex: start.index, caret };
+   return insertPasteAtCursor(next, start.index, caret, caret, insert, { splitIntoBlocks: true });
+ }
+@@ -48,8 +48,7 @@ export function replaceRange(blocks: string[], { start, end }: BlockRange, inser
+ export function replaceBlocks(blocks: string[], indices: number[], insert: string): RangeEdit {
+   const selected = new Set(indices);
+   const first = Math.min(...indices);
+-  const next = blocks.filter((_, i) => !selected.has(i));
+-  next.splice(first, 0, "");
++  const next = spliceBlocks(filterBlocks(blocks, (i) => !selected.has(i)), first, 0, "");
+   return insertPasteAtCursor(next, first, 0, 0, insert, { splitIntoBlocks: true });
+ }
+ 
+@@ -65,9 +64,7 @@ export function undoRangeEdit(
+   // Leaving the editor drops empty blocks, which is not a change worth keeping.
+   const written = (blocks: string[]) => joinBlocks(blocks.filter((block) => block.trim() !== ""));
+   if (written(current) === written(after)) return before;
+-  const next = current.slice();
+-  next.splice(Math.min(...removed, next.length), 0, ...removed.map((index) => before[index]));
+-  return next;
++  return spliceBlocks(current, Math.min(...removed), 0, ...removed.map((index) => before[index]));
+ }
+ 
+ /** The current native selection as block offsets, or null unless it starts and
