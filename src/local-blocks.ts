@@ -1,5 +1,5 @@
 // Reads and deletes files that mistlib stored on this origin, on this device only. mistlib itself has no such call.
-import { OLD_CIDS_KEY, storageKeys } from "./identity-storage.js";
+import { OLD_CIDS_KEY, SHARED_IDENTITY_CID_KEY, storageKeys } from "./identity-storage.js";
 
 const BLOCK_DIR = "mistlib-blocks";
 const CID = /^baf[a-z2-7]{20,80}$/;
@@ -65,30 +65,38 @@ async function blobMentions(blob: Blob, mentions: (text: string) => boolean): Pr
   return false;
 }
 
-/** Every manifest that lists the record's chunk, `root` last. Undefined when one of them is not a settled copy of the record. */
+/** Every manifest that lists the record's chunk, `root` last. Undefined when one of them is not a copy of the record. Throws while a copy may still be being stored. */
 async function recordManifests(dir: FileSystemDirectoryHandle, root: string, chunk: string): Promise<string[] | undefined> {
   const heads = RECORD_NAMES.map(name => latin1(new Uint8Array([0xa3, ...cborText("name"), ...cborText(name)])));
   const bytes = await readBlock(dir, root), text = bytes && latin1(bytes), head = heads.find(head => text?.startsWith(head));
   if (!text || !head) return undefined;
   const copies = new Set(heads.map(other => other + text.slice(head.length))), mentions = mentionOf([chunk, root]), others: string[] = [];
-  let foreign = false;
+  let foreign = false, recent = false;
   await forEachFile(dir, async (name, file) => {
     if (foreign || name === root || name.startsWith("bafkrei")) return;
     const content = latin1(await file.arrayBuffer());
-    if (copies.has(content) && Date.now() - file.lastModified >= SETTLED_MS) others.push(name);
+    if (copies.has(content)) { if (Date.now() - file.lastModified >= SETTLED_MS) others.push(name); else recent = true; }
     else if (mentions(content)) foreign = true;
   });
-  return foreign ? undefined : [...others.sort(), root];
+  if (foreign) return undefined;
+  if (recent) throw new Error("A copy of the record was stored just now");
+  return [...others.sort(), root];
 }
 
-/** Whether localStorage, a pin or another key-value entry names one of `cids`. A pin of `root` itself does not count. */
-async function isReferenced(cids: string[], root: string): Promise<boolean> {
+/** Whether localStorage, a pin or another key-value entry names one of `cids`. A pin of `root` itself does not count, nor with `released` the shared pointer to it. */
+async function isReferenced(cids: string[], root: string, released: boolean): Promise<boolean> {
   const mentions = mentionOf(cids), storage = globalThis.localStorage;
-  for (const key of storageKeys(storage)) if (key !== OLD_CIDS_KEY && (mentions(key) || mentions(storage.getItem(key) ?? ""))) return true;
-  const dir = await found((await navigator.storage.getDirectory()).getDirectoryHandle(META_DIR));
+  for (const key of storageKeys(storage)) {
+    if (key === OLD_CIDS_KEY) continue;
+    const value = storage.getItem(key) ?? "";
+    if (released && key === SHARED_IDENTITY_CID_KEY && value.trim() === root) continue;
+    if (mentions(key) || mentions(value)) return true;
+  }
+  // The caller has read the record from there, so a missing folder does not mean that there are no pins.
+  const dir = await (await navigator.storage.getDirectory()).getDirectoryHandle(META_DIR);
   let referenced = false;
   // Not with storage_kv_get, which reports an entry that it cannot open as absent.
-  if (dir) await forEachFile(dir, async (name, file) => {
+  await forEachFile(dir, async (name, file) => {
     if (referenced) return;
     if (name === PINS_FILE) {
       const pins = JSON.parse(await file.text()) as { v?: unknown; roots?: Record<string, unknown> } | null;
@@ -164,21 +172,28 @@ async function isMentionedInContent(dir: FileSystemDirectoryHandle, cids: string
 }
 
 /**
- * Deletes the blocks of the shared identity record `root`, which must have been copied, once the shared pointer no longer names it.
+ * Deletes the blocks of the shared identity record `root`, which must have been copied to the key-value store.
  * Equal content has one chunk on the whole origin, whoever stored it, so everything is kept when anything else may need a block:
  * docs/shared-blocks.md has the conditions. False when the blocks were kept. Throws when that could not be checked.
+ *
+ * `release` is for a `root` that the shared pointer still names. It moves the pointer, and returns false when the pointer no longer names
+ * `root`. It is called once the check has an answer, before anything is deleted, and not at all when the check throws.
  */
-export async function deleteRecordBlocks(root: string): Promise<boolean> {
+export async function deleteRecordBlocks(root: string, release?: () => boolean): Promise<boolean> {
   const dir = await openBlocks(), chunk = dir && await findChunk(dir, root);
-  if (!dir || !chunk) return true;
+  const released = () => !release || release();
+  if (!dir || !chunk) return released();
   const unused = async () => {
     const manifests = await recordManifests(dir, root, chunk), cids = manifests && [chunk, ...manifests];
-    return cids && !await isReferenced(cids, root) ? cids : undefined;
+    return cids && !await isReferenced(cids, root, !!release) ? cids : undefined;
   };
   const cids = await unused();
-  if (!cids || await isMentionedInContent(dir, cids)) return false;
+  if (!cids || await isMentionedInContent(dir, cids)) { released(); return false; }
   // That took a while, and other apps take no lock when they store something.
-  if ((await unused())?.join() !== cids.join()) return false;
+  const now = await unused();
+  if (!now) { released(); return false; }
+  if (now.join() !== cids.join()) throw new Error("The copies of the record changed during the check");
+  if (!released()) return false;
   // The chunk first: without it the manifests give nothing away. `root` last: it leads to the others when this is cut off.
   for (const name of cids) await found(dir.removeEntry(name));
   return true;

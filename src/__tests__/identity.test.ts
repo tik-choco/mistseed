@@ -181,9 +181,9 @@ describe("node storage backend", () => {
     return new Uint8Array([0xa3, ...encoder.encode(`dname${String.fromCharCode(0x60 + name.length)}${name}dsize`), ...length,
       ...encoder.encode("fchunks"), 0x81, 0x78, chunk.length, ...encoder.encode(chunk)]);
   }
-  /** The blocks mistlib wrote for `bytes`, as files of the origin, and its key-value entries. `fresh` names the files stored just now. */
+  /** The blocks mistlib wrote for `bytes`, as files of the origin, and its key-value entries. `fresh` names the files stored just now, `absent` the folders that are not there. */
   function memoryBlocks(bytes: Uint8Array, root = `bafyrei${"b".repeat(52)}`) {
-    const chunk = `bafkrei${"a".repeat(52)}`, fresh = new Set<string>();
+    const chunk = `bafkrei${"a".repeat(52)}`, fresh = new Set<string>(), absent = new Set<string>();
     const files = new Map([[chunk, bytes], [root, manifest("tc-shared", bytes.length, chunk)]]), meta = new Map<string, Uint8Array>();
     const missing = () => new DOMException("missing", "NotFoundError");
     const directory = (files: Map<string, Uint8Array>) => ({
@@ -197,9 +197,9 @@ describe("node storage backend", () => {
     });
     const blocks = directory(files), entries = directory(meta);
     vi.stubGlobal("navigator", { storage: { getDirectory: async () => ({
-      getDirectoryHandle: async (name: string) => { if (name === "mistlib-meta" && !meta.size) throw missing(); return name === "mistlib-meta" ? entries : blocks; },
+      getDirectoryHandle: async (name: string) => { if (absent.has(name)) throw missing(); return name === "mistlib-meta" ? entries : blocks; },
     }) } });
-    return { files, meta, fresh, root, chunk, removeEntry: blocks.removeEntry };
+    return { files, meta, fresh, absent, root, chunk, removeEntry: blocks.removeEntry };
   }
   const neverShared = () => { expect(storage_add).not.toHaveBeenCalled(); expect(storage_get).not.toHaveBeenCalled(); };
 
@@ -319,12 +319,10 @@ describe("node storage backend", () => {
     const kept: Record<string, (origin: Origin) => unknown> = {
       "a file with the same content": ({ files, chunk, size }) => files.set(other, manifest("my-backup.json", size, chunk)),
       "a larger file with the same chunk": ({ files, chunk }) => files.set(other, new Uint8Array([...manifest("large", 1, text), ...encoder.encode(chunk)])),
-      "a copy of the record that is only just stored": ({ files, fresh, chunk, size }) => { files.set(other, manifest("did-identity.json", size, chunk)); fresh.add(other); },
       "the pin of another copy": ({ files, meta, chunk, size }) => {
         files.set(other, manifest("did-identity.json", size, chunk)); meta.set("m_70696e73", pins({ [other]: [chunk, other] }));
       },
       "the pin of a file whose manifest is gone": ({ meta, chunk }) => meta.set("m_70696e73", pins({ [other]: [chunk, other] })),
-      "pins of an unknown format": ({ meta }) => meta.set("m_70696e73", encoder.encode('{"v":2}')),
       "a key-value entry": ({ meta, root }) => meta.set(`m_${hex("files")}`, encoder.encode(`["${root}"]`)),
       "the name of a key-value entry": ({ meta, chunk }) => meta.set(`m_${hex(`note:${chunk}`)}`, encoder.encode("1")),
       "localStorage": ({ root }) => localStorage.setItem("fake-app-files", JSON.stringify([{ cid: root }])),
@@ -334,9 +332,17 @@ describe("node storage backend", () => {
       "IndexedDB": ({ root }) => put("fake-app", 1, { list: [new Map([["cid", root]])] }),
       "an IndexedDB key": ({ chunk }) => put("fake-app", chunk, 1),
       "an IndexedDB database with an empty name": ({ chunk }) => put("", 1, chunk),
-      "an IndexedDB database with a missing name": () => vi.spyOn(indexedDB, "databases").mockResolvedValue([{ version: 1 }]),
       "bytes in IndexedDB": ({ root }) => put("fake-app", 1, encoder.encode(root)),
-      "a database that cannot be read": () => vi.spyOn(indexedDB, "databases").mockRejectedValue(new Error("blocked")),
+    };
+    /** What keeps the check from finding out whether something refers to the blocks. Each returns how to end that. */
+    const unknown: Record<string, (origin: Origin) => () => unknown> = {
+      "a database has no name": () => { const list = vi.spyOn(indexedDB, "databases").mockResolvedValue([{ version: 1 }]); return () => list.mockRestore(); },
+      "the databases cannot be listed": () => { const list = vi.spyOn(indexedDB, "databases").mockRejectedValue(new Error("blocked")); return () => list.mockRestore(); },
+      "the pins have an unknown format": ({ meta }) => { meta.set("m_70696e73", encoder.encode('{"v":2}')); return () => meta.set("m_70696e73", pins({})); },
+      "the key-value store is not found": ({ absent }) => { absent.add("mistlib-meta"); return () => absent.clear(); },
+      "a copy of the record is only just stored": ({ files, fresh, chunk, size }) => {
+        files.set(other, manifest("did-identity.json", size, chunk)); fresh.add(other); return () => fresh.clear();
+      },
     };
     const start = async (name = "tc-shared") => {
       const kv = memoryKv(), old = await createDidIdentity(), bytes = encoder.encode(JSON.stringify(old)), origin = { ...memoryBlocks(bytes), size: bytes.length };
@@ -353,6 +359,46 @@ describe("node storage backend", () => {
       expect(files).toEqual(before); expect(origin.removeEntry).not.toHaveBeenCalled();
       expect(localStorage.getItem(cidKey)).toBe(kvPointer); expect(oldCids()).toBe(root); expect(kv.size).toBe(1);
       neverShared();
+    });
+
+    it.each(Object.keys(unknown))("changes neither the blocks nor the pointer while %s, and finishes on a later start", async problem => {
+      const { kv, old, origin } = await start(), { files, root } = origin, recover = unknown[problem]!(origin), before = new Map(files);
+      for (let i = 0; i < 2; i++) {
+        expect(await ensureSharedDidIdentity({ app, backend: await nodeStorageBackend() })).toEqual(old);
+        expect(files).toEqual(before); expect(origin.removeEntry).not.toHaveBeenCalled(); expect(localStorage.getItem(cidKey)).toBe(root);
+      }
+      expect(JSON.parse(decoder.decode(kv.get("tc-shared-did-identity-v1")))).toEqual(old);
+      recover();
+      expect(await ensureSharedDidIdentity({ app, backend: await nodeStorageBackend() })).toEqual(old);
+      expect(files.size).toBe(0); expect(localStorage.getItem(cidKey)).toBe(kvPointer); expect(oldCids()).toBe("");
+      neverShared();
+    });
+
+    it("keeps the blocks and moves the pointer when a later start finds a reference", async () => {
+      const { origin } = await start(), recover = unknown["a database has no name"]!(origin);
+      await nodeStorageBackend();
+      expect(localStorage.getItem(cidKey)).toBe(origin.root);
+      recover(); await kept["IndexedDB"]!(origin);
+      await nodeStorageBackend();
+      expect(origin.files.size).toBe(2); expect(localStorage.getItem(cidKey)).toBe(kvPointer); expect(oldCids()).toBe(origin.root);
+    });
+
+    it("does not repeat a check that failed for every read of one backend", async () => {
+      await start();
+      const list = vi.spyOn(indexedDB, "databases").mockResolvedValue([{ version: 1 }]), backend = await nodeStorageBackend();
+      for (let i = 0; i < 2; i++) await ensureSharedDidIdentity({ app, backend });
+      expect(list).toHaveBeenCalledOnce();
+    });
+
+    it("leaves a pointer alone that changes during the check, and the blocks it names", async () => {
+      const { origin } = await start(), databases = indexedDB.databases.bind(indexedDB), { files, chunk, size, root } = origin;
+      files.set(other, manifest("did-identity.json", size, chunk));
+      const list = vi.spyOn(indexedDB, "databases").mockImplementation(() => { localStorage.setItem(cidKey, other); return databases(); });
+      await nodeStorageBackend();
+      expect(files.size).toBe(3); expect(localStorage.getItem(cidKey)).toBe(other); expect(oldCids()).toBe(root);
+      list.mockRestore();
+      await nodeStorageBackend();
+      expect(files.size).toBe(0); expect(localStorage.getItem(cidKey)).toBe(kvPointer);
     });
 
     it("deletes the blocks once nothing needs them any more", async () => {

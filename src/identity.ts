@@ -142,7 +142,8 @@ async function inUse(storage: Storage, did: string): Promise<boolean> {
  *
  * Earlier versions, and apps that still use them, keep the record in content-addressed storage. Such a record is read from this
  * device, moved, and its blocks are deleted: on this call, or when `retrieve` gets its CID. Blocks that other data of the origin may
- * need are kept (docs/shared-blocks.md). A deletion that was not possible, failed or was cut off is tried again on the next call.
+ * need are kept (docs/shared-blocks.md). While that cannot be checked, neither the blocks nor the pointer to them change.
+ * A deletion that was not possible, failed or was cut off is tried again on the next call.
  *
  * `retrieve` resolves to undefined only when there is no record. A failed read rejects.
  */
@@ -179,15 +180,25 @@ export async function nodeStorageBackend(_options: NodeStorageOptions = {}): Pro
         } catch { /* tried again on the next call */ }
       }
     };
-    /** Points to the entry instead of `cid`. Only when the entry was read back. Never fails, because the record itself is at hand. */
+    /** Records whose check failed. It reads the whole origin, so it is not repeated for every read. */
+    const unchecked = new Set<string>();
+    /**
+     * Points to the entry instead of `cid` and deletes the blocks of `cid`, or changes neither while it cannot be checked whether
+     * something needs them. Only when the entry was read back. Never fails, because the record itself is at hand.
+     */
     const retire = async (cid: string) => {
+      if (unchecked.has(cid)) return;
       try {
         if (pointerNow() !== cid) return;
         const storage = safeLocalStorage() as Storage;
         rememberSharedCid(storage);
-        storage.setItem(SHARED_IDENTITY_CID_KEY, SHARED_IDENTITY_KV_POINTER);
-        await sweep();
-      } catch { /* tried again on the next call */ }
+        const release = () => {
+          if (pointerNow() !== cid) return false; // another tab or app was faster
+          storage.setItem(SHARED_IDENTITY_CID_KEY, SHARED_IDENTITY_KV_POINTER);
+          return true;
+        };
+        if (await deleteRecordBlocks(cid, release)) forgetSharedCid(storage, cid);
+      } catch { unchecked.add(cid); /* tried again on the next call */ }
     };
     const move = async (cid: string, current: boolean) => {
       const bytes = await readLocalFile(cid), old = parse(bytes);
@@ -203,9 +214,10 @@ export async function nodeStorageBackend(_options: NodeStorageOptions = {}): Pro
       // An app that could not read the entry may have published a DID of its own. The earlier DID stays while an app here uses it;
       // after `pairAsNewDevice` or `renewSharedDid` no app holds it any more.
       const keep = before && before.did !== old.did && await inUse(storage, before.did);
-      if (!keep) await store(bytes);
+      // The pointer may stay for many calls. Writing the same record each time could undo a replacement in another tab.
+      if (!keep && (!kept || decoder.decode(kept) !== decoder.decode(bytes))) await store(bytes);
       const chosen = keep ? before : old, result = keep ? kept : bytes;
-      // Delete the blocks only when the copy can be read back and the pointer leads to it.
+      // Delete the blocks only when the copy can be read back.
       if (parse(await saved())?.privateKeyPkcs8 === chosen.privateKeyPkcs8) await retire(cid);
       return result;
     };

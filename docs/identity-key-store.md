@@ -19,6 +19,7 @@ in localStorage then holds `kv:tc-shared-did-identity-v1`. Earlier versions put 
 It deletes them only after the entry was read back. Before the pointer changes, the CID goes to `tc-shared-did-identity-old-cids-v1` (localStorage, separated by spaces)
 and stays there until the blocks are gone, so a deletion that failed or was cut off is repeated on the next call. Up to 0.4.4 it was not repeated.
 Blocks that other data of the origin may need are kept, and the CID with them: [Deleting the blocks of the shared record](shared-blocks.md) has the conditions. Up to 0.4.4 they were deleted without that check.
+While it cannot be checked whether other data needs them, `tc-shared-did-identity-cid-v1` keeps the CID as well.
 Those blocks are found again only while the entry is still an exact copy of them, not after the DID was replaced or when the entry of another DID was kept.
 An app with such a version cannot read the entry: it uses its mirrors or the legacy ones, or else creates a DID of its own, and publishes a CID again.
 Deploy the apps of an origin together. If the two records differ, the earlier DID stays as long as any app's mirror or public record, or an `app:<app>` or `shared` binding, holds it.

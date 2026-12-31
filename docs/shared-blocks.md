@@ -13,24 +13,34 @@ The blocks may be deleted only when all of these hold. They apply to every app, 
 `deleteRecordBlocks` in [src/local-blocks.ts](../src/local-blocks.ts) checks 2 to 6; its caller `nodeStorageBackend` checks 1.
 
 1. The chunk is a valid identity record. A valid record can be read back from the key-value entry `tc-shared-did-identity-v1`, and
-   `tc-shared-did-identity-cid-v1` points to that entry.
+   `tc-shared-did-identity-cid-v1` points to that entry when the first block is deleted.
 2. The record's manifest has the name `tc-shared` or `did-identity.json`, the only names that the apps used.
 3. Every other manifest that lists the chunk is, byte for byte, the manifest of the same record under one of these two names, and was
    stored at least 10 seconds ago. These copies are deleted too.
 4. Neither the CID of the chunk nor that of any manifest to be deleted appears in
    - a **pin**, except the pin of the record's own manifest, because older versions of tc-storage pinned every record they shared;
-   - **localStorage**, in a key or a value, except mistseed's list `tc-shared-did-identity-old-cids-v1`;
+   - **localStorage**, in a key or a value, except mistseed's list `tc-shared-did-identity-old-cids-v1`, and `tc-shared-did-identity-cid-v1`
+     while it names the very record that is being moved;
    - another **key-value entry**, in its name or value;
    - **IndexedDB**, in a key, a value, bytes or a Blob of any database;
    - the **content of any other block**, including a CID that is cut where a file continues in its next chunk.
-5. All of this could be read. Whatever cannot be read counts as a reference.
+5. All of this could be read.
 6. The manifests, pins, localStorage and key-value entries are checked again right before the deletion, because apps store things without a lock.
 
 The chunk goes first, since the manifests give nothing away without it, and the record's own manifest last, since it leads to the rest
 when the deletion is cut off.
 
-If a condition does not hold, **every block stays**, and only the pointer changes. The DID stays the same. mistseed keeps the CID in its list and
-checks again on the next `nodeStorageBackend()`, so the blocks go once nothing needs them any more.
+The pointer `tc-shared-did-identity-cid-v1` keeps the CID of the old record until the check has an answer. The DID stays the same in every case:
+
+| Answer | Blocks | Pointer |
+| --- | --- | --- |
+| Nothing else needs the blocks | Deleted | Changes to the entry right before the deletion |
+| Something needs them, or the manifest has another name | **Every block stays** | Changes to the entry. mistseed keeps the CID in its list and checks again on the next `nodeStorageBackend()`, so the blocks go once nothing needs them any more |
+| It cannot be told | **Every block stays** | **Stays as it is.** The next `nodeStorageBackend()` tries again. The record in the key-value store is used meanwhile |
+
+It cannot be told when, for example, the browser lists an IndexedDB database without a name or cannot list or open them, the pins have an unknown format, mistlib's key-value
+folder is not found, or a copy of the record was stored less than 10 seconds ago. A reference that is found before such an obstacle still counts as found.
+If the check succeeded but a block could not be deleted, the pointer stays changed, and mistseed deletes the rest on the next `nodeStorageBackend()` from its list.
 
 ## What stays open
 
@@ -45,7 +55,7 @@ checks again on the next `nodeStorageBackend()`, so the blocks go once nothing n
 - The key of another DID that an old app published is not copied before its blocks are deleted, as before. tc-chat copies it.
 
 The check reads every block, once per record: 2.9 s with 5,000 chunks of 160 kB in Chromium, and no time when there is no old record.
-In mistseed it is repeated on each start while only the content of another block refers to the record. An app that stops waiting after 5 seconds, as tc-lingo and tc-books do,
+In mistseed it is repeated on each start while only the content of another block refers to the record, or while it cannot be told. An app that stops waiting after 5 seconds, as tc-lingo and tc-books do,
 must not treat that as a failed deletion and set the pointer back while the check is still running.
 
 ## Apps
@@ -70,15 +80,13 @@ tc-travel (`5ca6718`) only reads the shared record. This was read in its code, n
 
 ### The patches
 
-Each patch applies to the commit in the table and brings its tests. All four add the same module, `retireRecordBlocks`, in the style of the app. It follows the conditions above, with two
-differences from `deleteRecordBlocks`, because these apps keep no list of old CIDs:
+Each patch applies to the commit in the table and brings its tests. All four add the same module, `retireRecordBlocks`, in the style of the app. It follows the conditions and the table above. If the page is closed during
+the check, the next start does it again. tc-lingo and tc-books still wait for 5 seconds at most; the check then goes on, and nothing sets the pointer back.
+These apps keep no list of old CIDs, which makes three differences from mistseed:
 
-- **The pointer names the old record until the slow check is done**, and does not count as a reference. It changes right before the last check and the deletion. If the page is closed during
-  the check, the next start does it again. tc-lingo and tc-books still wait for 5 seconds at most; the check then goes on, and nothing sets the pointer back.
-- **When something cannot be read, a copy is less than 10 seconds old, or a block cannot be deleted, the pointer stays at the old record**, so the next start tries again. The record in the
-  key-value store is used meanwhile.
-
-When something else needs the blocks, the pointer changes for good, and these apps do not look at the blocks again.
+- The pointer changes right before the last check instead of right after it. If that check fails, it is set back to the old record.
+- When a block cannot be deleted, the pointer is set back to the old record as well, so the next start tries again.
+- When something else needs the blocks, the pointer changes for good, and these apps do not look at the blocks again.
 
 ## Run the check again
 
