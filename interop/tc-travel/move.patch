@@ -1,0 +1,1107 @@
+diff --git a/.github/workflows/deploy-pages.yml b/.github/workflows/deploy-pages.yml
+index 3587a56..894518e 100644
+--- a/.github/workflows/deploy-pages.yml
++++ b/.github/workflows/deploy-pages.yml
+@@ -39,21 +39,6 @@ jobs:
+       - name: Install dependencies
+         run: npm ci
+ 
+-      # Always ship the latest mistlib engine and wrapper without changing
+-      # package files. Versions are read from the installed package.json files
+-      # rather than `npm ls`, which exits non-zero once latest no longer matches
+-      # the pins in package.json. The type-check in the build step gates
+-      # deployment: API breaks fail the build and the previous Pages deploy
+-      # stays live.
+-      - name: Install latest mistlib
+-        run: |
+-          # The wrapper declares the engine version it supports as a peer
+-          # dependency, so pair the latest wrapper with that engine instead of
+-          # engine@latest (which fails to resolve once the engine is ahead).
+-          peer=$(npm view @tik-choco/mistlib-web@latest 'peerDependencies.@tik-choco/mistlib')
+-          npm install --no-save @tik-choco/mistlib-web@latest "@tik-choco/mistlib@${peer:-latest}"
+-          node -e "for (const p of ['@tik-choco/mistlib', '@tik-choco/mistlib-web']) console.log(p, JSON.parse(require('fs').readFileSync('node_modules/' + p + '/package.json', 'utf8')).version)"
+-
+       - name: Test
+         run: npm test
+ 
+diff --git a/README.md b/README.md
+index f1d2398..ab27b23 100644
+--- a/README.md
++++ b/README.md
+@@ -24,7 +24,9 @@ npm run dev
+ ```
+ 
+ Requirements: Node.js. The engine (`@tik-choco/mistlib`) and wrapper
+-(`@tik-choco/mistlib-web`) come from npm; no Rust toolchain is needed.
++(`@tik-choco/mistlib-web`) come from npm; no Rust toolchain is needed. Their versions, and that
++of `@tik-choco/mistai`, must be the ones `@tik-choco/mistseed` pins, so that one copy of each is
++installed. Change them together with mistseed.
+ 
+ ```bash
+ npm run build   # tsc -b && vite build
+@@ -37,7 +39,8 @@ See [docs/DESIGN.md](docs/DESIGN.md) for the full design. Highlights:
+ 
+ - **P2P**: mistlib (Rust→wasm, via npm `@tik-choco/mistlib-web`) is a raw byte pipe; y-protocols
+   sync/awareness are multiplexed over it with a 1-byte prefix (`src/lib/collab.ts`, following
+-  the tc-note pattern). The MistNode is a per-page singleton (`src/lib/mistNode.ts`).
++  the tc-note pattern). The MistNode is a per-page singleton, the shared node of
++  `@tik-choco/mistseed` (`src/lib/mistNode.ts`).
+ - **Data**: one Y.Doc per room (meta / members / photos / diary / pins). Photo bytes live in
+   mist content-addressed storage (cid); the Y.Doc carries metadata only.
+ - **Journey mirror**: cross-room personal records (map progress, XP inputs) are a local mirror
+diff --git a/docs/DESIGN.md b/docs/DESIGN.md
+index 3cbe0aa..b6a3f26 100644
+--- a/docs/DESIGN.md
++++ b/docs/DESIGN.md
+@@ -121,10 +121,10 @@ src/
+ 
+ - The engine comes from npm `@tik-choco/mistlib`; import its JS wrapper from
+   `@tik-choco/mistlib-web`. No vite wasm plugin needed.
+-- **Singleton constraint:** exactly ONE `MistNode` per page. Copy tc-note's
+-  `src/lib/mistNode.ts` lazy-singleton (`ensureMistNode()`, nodeId = `crypto.randomUUID()`
+-  persisted in localStorage). All subsystems funnel through it. `leaveRoom()` decommissions
+-  the node — next consumer must re-init.
++- **Singleton constraint:** exactly ONE `MistNode` per page, the shared node of
++  `@tik-choco/mistseed/node`. `src/lib/mistNode.ts` configures it (`ensureMistNode()`, nodeId =
++  the shared family DID, else `crypto.randomUUID()` persisted in localStorage) and holds a
++  room lease per joined room. All subsystems funnel through it.
+ - **yjs bridge:** copy tc-note's `src/lib/collab.ts` `CollabSession` pattern: mistlib is a raw
+   byte pipe (`onEvent`/`sendMessage`); y-protocols sync + awareness are multiplexed with a
+   1-byte varuint prefix (`MSG_SYNC=0`, `MSG_AWARENESS=1`). On `EVENT_PEER_CONNECTED`: send
+diff --git a/docs/INTEGRATION.md b/docs/INTEGRATION.md
+index 3239716..0997ecb 100644
+--- a/docs/INTEGRATION.md
++++ b/docs/INTEGRATION.md
+@@ -11,7 +11,7 @@ tc-travel は tik-choco アプリファミリーの同一オリジン連携規
+ 
+ 前提: 本番は同一オリジンの別サブパス配信で localStorage / BroadcastChannel /
+ OPFS (`mistlib-blocks`) が共有される。エンジンは npm `@tik-choco/mistlib`、
+-JS ラッパーは npm `@tik-choco/mistlib-web` を使い、ファミリー全アプリで
++JS ラッパーは npm `@tik-choco/mistlib-web`、ノードは `@tik-choco/mistseed` の共有ノードを使い、ファミリー全アプリで
+ 同一のエンジンビルドを保つ。
+ 
+ ## トピック契約
+@@ -88,6 +88,7 @@ HKDF は UTF-8 の鍵文字列、記録された salt、SHA-256、空の info 
+   端末内の identity 記録を読み、`.did` を検証して `tc-travel:nodeId` に
+   保存し、そのセッションから使う。採用済みの DID と違えば新しい方に追従するので、
+   ほかのアプリで DID を作り直した場合も再読み込み 1 回で揃う。失敗時は今の nodeId のまま続ける。
++  決めた ID は `sessionStorage` の `tc-travel:nodeId` にも書き、mistseed の共有ノードに渡す。
+   読み取りは `sharedDid.ts`: mistlib の KV `tc-shared-did-identity-v1` を優先し
+   (ポインタは `kv:tc-shared-did-identity-v1`)、旧形式の CID なら OPFS の
+   `mistlib-blocks` を直接読む。storage_get は使わず、記録もポインタも変更しない。
+diff --git a/package-lock.json b/package-lock.json
+index 64a7f2f..326a694 100644
+--- a/package-lock.json
++++ b/package-lock.json
+@@ -10,9 +10,10 @@
+       "license": "MPL-2.0",
+       "dependencies": {
+         "@pixiv/three-vrm": "^3.4.2",
+-        "@tik-choco/mistai": "^0.11.0-beta.3",
+-        "@tik-choco/mistlib": "0.7.1",
+-        "@tik-choco/mistlib-web": "0.3.0",
++        "@tik-choco/mistai": "0.11.0",
++        "@tik-choco/mistlib": "0.8.0-beta.6",
++        "@tik-choco/mistlib-web": "0.3.1-beta.7",
++        "@tik-choco/mistseed": "0.4.4",
+         "jsqr": "^1.4.0",
+         "lib0": "^0.2.117",
+         "lucide-preact": "^1.14.0",
+@@ -429,7 +430,7 @@
+       "version": "1.5.5",
+       "resolved": "https://registry.npmjs.org/@jridgewell/sourcemap-codec/-/sourcemap-codec-1.5.5.tgz",
+       "integrity": "sha512-cYQ9310grqxueWbl+WuIUIaiUaDcj7WOq5fVhEljNVgRfOUhY9fy2zTvfoqWsnebh8Sl70VScFbICvJnLKB0Og==",
+-      "dev": true,
++      "devOptional": true,
+       "license": "MIT"
+     },
+     "node_modules/@jridgewell/trace-mapping": {
+@@ -466,7 +467,7 @@
+       "version": "0.138.0",
+       "resolved": "https://registry.npmjs.org/@oxc-project/types/-/types-0.138.0.tgz",
+       "integrity": "sha512-1a7ZKmrRTCoN1XMZ4L0PyyqrMnrNlLyPuOkdSX2MZg7IiIGRUyurNhAm73ptDOraoBcIordsIGKNPKUzy3ZmfA==",
+-      "dev": true,
++      "devOptional": true,
+       "license": "MIT",
+       "funding": {
+         "url": "https://github.com/sponsors/Boshen"
+@@ -961,7 +962,7 @@
+       "version": "1.0.1",
+       "resolved": "https://registry.npmjs.org/@rolldown/pluginutils/-/pluginutils-1.0.1.tgz",
+       "integrity": "sha512-2j9bGt5Jh8hj+vPtgzPtl72j0yRxHAyumoo6TNfAjsLB04UtpSvPbPcDcBMxz7n+9CYB0c1GxQFxYRg2jimqGw==",
+-      "dev": true,
++      "devOptional": true,
+       "license": "MIT"
+     },
+     "node_modules/@rollup/pluginutils": {
+@@ -991,14 +992,13 @@
+       "version": "1.1.0",
+       "resolved": "https://registry.npmjs.org/@standard-schema/spec/-/spec-1.1.0.tgz",
+       "integrity": "sha512-l2aFy5jALhniG5HgqrD6jXLi/rUWrKvqN/qJx6yoJsgKhblVd+iqqU4RCXavm/jPityDo5TCvKMnpjKnOriy0w==",
+-      "dev": true,
++      "devOptional": true,
+       "license": "MIT"
+     },
+     "node_modules/@tik-choco/mistai": {
+-      "version": "0.11.0-beta.3",
+-      "resolved": "https://registry.npmjs.org/@tik-choco/mistai/-/mistai-0.11.0-beta.3.tgz",
+-      "integrity": "sha512-aisG0mrKldg6wsiNCI4a8YaYUNCIkZMFBrSJXWjrUkHo/7FUoUGQojUkskU47FsPygl3p46CIkLoSHDAA1QWrQ==",
+-      "license": "MPL-2.0",
++      "version": "0.11.0",
++      "resolved": "https://registry.npmjs.org/@tik-choco/mistai/-/mistai-0.11.0.tgz",
++      "integrity": "sha512-AT+e7TRUu0XRzjPBaIaU3AfhMQ7B/ncT8BW4Hn2NCXhiOoTOkiIshK4/nfbZCLtv7LmovcbOm+n2LU363iWM0A==",
+       "peerDependencies": {
+         "preact": "^10.0.0"
+       },
+@@ -1009,18 +1009,82 @@
+       }
+     },
+     "node_modules/@tik-choco/mistlib": {
+-      "version": "0.7.1",
+-      "resolved": "https://registry.npmjs.org/@tik-choco/mistlib/-/mistlib-0.7.1.tgz",
+-      "integrity": "sha512-C65+LVy4laulkNngrPRllVQMtK15cdyGCRrNDQVtHmeDWnez82cAe4oX11q85tEaCu2gqv94+wUwrj/tuE7ogQ==",
+-      "license": "MPL-2.0"
++      "version": "0.8.0-beta.6",
++      "resolved": "https://registry.npmjs.org/@tik-choco/mistlib/-/mistlib-0.8.0-beta.6.tgz",
++      "integrity": "sha512-S8L1bxPqHbN7LxpF5LSQroynhi2qHeuRaKbpgs2PI40qAmtGxZz66UgeISb6J2+NSyUdGjxLhaPe0hJTJ9Xt2w=="
++    },
++    "node_modules/@tik-choco/mistlib-mcp": {
++      "version": "0.2.0",
++      "resolved": "https://registry.npmjs.org/@tik-choco/mistlib-mcp/-/mistlib-mcp-0.2.0.tgz",
++      "integrity": "sha512-gMbJ/l+Nv4j8qPPo0Aj30L0ARnhZKYlFxgsmPJhrjp7XT4A1AhWZ42ciJbQh07B7eiAQJI1uUIJTX0S57Gyy1Q==",
++      "dependencies": {
++        "ajv": "^8.17.1"
++      },
++      "engines": {
++        "node": ">=20"
++      }
+     },
+     "node_modules/@tik-choco/mistlib-web": {
+-      "version": "0.3.0",
+-      "resolved": "https://registry.npmjs.org/@tik-choco/mistlib-web/-/mistlib-web-0.3.0.tgz",
+-      "integrity": "sha512-Nfh3IvxilbosH/294gcKCfCGp5E0JXNoxGOeG0YVprTFVQ37spsFb8I36/BpjjI6V2K30upA0h+kGq6BkCMMMQ==",
+-      "license": "Apache-2.0",
++      "version": "0.3.1-beta.7",
++      "resolved": "https://registry.npmjs.org/@tik-choco/mistlib-web/-/mistlib-web-0.3.1-beta.7.tgz",
++      "integrity": "sha512-yQnmLmkqkTwSG8FDP8ck4ze2u1cXZMG6qrwpTgHfiL0QSgEP61Uzkelwxg6Mov0OHY49Z883aYsACPUCivO6MA==",
++      "peerDependencies": {
++        "@tik-choco/mistlib": "0.8.0-beta.6"
++      }
++    },
++    "node_modules/@tik-choco/mistseed": {
++      "version": "0.4.4",
++      "resolved": "https://registry.npmjs.org/@tik-choco/mistseed/-/mistseed-0.4.4.tgz",
++      "integrity": "sha512-Z2NRKuhF3L5QdYcwMIuBqCNLl5Q/JNI985RcC2ghOsaw0T6/O7s5t8G551muEnIIn+kBShxTqhhDPJDZ6/HRDg==",
++      "dependencies": {
++        "@tik-choco/mistai": "0.11.0",
++        "@tik-choco/mistlib": "0.8.0-beta.6",
++        "@tik-choco/mistlib-mcp": "0.2.0",
++        "@tik-choco/mistlib-web": "0.3.1-beta.7",
++        "@tik-choco/mistsign": "0.1.2",
++        "@tik-choco/mistvault": "0.4.1"
++      },
++      "peerDependencies": {
++        "preact": "^10.0.0"
++      },
++      "peerDependenciesMeta": {
++        "preact": {
++          "optional": true
++        }
++      }
++    },
++    "node_modules/@tik-choco/mistsign": {
++      "version": "0.1.2",
++      "resolved": "https://registry.npmjs.org/@tik-choco/mistsign/-/mistsign-0.1.2.tgz",
++      "integrity": "sha512-4K+AzfOAYe6OIzsvDCCOHBobNA5NYgaSWJ0G9EbByCiOpsfCrwCHYSWR0hQO+hetQ6YPImgRybUGKIqsZk5LrA==",
++      "peerDependencies": {
++        "@tik-choco/mistseed": ">=0.2.0 <0.5.0",
++        "preact": "^10.0.0"
++      },
++      "peerDependenciesMeta": {
++        "@tik-choco/mistseed": {
++          "optional": true
++        },
++        "preact": {
++          "optional": true
++        }
++      }
++    },
++    "node_modules/@tik-choco/mistvault": {
++      "version": "0.4.1",
++      "resolved": "https://registry.npmjs.org/@tik-choco/mistvault/-/mistvault-0.4.1.tgz",
++      "integrity": "sha512-Kd8YCgBUI+CkNM7n8Z9XeBXUQzyiYKcEoyIu5PnJq3Z+BxiArfjJb73YeXJ/7zIso66EfFQfRR3kKRKzftvi/Q==",
+       "peerDependencies": {
+-        "@tik-choco/mistlib": "0.7.1"
++        "preact": "^10.0.0",
++        "vitest": ">=1"
++      },
++      "peerDependenciesMeta": {
++        "preact": {
++          "optional": true
++        },
++        "vitest": {
++          "optional": true
++        }
+       }
+     },
+     "node_modules/@tweenjs/tween.js": {
+@@ -1045,7 +1109,7 @@
+       "version": "5.2.3",
+       "resolved": "https://registry.npmjs.org/@types/chai/-/chai-5.2.3.tgz",
+       "integrity": "sha512-Mw558oeA9fFbv65/y4mHtXDs9bPnFMZAL/jxdPFUpOHHIXX91mcgEHbS5Lahr+pwZFR8A7GQleRWeI6cGFC2UA==",
+-      "dev": true,
++      "devOptional": true,
+       "license": "MIT",
+       "dependencies": {
+         "@types/deep-eql": "*",
+@@ -1056,14 +1120,14 @@
+       "version": "4.0.2",
+       "resolved": "https://registry.npmjs.org/@types/deep-eql/-/deep-eql-4.0.2.tgz",
+       "integrity": "sha512-c9h9dVVMigMPc4bwTvC5dxqtqJZwQPePsWjPlpSOnojbor6pGqdk541lfA7AqFQr5pB1BRdq0juY9db81BwyFw==",
+-      "dev": true,
++      "devOptional": true,
+       "license": "MIT"
+     },
+     "node_modules/@types/estree": {
+       "version": "1.0.9",
+       "resolved": "https://registry.npmjs.org/@types/estree/-/estree-1.0.9.tgz",
+       "integrity": "sha512-GhdPgy1el4/ImP05X05Uw4cw2/M93BCUmnEvWZNStlCzEKME4Fkk+YpoA5OiHNQmoS7Cafb8Xa3Pya8m1Qrzeg==",
+-      "dev": true,
++      "devOptional": true,
+       "license": "MIT"
+     },
+     "node_modules/@types/geojson": {
+@@ -1163,7 +1227,7 @@
+       "version": "4.1.9",
+       "resolved": "https://registry.npmjs.org/@vitest/expect/-/expect-4.1.9.tgz",
+       "integrity": "sha512-vl/rYsUKcBr3SnQn166+XR5ZQcgMx3DQhFWdfli/cWpLnLUmbxZvyrJZotLFUryib+LtArYMSTJ5RbQ57ZqrlA==",
+-      "dev": true,
++      "devOptional": true,
+       "license": "MIT",
+       "dependencies": {
+         "@standard-schema/spec": "^1.1.0",
+@@ -1181,7 +1245,7 @@
+       "version": "4.1.9",
+       "resolved": "https://registry.npmjs.org/@vitest/mocker/-/mocker-4.1.9.tgz",
+       "integrity": "sha512-EVkXzBjrPGM+cK8/ANWgBrkUCfJfb38/EfTSO8h7pWvKkyPkpWxvR7BkD2MyItMF62C97zAEoqdpUixwR/e+Rw==",
+-      "dev": true,
++      "devOptional": true,
+       "license": "MIT",
+       "dependencies": {
+         "@vitest/spy": "4.1.9",
+@@ -1208,7 +1272,7 @@
+       "version": "3.0.3",
+       "resolved": "https://registry.npmjs.org/estree-walker/-/estree-walker-3.0.3.tgz",
+       "integrity": "sha512-7RUKfXgSMMkzt6ZuXmqapOurLGPPfgj6l9uRZ7lRGolvk0y2yocc35LdcxKC5PQZdn2DMqioAQ2NoWcrTKmm6g==",
+-      "dev": true,
++      "devOptional": true,
+       "license": "MIT",
+       "dependencies": {
+         "@types/estree": "^1.0.0"
+@@ -1218,7 +1282,7 @@
+       "version": "4.1.9",
+       "resolved": "https://registry.npmjs.org/@vitest/pretty-format/-/pretty-format-4.1.9.tgz",
+       "integrity": "sha512-s0iufns3iIFitdgm+YR7g1whCAaGtXz459VS9/PqyKDEEFgYIhsHOQmXgIgDuYCt7DeQmiZT0Qe2OA2p4ZPu5A==",
+-      "dev": true,
++      "devOptional": true,
+       "license": "MIT",
+       "dependencies": {
+         "tinyrainbow": "^3.1.0"
+@@ -1231,7 +1295,7 @@
+       "version": "4.1.9",
+       "resolved": "https://registry.npmjs.org/@vitest/runner/-/runner-4.1.9.tgz",
+       "integrity": "sha512-KXLMDtc7oe70+3mJfGrPUWPesswH+3sTxAMAMl8DG7I8IUQT4XW718dY5ID3vPUcmlu27CcKfY4P3h3I29SLJg==",
+-      "dev": true,
++      "devOptional": true,
+       "license": "MIT",
+       "dependencies": {
+         "@vitest/utils": "4.1.9",
+@@ -1245,7 +1309,7 @@
+       "version": "4.1.9",
+       "resolved": "https://registry.npmjs.org/@vitest/snapshot/-/snapshot-4.1.9.tgz",
+       "integrity": "sha512-Jc7RKGNBo8Z28WYIm0Niej4xdSPByRf6mU58VpHQkd6Zh05rlnA+twjbK5HyeIGHxrzsc3mJgS43uM0CZKzaIA==",
+-      "dev": true,
++      "devOptional": true,
+       "license": "MIT",
+       "dependencies": {
+         "@vitest/pretty-format": "4.1.9",
+@@ -1261,7 +1325,7 @@
+       "version": "4.1.9",
+       "resolved": "https://registry.npmjs.org/@vitest/spy/-/spy-4.1.9.tgz",
+       "integrity": "sha512-fHpsS6mIi+PiEW+vcRVOMkX1oSaPKne3VOclSFICPcGOmfKgXPU5iAah+wcNcj2xPrCCmfq99IDGf+EojhhvhA==",
+-      "dev": true,
++      "devOptional": true,
+       "license": "MIT",
+       "funding": {
+         "url": "https://opencollective.com/vitest"
+@@ -1271,7 +1335,7 @@
+       "version": "4.1.9",
+       "resolved": "https://registry.npmjs.org/@vitest/utils/-/utils-4.1.9.tgz",
+       "integrity": "sha512-A51o8ymO5PpqlWNnBP9ZHPXDIpuMtTLlGSjN7la4US+LJzoUMyhwjA5QXlm39JexgwHKW4Xjs8Z2d3dLCXOeuA==",
+-      "dev": true,
++      "devOptional": true,
+       "license": "MIT",
+       "dependencies": {
+         "@vitest/pretty-format": "4.1.9",
+@@ -1289,6 +1353,21 @@
+       "dev": true,
+       "license": "BSD-3-Clause"
+     },
++    "node_modules/ajv": {
++      "version": "8.21.0",
++      "resolved": "https://registry.npmjs.org/ajv/-/ajv-8.21.0.tgz",
++      "integrity": "sha512-Eyl0v5TPG03C86vR1zCZ0FWzVkgnLBKhjRcw9UgatB4nKgQtjdyJkfz2ZZtELcr8Mi/8hYgaHs8dDN5vRkwgTA==",
++      "dependencies": {
++        "fast-deep-equal": "^3.1.5",
++        "fast-uri": "^3.0.1",
++        "json-schema-traverse": "^1.0.0",
++        "require-from-string": "^2.0.2"
++      },
++      "funding": {
++        "type": "github",
++        "url": "https://github.com/sponsors/epoberezkin"
++      }
++    },
+     "node_modules/ansi-regex": {
+       "version": "5.0.1",
+       "resolved": "https://registry.npmjs.org/ansi-regex/-/ansi-regex-5.0.1.tgz",
+@@ -1317,7 +1396,7 @@
+       "version": "2.0.1",
+       "resolved": "https://registry.npmjs.org/assertion-error/-/assertion-error-2.0.1.tgz",
+       "integrity": "sha512-Izi8RQcffqCeNVgFigKli1ssklIbpHnCYc6AknXGYoB6grJqyeby7jv12JUQgmTAnIDnbck1uxksT4dzN3PWBA==",
+-      "dev": true,
++      "devOptional": true,
+       "license": "MIT",
+       "engines": {
+         "node": ">=12"
+@@ -1433,7 +1512,7 @@
+       "version": "6.2.2",
+       "resolved": "https://registry.npmjs.org/chai/-/chai-6.2.2.tgz",
+       "integrity": "sha512-NUPRluOfOiTKBKvWPtSD4PhFvWCqOi0BGStNWs57X9js7XGTprSmFoz5F0tWhR4WPjNeR9jXqdC7/UpSJTnlRg==",
+-      "dev": true,
++      "devOptional": true,
+       "license": "MIT",
+       "engines": {
+         "node": ">=18"
+@@ -1478,7 +1557,7 @@
+       "version": "2.0.0",
+       "resolved": "https://registry.npmjs.org/convert-source-map/-/convert-source-map-2.0.0.tgz",
+       "integrity": "sha512-Kvp459HrV2FEJ1CAsi1Ku+MY3kasH19TFykTz2xWmMeq6bk2NU3XXvfJ+Q61m0xktWwt+1HSYf3JZsTms3aRJg==",
+-      "dev": true,
++      "devOptional": true,
+       "license": "MIT"
+     },
+     "node_modules/css-select": {
+@@ -1542,7 +1621,7 @@
+       "version": "2.1.2",
+       "resolved": "https://registry.npmjs.org/detect-libc/-/detect-libc-2.1.2.tgz",
+       "integrity": "sha512-Btj2BOOO83o3WyH59e8MgXsxEQVcarkUOpEYrubB0urwnN10yQ364rsiByU11nZlqWYZm05i/of7io4mzihBtQ==",
+-      "dev": true,
++      "devOptional": true,
+       "license": "Apache-2.0",
+       "engines": {
+         "node": ">=8"
+@@ -1656,7 +1735,7 @@
+       "version": "2.3.0",
+       "resolved": "https://registry.npmjs.org/es-module-lexer/-/es-module-lexer-2.3.0.tgz",
+       "integrity": "sha512-KLdwQm2NvGLDkQDCGvmiQrhkd0JbMzXthwQAUgWjQuQdBLFa3eiBP5arXZyA+f8x+x7OXgud6bq2rxjGtHV2tw==",
+-      "dev": true,
++      "devOptional": true,
+       "license": "MIT"
+     },
+     "node_modules/escalade": {
+@@ -1680,17 +1759,37 @@
+       "version": "1.4.0",
+       "resolved": "https://registry.npmjs.org/expect-type/-/expect-type-1.4.0.tgz",
+       "integrity": "sha512-KfYbmpRm0VbLjEvVa9yGwCi9GI34xvi7A/HXYWQO65CSD2u3MczUJSuwXKFIxlGsgBQizV9q5J9NHj4VG0n+pA==",
+-      "dev": true,
++      "devOptional": true,
+       "license": "Apache-2.0",
+       "engines": {
+         "node": ">=12.0.0"
+       }
+     },
++    "node_modules/fast-deep-equal": {
++      "version": "3.1.5",
++      "resolved": "https://registry.npmjs.org/fast-deep-equal/-/fast-deep-equal-3.1.5.tgz",
++      "integrity": "sha512-FtbypQDYF6ec2oKHa0VSv9i/6OLyorn5YhL0q72e4VVu8Inec6UaCbRBhvEVluXXr6JO3Y/612ajh9VnS1N2wQ=="
++    },
++    "node_modules/fast-uri": {
++      "version": "3.1.9",
++      "resolved": "https://registry.npmjs.org/fast-uri/-/fast-uri-3.1.9.tgz",
++      "integrity": "sha512-hS/0Wt3Ya043oKXs0sIxrMpKQITXhMLIrVAKKXi4gozGC9v7YRWVnXIZzjNPTO02M9BdxLCWqK1yRXgNziVyJQ==",
++      "funding": [
++        {
++          "type": "github",
++          "url": "https://github.com/sponsors/fastify"
++        },
++        {
++          "type": "opencollective",
++          "url": "https://opencollective.com/fastify"
++        }
++      ]
++    },
+     "node_modules/fdir": {
+       "version": "6.5.0",
+       "resolved": "https://registry.npmjs.org/fdir/-/fdir-6.5.0.tgz",
+       "integrity": "sha512-tIbYtZbucOs0BRGqPJkshJUYdL+SDH7dVM8gjy+ERp3WAUjLEFJE+02kanyHtwjWOnwrKYBiwAmM0p4kLJAnXg==",
+-      "dev": true,
++      "devOptional": true,
+       "license": "MIT",
+       "engines": {
+         "node": ">=12.0.0"
+@@ -1837,6 +1936,11 @@
+         "node": ">=6"
+       }
+     },
++    "node_modules/json-schema-traverse": {
++      "version": "1.1.0",
++      "resolved": "https://registry.npmjs.org/json-schema-traverse/-/json-schema-traverse-1.1.0.tgz",
++      "integrity": "sha512-//F+WGC8uFp9ueYWUKQhHohF6O7Gud7No1BI/o8OsZ/i/m3AshiQbfgyz3tsTrdpATdM9o8/ngzoK2OmGRGeWw=="
++    },
+     "node_modules/json5": {
+       "version": "2.2.3",
+       "resolved": "https://registry.npmjs.org/json5/-/json5-2.2.3.tgz",
+@@ -1888,7 +1992,7 @@
+       "version": "1.32.0",
+       "resolved": "https://registry.npmjs.org/lightningcss/-/lightningcss-1.32.0.tgz",
+       "integrity": "sha512-NXYBzinNrblfraPGyrbPoD19C1h9lfI/1mzgWYvXUTe414Gz/X1FD2XBZSZM7rRTrMA8JL3OtAaGifrIKhQ5yQ==",
+-      "dev": true,
++      "devOptional": true,
+       "license": "MPL-2.0",
+       "dependencies": {
+         "detect-libc": "^2.0.3"
+@@ -2180,7 +2284,7 @@
+       "version": "0.30.21",
+       "resolved": "https://registry.npmjs.org/magic-string/-/magic-string-0.30.21.tgz",
+       "integrity": "sha512-vd2F4YUyEXKGcLHoq+TEyCjxueSeHnFxyyjNp80yg0XV4vUhnDer/lvvlqM/arB5bXQN5K2/3oinyCRyx8T2CQ==",
+-      "dev": true,
++      "devOptional": true,
+       "license": "MIT",
+       "dependencies": {
+         "@jridgewell/sourcemap-codec": "^1.5.5"
+@@ -2204,7 +2308,7 @@
+       "version": "3.3.15",
+       "resolved": "https://registry.npmjs.org/nanoid/-/nanoid-3.3.15.tgz",
+       "integrity": "sha512-y7Wygv/7mEOvxTuEQDB8StXdMRBWf1kR/tlhAzBRUFkB2jfcLOAxO/SHmOO2zgz1pVgK29/kyupn059/bCHdjA==",
+-      "dev": true,
++      "devOptional": true,
+       "funding": [
+         {
+           "type": "github",
+@@ -2257,7 +2361,7 @@
+       "version": "2.1.3",
+       "resolved": "https://registry.npmjs.org/obug/-/obug-2.1.3.tgz",
+       "integrity": "sha512-9miFgM2OFba7hB+pRgvtV84pYTBaoTHohvmIgiRt6dRIzbwEOIaNaP+dIlGs2fNFoB0SeISs0Jz5WFVRid6Xyg==",
+-      "dev": true,
++      "devOptional": true,
+       "funding": [
+         "https://github.com/sponsors/sxzz",
+         "https://opencollective.com/debug"
+@@ -2316,21 +2420,21 @@
+       "version": "2.0.3",
+       "resolved": "https://registry.npmjs.org/pathe/-/pathe-2.0.3.tgz",
+       "integrity": "sha512-WUjGcAqP1gQacoQe+OBJsFA7Ld4DyXuUIjZ5cc75cLHvJ7dtNsTugphxIADwspS+AraAUePCKrSVtPLFj/F88w==",
+-      "dev": true,
++      "devOptional": true,
+       "license": "MIT"
+     },
+     "node_modules/picocolors": {
+       "version": "1.1.1",
+       "resolved": "https://registry.npmjs.org/picocolors/-/picocolors-1.1.1.tgz",
+       "integrity": "sha512-xceH2snhtb5M9liqDsmEw56le376mTZkEX/jEb/RxNFyegNul7eNslCXP9FDj/Lcu0X8KEyMceP2ntpaHrDEVA==",
+-      "dev": true,
++      "devOptional": true,
+       "license": "ISC"
+     },
+     "node_modules/picomatch": {
+       "version": "4.0.5",
+       "resolved": "https://registry.npmjs.org/picomatch/-/picomatch-4.0.5.tgz",
+       "integrity": "sha512-RvwwcruNjI1ncT5xRakeyS9Lf8lcItv34KD+aif+VH9kduAyfYBipGh12274xtenIPZ119/R9BdTBa8gAwSh0A==",
+-      "dev": true,
++      "devOptional": true,
+       "license": "MIT",
+       "engines": {
+         "node": ">=12"
+@@ -2352,7 +2456,7 @@
+       "version": "8.5.16",
+       "resolved": "https://registry.npmjs.org/postcss/-/postcss-8.5.16.tgz",
+       "integrity": "sha512-vuwillviilfKZsg0VGj5R/YwwcHx4SLsIOI/7K6mQkWx+l5cUHTjj5g0AasTBcyXsbfTgrwsUNmVUb5xVwyPwg==",
+-      "dev": true,
++      "devOptional": true,
+       "funding": [
+         {
+           "type": "opencollective",
+@@ -2413,6 +2517,14 @@
+         "node": ">=0.10.0"
+       }
+     },
++    "node_modules/require-from-string": {
++      "version": "2.0.2",
++      "resolved": "https://registry.npmjs.org/require-from-string/-/require-from-string-2.0.2.tgz",
++      "integrity": "sha512-Xf0nWe6RseziFMu+Ap9biiUbmplq6S9/p+7w7YXP/JBHhrUDDUhwa+vANyubuqfZWTveU//DYVGsDG7RKL/vEw==",
++      "engines": {
++        "node": ">=0.10.0"
++      }
++    },
+     "node_modules/require-main-filename": {
+       "version": "2.0.0",
+       "resolved": "https://registry.npmjs.org/require-main-filename/-/require-main-filename-2.0.0.tgz",
+@@ -2423,7 +2535,7 @@
+       "version": "1.1.4",
+       "resolved": "https://registry.npmjs.org/rolldown/-/rolldown-1.1.4.tgz",
+       "integrity": "sha512-IjZYiLxZwpnhwhdBH2ugdTGVSdhCQUmLxLoqyjiL0JxYjyRst+5a0P3xfrTxJ5F638j4Mvvw5FAX5XE6eHpXbA==",
+-      "dev": true,
++      "devOptional": true,
+       "license": "MIT",
+       "dependencies": {
+         "@oxc-project/types": "=0.138.0",
+@@ -2473,7 +2585,7 @@
+       "version": "2.0.0",
+       "resolved": "https://registry.npmjs.org/siginfo/-/siginfo-2.0.0.tgz",
+       "integrity": "sha512-ybx0WO1/8bSBLEWXZvEd7gMW3Sn3JFlW3TvX1nREbDLRNQNaeNN8WK0meBwPdAaOI7TtRRRJn/Es1zhrrCHu7g==",
+-      "dev": true,
++      "devOptional": true,
+       "license": "ISC"
+     },
+     "node_modules/simple-code-frame": {
+@@ -2500,7 +2612,7 @@
+       "version": "1.2.1",
+       "resolved": "https://registry.npmjs.org/source-map-js/-/source-map-js-1.2.1.tgz",
+       "integrity": "sha512-UXWMKhLOwVKb728IUtQPXxfYU+usdybtUrK/8uGE8CQMvrhOpwvzDBwj0QhSL7MQc7vIsISBG8VQ8+IDQxpfQA==",
+-      "dev": true,
++      "devOptional": true,
+       "license": "BSD-3-Clause",
+       "engines": {
+         "node": ">=0.10.0"
+@@ -2520,14 +2632,14 @@
+       "version": "0.0.2",
+       "resolved": "https://registry.npmjs.org/stackback/-/stackback-0.0.2.tgz",
+       "integrity": "sha512-1XMJE5fQo1jGH6Y/7ebnwPOBEkIEnT4QF32d5R1+VXdXveM0IBMJt8zfaxX1P3QhVwrYe+576+jkANtSS2mBbw==",
+-      "dev": true,
++      "devOptional": true,
+       "license": "MIT"
+     },
+     "node_modules/std-env": {
+       "version": "4.1.0",
+       "resolved": "https://registry.npmjs.org/std-env/-/std-env-4.1.0.tgz",
+       "integrity": "sha512-Rq7ybcX2RuC55r9oaPVEW7/xu3tj8u4GeBYHBWCychFtzMIr86A7e3PPEBPT37sHStKX3+TiX/Fr/ACmJLVlLQ==",
+-      "dev": true,
++      "devOptional": true,
+       "license": "MIT"
+     },
+     "node_modules/string-width": {
+@@ -2566,14 +2678,14 @@
+       "version": "2.9.0",
+       "resolved": "https://registry.npmjs.org/tinybench/-/tinybench-2.9.0.tgz",
+       "integrity": "sha512-0+DUvqWMValLmha6lr4kD8iAMK1HzV0/aKnCtWb9v9641TnP/MFb7Pc2bxoxQjTXAErryXVgUOfv2YqNllqGeg==",
+-      "dev": true,
++      "devOptional": true,
+       "license": "MIT"
+     },
+     "node_modules/tinyexec": {
+       "version": "1.2.4",
+       "resolved": "https://registry.npmjs.org/tinyexec/-/tinyexec-1.2.4.tgz",
+       "integrity": "sha512-SHf/r48b7vOrjve9PxJo3MN5v5yuyjHvdUcrQffT3WXMUfnGmHDVbC4k3sHJaJTgZCwpUplIaAo5ANtMyp3YHg==",
+-      "dev": true,
++      "devOptional": true,
+       "license": "MIT",
+       "engines": {
+         "node": ">=18"
+@@ -2583,7 +2695,7 @@
+       "version": "0.2.17",
+       "resolved": "https://registry.npmjs.org/tinyglobby/-/tinyglobby-0.2.17.tgz",
+       "integrity": "sha512-wXR/dYpcqKmfWpEdZjiKJOwCNFndD0DMnrW/cYjVGttEkBfVgcLFHoNrlj47mjOVic9yyNu65alsgF4NQyTa2g==",
+-      "dev": true,
++      "devOptional": true,
+       "license": "MIT",
+       "dependencies": {
+         "fdir": "^6.5.0",
+@@ -2600,7 +2712,7 @@
+       "version": "3.1.0",
+       "resolved": "https://registry.npmjs.org/tinyrainbow/-/tinyrainbow-3.1.0.tgz",
+       "integrity": "sha512-Bf+ILmBgretUrdJxzXM0SgXLZ3XfiaUuOj/IKQHuTXip+05Xn+uyEYdVg0kYDipTBcLrCVyUzAPz7QmArb0mmw==",
+-      "dev": true,
++      "devOptional": true,
+       "license": "MIT",
+       "engines": {
+         "node": ">=14.0.0"
+@@ -2684,7 +2796,7 @@
+       "version": "8.1.3",
+       "resolved": "https://registry.npmjs.org/vite/-/vite-8.1.3.tgz",
+       "integrity": "sha512-Ds+gBRbj0lwRO2Y5hwnUBdxSwlAve9LeRyU4sNnAr0ewW0gWF0n5bgXgUzbgZ49MV9BVUAQUFYVcDUcilUExMA==",
+-      "dev": true,
++      "devOptional": true,
+       "license": "MIT",
+       "dependencies": {
+         "lightningcss": "^1.32.0",
+@@ -2780,7 +2892,7 @@
+       "version": "4.1.9",
+       "resolved": "https://registry.npmjs.org/vitest/-/vitest-4.1.9.tgz",
+       "integrity": "sha512-nE3/LEyc0z87uHYLZebqCUOaJr2hdtuPp7BQ4BosVFnfltxgAvMG08NyrSGlPpOUWvR27c5flSmYFTNr78L9GQ==",
+-      "dev": true,
++      "devOptional": true,
+       "license": "MIT",
+       "dependencies": {
+         "@vitest/expect": "4.1.9",
+@@ -2885,7 +2997,7 @@
+       "version": "2.3.0",
+       "resolved": "https://registry.npmjs.org/why-is-node-running/-/why-is-node-running-2.3.0.tgz",
+       "integrity": "sha512-hUrmaWBdVDcxvYqnyh09zunKzROWjbZTiNy8dBEjkS7ehEDQibXJ7XvlmtbwuTclUiIyN+CyXQD4Vmko8fNm8w==",
+-      "dev": true,
++      "devOptional": true,
+       "license": "MIT",
+       "dependencies": {
+         "siginfo": "^2.0.0",
+diff --git a/package.json b/package.json
+index f990f0b..187c173 100644
+--- a/package.json
++++ b/package.json
+@@ -15,9 +15,10 @@
+   },
+   "dependencies": {
+     "@pixiv/three-vrm": "^3.4.2",
+-    "@tik-choco/mistai": "^0.11.0-beta.3",
+-    "@tik-choco/mistlib": "0.7.1",
+-    "@tik-choco/mistlib-web": "0.3.0",
++    "@tik-choco/mistai": "0.11.0",
++    "@tik-choco/mistlib": "0.8.0-beta.6",
++    "@tik-choco/mistlib-web": "0.3.1-beta.7",
++    "@tik-choco/mistseed": "0.4.4",
+     "jsqr": "^1.4.0",
+     "lib0": "^0.2.117",
+     "lucide-preact": "^1.14.0",
+diff --git a/src/lib/__tests__/mistDispatch.test.ts b/src/lib/__tests__/mistDispatch.test.ts
+index c5c382c..105709a 100644
+--- a/src/lib/__tests__/mistDispatch.test.ts
++++ b/src/lib/__tests__/mistDispatch.test.ts
+@@ -12,7 +12,7 @@ import {
+ // exercising it directly lets these tests cover the dispatcher without
+ // spinning up a real (wasm) MistNode via ensureMistNode.
+ describe("node event dispatcher", () => {
+-  it("uses the peer event codes emitted by mistlib 0.7.1", () => {
++  it("uses the peer event codes emitted by mistlib", () => {
+     expect(EVENT_PEER_CONNECTED).toBe(2);
+     expect(EVENT_PEER_DISCONNECTED).toBe(3);
+   });
+diff --git a/src/lib/__tests__/mistNode.test.ts b/src/lib/__tests__/mistNode.test.ts
+new file mode 100644
+index 0000000..a7b8002
+--- /dev/null
++++ b/src/lib/__tests__/mistNode.test.ts
+@@ -0,0 +1,98 @@
++import { EVENT_PEER_CONNECTED, EVENT_RAW } from "@tik-choco/mistai";
++import { afterEach, beforeEach, expect, it, vi } from "vitest";
++
++// The real mistai scope and mistseed node on a fake engine.
++const engine = vi.hoisted(() => ({
++  created: [] as string[],
++  joined: new Set<string>(),
++  left: [] as string[],
++  sent: [] as unknown[][],
++  failJoin: false,
++  emit: (() => {}) as (type: number, from: string, payload: unknown, room?: string) => void,
++}));
++vi.mock("@tik-choco/mistlib-web", () => ({
++  getVersion: vi.fn(),
++  storage_kv_get: vi.fn(),
++  MistNode: class {
++    initialized = false;
++    constructor(id: string) { engine.created.push(id); }
++    async init() { this.initialized = true; }
++    setConfig() {}
++    onEvent(handler: typeof engine.emit) { engine.emit = handler; }
++    isRoomJoined(room: string) { return engine.joined.has(room); }
++    async joinRoomAsync(room: string) {
++      if (engine.failJoin) throw new Error("join failed");
++      engine.joined.add(room);
++    }
++    leaveRoom(room: string) { engine.joined.delete(room); engine.left.push(room); }
++    sendMessage(...args: unknown[]) { engine.sent.push(args); }
++  },
++}));
++
++beforeEach(() => {
++  vi.resetModules();
++  engine.created = [];
++  engine.left = [];
++  engine.sent = [];
++  engine.joined.clear();
++  engine.failJoin = false;
++  for (const name of ["localStorage", "sessionStorage"]) {
++    const values = new Map([["tc-travel:nodeId", `${name}-id`]]);
++    vi.stubGlobal(name, {
++      getItem: (key: string) => values.get(key) ?? null,
++      setItem: (key: string, value: string) => { values.set(key, value); },
++    });
++  }
++});
++afterEach(() => { vi.unstubAllGlobals(); });
++
++async function handles() {
++  const { sharedMistNodeScope, currentNodeId } = await import("../mistNode");
++  const [travel, ai] = [sharedMistNodeScope(currentNodeId()), sharedMistNodeScope(currentNodeId())];
++  await Promise.all([travel.init(), ai.init()]);
++  return { travel, ai };
++}
++
++it("runs every handle on one node with the id saved by this app", async () => {
++  await handles();
++  const { currentNodeId, ensureMistNode } = await import("../mistNode");
++  expect(await ensureMistNode()).toBe(await ensureMistNode());
++  expect(engine.created).toEqual(["localStorage-id"]);
++  expect(currentNodeId()).toBe("localStorage-id");
++});
++
++it("gives each handle only the events of its rooms", async () => {
++  const { travel, ai } = await handles();
++  const got: string[] = [];
++  travel.onEvent((type, from, _payload, room) => got.push(`travel ${type} ${from} ${room}`));
++  ai.onEvent((type, from, _payload, room) => got.push(`ai ${type} ${from} ${room}`));
++  await travel.joinRoom("trip");
++  await ai.joinRoom("team");
++  engine.emit(EVENT_PEER_CONNECTED, "peer", null, "trip");
++  engine.emit(EVENT_RAW, "peer", new Uint8Array([1]), "team");
++  engine.emit(EVENT_RAW, "peer", new Uint8Array([1]), "elsewhere");
++  expect(got).toEqual([`travel ${EVENT_PEER_CONNECTED} peer trip`, `ai ${EVENT_RAW} peer team`]);
++});
++
++it("leaves a shared room only when its last handle does", async () => {
++  const { travel, ai } = await handles();
++  await Promise.all([travel.joinRoom("trip"), ai.joinRoom("trip")]);
++  travel.leaveRoom("trip");
++  expect(engine.left).toEqual([]);
++  ai.sendMessage(null, new Uint8Array([1]), 0, "trip");
++  expect(engine.sent).toHaveLength(1);
++  ai.leaveRoom("trip");
++  expect(engine.left).toEqual(["trip"]);
++});
++
++it("reports a failed join and can join again", async () => {
++  const { travel } = await handles();
++  engine.failJoin = true;
++  await expect(travel.joinRoom("trip")).rejects.toThrow("join failed");
++  engine.failJoin = false;
++  await travel.joinRoom("trip");
++  const handler = vi.fn();
++  travel.onEvent(handler);
++  engine.emit(EVENT_RAW, "peer", new Uint8Array([1]), "trip");
++  expect(handler).toHaveBeenCalledTimes(1);
++});
+diff --git a/src/lib/__tests__/sharedDid.test.ts b/src/lib/__tests__/sharedDid.test.ts
+index 8bc0cde..2652c13 100644
+--- a/src/lib/__tests__/sharedDid.test.ts
++++ b/src/lib/__tests__/sharedDid.test.ts
+@@ -14,6 +14,7 @@ vi.mock("@tik-choco/mistlib-web", () => ({
+     nodeId: string;
+     constructor(nodeId: string) { this.nodeId = nodeId; }
+     onEvent() {}
++    setConfig() {}
+     async init() { this.initialized = true; }
+   },
+   getVersion,
+@@ -37,6 +38,7 @@ const record = (did: unknown = DID) => bytes(JSON.stringify({ did, privateKey: "
+ const notFound = () => new DOMException("missing", "NotFoundError");
+ 
+ let values: Map<string, string>;
++let session: Map<string, string>;
+ let blocks: Map<string, Uint8Array> | undefined;
+ let getDirectory: ReturnType<typeof vi.fn>;
+ let warn: ReturnType<typeof vi.spyOn>;
+@@ -46,11 +48,13 @@ beforeEach(() => {
+   vi.resetAllMocks();
+   kvGet.mockResolvedValue(undefined);
+   values = new Map([[NODE_ID, "old-node"]]);
++  session = new Map([[NODE_ID, "did:key:zDummyEarlierLoad"]]);
+   blocks = new Map();
+   vi.stubGlobal("localStorage", {
+     getItem: (key: string) => values.get(key) ?? null,
+     setItem: (key: string, value: string) => { values.set(key, value); },
+   });
++  vi.stubGlobal("sessionStorage", { getItem: (key: string) => session.get(key) ?? null, setItem: (key: string, value: string) => { session.set(key, value); } });
+   // Handles without any write or remove method: the reader must not need one.
+   getDirectory = vi.fn(async () => ({
+     getDirectoryHandle: async (name: string) => {
+diff --git a/src/lib/drive/mistSignaling.ts b/src/lib/drive/mistSignaling.ts
+deleted file mode 100644
+index ed83f96..0000000
+--- a/src/lib/drive/mistSignaling.ts
++++ /dev/null
+@@ -1,69 +0,0 @@
+-// This is the canonical reference copy
+-// (protocol/docs/data-contracts/reference/mistSignaling.ts). Don't hand-edit the
+-// vendored per-app copies directly — regenerate them with
+-// protocol/scripts/sync-vendored.mjs instead, so drift doesn't creep back in.
+-//
+-// The Nostr signaling namespace every tik-choco app shares. `inviteSalt` and
+-// `inviteCode` together derive the secret that scopes peer discovery, so two
+-// peers only ever see each other when both values match. Every app in this
+-// family must therefore pass the SAME pair, or cross-app rooms — tc-chat rooms,
+-// tc-news's global-articles room, tc-storage folder shares, the mistl DID
+-// pairing room — silently split into per-app islands where each side just sees
+-// an empty room.
+-//
+-// These are NOT secrets. They ship in the JS bundle of public static sites, so
+-// anyone can read them and join the namespace; they separate this family's
+-// discovery traffic from everyone else's, nothing more. Don't treat membership
+-// here as authorization — the wire-level DID signatures do that.
+-//
+-// Why an explicit pair at all: mistlib ships a built-in default
+-// ("nostr-sig-test-local-salt" / "dev-invite-001") that its signaling spec
+-// reserves for local-relay development. Every deployment that left it alone met
+-// every other such deployment on the public relays. The web wrapper now refuses
+-// to build a config without an explicit pair; the engine still defaults, so
+-// native callers (mistl) must set it deliberately.
+-
+-/** Discovery namespace salt. Changing it moves every room to a new namespace. */
+-export const MIST_INVITE_SALT = "tik-choco-v1";
+-
+-/** Discovery namespace code. Public, not a credential — see this file's header. */
+-export const MIST_INVITE_CODE = "tik-choco-public-v1";
+-
+-export type MistSignalingConfig = {
+-  signaling: {
+-    mode: "nostr";
+-    nostr: {
+-      relays: string[];
+-      discoveryKind: number;
+-      messageKind: number;
+-      ttlSeconds: number;
+-      inviteSalt: string;
+-      inviteCode: string;
+-    };
+-  };
+-};
+-
+-/**
+- * The config to hand `new MistNode(id, config)`.
+- *
+- * `relays` is left empty on purpose: mistlib then fetches its default relay
+- * list (https://data.tik-choco.com/server/relays.json) rather than pinning a
+- * relay set into each app's bundle. discoveryKind/messageKind/ttlSeconds mirror
+- * the wrapper's own defaults and are spelled out so an upstream default change
+- * can't silently move this family's traffic.
+- */
+-export function mistSignalingConfig(): MistSignalingConfig {
+-  return {
+-    signaling: {
+-      mode: "nostr",
+-      nostr: {
+-        relays: [],
+-        discoveryKind: 25049,
+-        messageKind: 25050,
+-        ttlSeconds: 600,
+-        inviteSalt: MIST_INVITE_SALT,
+-        inviteCode: MIST_INVITE_CODE,
+-      },
+-    },
+-  };
+-}
+diff --git a/src/lib/mistNode.ts b/src/lib/mistNode.ts
+index e4961e6..5b91d3a 100644
+--- a/src/lib/mistNode.ts
++++ b/src/lib/mistNode.ts
+@@ -1,16 +1,13 @@
+-// mistlib-wasm supports exactly one active MistNode per page — note storage
+-// (storage_add/storage_get) and real-time collab rooms are not independent
+-// subsystems, they're both facets of the same underlying P2P engine (the
+-// wasm side wires up its content store as part of node startup). Two
+-// independent `new MistNode(...).init()` calls race for that single slot;
+-// whichever inits second throws "mistlib-wasm supports one active MistNode
+-// per page; call leaveAllRooms() before initializing another node." Both photo
+-// storage (store.ts) and collab rooms (collab.ts) must go through this one
+-// shared instance instead. Adapted from tc-note's src/lib/mistNode.ts.
+-import { MistNode } from "@tik-choco/mistlib-web";
+-import { mistSignalingConfig } from "./drive/mistSignaling";
+-import { readSharedDid } from "./sharedDid";
++// The page's one MistNode, from mistseed's shared node. Photo storage (store.ts),
++// collab rooms (collab.ts) and the AI rooms are all facets of the same P2P
++// engine, which supports exactly one active node per page, so they all go
++// through this module.
++import type { MistNode } from "@tik-choco/mistlib-web";
+ import { createSharedNodeScope, type MistNodeLike } from "@tik-choco/mistai";
++import {
++  acquireRoom, configureNode, currentNodeId as sharedNodeId, ensureNode, subscribeRoom, type RoomLease,
++} from "@tik-choco/mistseed/node";
++import { readSharedDid } from "./sharedDid";
+ 
+ const NODE_ID_KEY = "tc-travel:nodeId";
+ 
+@@ -32,9 +29,6 @@ function getPageNodeId(): string {
+   return pageNodeId;
+ }
+ 
+-let node: InstanceType<typeof MistNode> | null = null;
+-let initPromise: Promise<InstanceType<typeof MistNode>> | null = null;
+-
+ export type NodeEventHandler = (
+   eventType: number,
+   fromId: string,
+@@ -42,16 +36,13 @@ export type NodeEventHandler = (
+   roomId?: string,
+ ) => void;
+ 
+-// mistlib's wrapper exposes only one onEvent slot per node (registering a
+-// handler replaces whatever was there before), but this page's single node
+-// is shared by multiple independent consumers — collab.ts for Yjs sync/
+-// awareness, and the AI companion client, each in their own room. This
+-// fan-out dispatcher lets every consumer register independently; it's
+-// wired to the node's real onEvent slot exactly once, at node creation
+-// (see ensureMistNode below), and never touched again.
++// This page's single node is shared by multiple independent consumers —
++// collab.ts for Yjs sync/awareness, and the AI rooms. This fan-out dispatcher
++// lets every consumer register independently, also before the node exists; it
++// gets the events of every room joined through sharedMistNodeScope below.
+ const eventHandlers = new Set<NodeEventHandler>();
+ 
+-/** Registers a handler for all node events; returns an unsubscribe function. Safe to call before the node exists — the actual wiring happens once, at creation, and handlers registered earlier are picked up then. */
++/** Registers a handler for all node events; returns an unsubscribe function. Safe to call before the node exists. */
+ export function addNodeEventHandler(handler: NodeEventHandler): () => void {
+   eventHandlers.add(handler);
+   return () => {
+@@ -59,7 +50,7 @@ export function addNodeEventHandler(handler: NodeEventHandler): () => void {
+   };
+ }
+ 
+-/** @internal The actual fan-out, factored out so tests can exercise it directly without spinning up a real (wasm) MistNode — production code only reaches this via the node.onEvent wiring in ensureMistNode below. Not part of this module's public contract. */
++/** @internal The actual fan-out, factored out so tests can exercise it directly without spinning up a real (wasm) MistNode — production code only reaches this via the room subscriptions in sharedMistNodeScope below. Not part of this module's public contract. */
+ export function dispatchNodeEvent(eventType: number, fromId: string, payload: unknown, roomId?: string): void {
+   for (const handler of eventHandlers) {
+     try {
+@@ -70,64 +61,68 @@ export function dispatchNodeEvent(eventType: number, fromId: string, payload: un
+   }
+ }
+ 
+-// Resolves once the page's single MistNode is ready to use. Creates it on
+-// first call, wiring the fan-out dispatcher above into the node's onEvent
+-// slot at that point — `_onEvent` is instance state, so this wiring lives
+-// on for the node's whole lifetime, surviving any later re-init. collab.ts
+-// now leaves rooms via a room-scoped leaveRoom(roomId), which keeps the
+-// node initialized, but leaveAllRooms() fully decommissions it — this guard
+-// re-initializes on the next call if that ever happens.
+-export async function ensureMistNode(): Promise<InstanceType<typeof MistNode>> {
+-  // `initialized` is a real runtime property @tik-choco/mistlib-web sets
+-  // (flipped back to false by leaveAllRooms()) but it isn't part of the
+-  // package .d.ts's public surface — hence the cast rather than a type
+-  // error, since that .d.ts is regenerated upstream and not ours to extend.
+-  if (node && (node as unknown as { initialized: boolean }).initialized) return node;
+-  if (!initPromise) {
+-    initPromise = (async () => {
+-      if (!node) {
+-        await adoptSharedFamilyDid();
+-        // inviteSalt/inviteCode scope peer discovery to the tik-choco family
+-        // namespace — without them this node can't find any other app's peers.
+-        node = new MistNode(getPageNodeId(), mistSignalingConfig());
+-        node.onEvent(dispatchNodeEvent);
+-      }
+-      await node.init();
+-      return node;
+-    })();
+-    // `.finally()` returns a NEW derived promise that also rejects when the
+-    // init IIFE does; it's only used here to clear `initPromise` and nothing
+-    // else holds a reference to it, so without a no-op `.catch` a failed
+-    // init (e.g. the npm mistlib-wasm's fetch() in a non-browser test
+-    // environment) surfaces as an unhandled rejection even though callers
+-    // that `await ensureMistNode()` on the original promise (returned
+-    // below) already handle the failure themselves.
+-    initPromise
+-      .finally(() => {
+-        initPromise = null;
+-      })
+-      .catch(() => {});
+-  }
+-  return initPromise;
++let configured: Promise<void> | null = null;
++let nodeIdSettled = false;
++
++// mistseed reads the node id from sessionStorage when it is first asked for it.
++// Handing it over there on every load keeps the id this app has always used:
++// the family DID if there is one, else the id saved in localStorage.
++async function configure(): Promise<void> {
++  await adoptSharedFamilyDid();
++  sessionStorage.setItem(NODE_ID_KEY, getPageNodeId());
++  configureNode({ app: "tc-travel", nodeIdKey: NODE_ID_KEY });
++  sharedNodeId(); // fixes the id for as long as the page is open
++  nodeIdSettled = true;
++}
++
++// Resolves once the page's single MistNode is ready to use. Creates it on the
++// first call; a failed start is tried again on the next one.
++export async function ensureMistNode(): Promise<MistNode> {
++  configured ??= configure().catch((error) => {
++    configured = null;
++    throw error;
++  });
++  await configured;
++  return ensureNode();
+ }
+ 
+ // The page's single MistNode's own id — used as this participant's identity
+ // in collab room presence (see collab.ts's awareness `peerId`).
+ export function currentNodeId(): string {
+-  return getPageNodeId();
++  return nodeIdSettled ? sharedNodeId() : getPageNodeId();
+ }
+ 
+ // All room owners use this scope so leaving a travel room cannot disconnect
+ // AI consumers/providers that happen to use the same room ID. Storage still
+ // uses ensureMistNode directly and never acquires a room membership.
+ export const sharedMistNodeScope = createSharedNodeScope(() => {
+-  let realNode: Awaited<ReturnType<typeof ensureMistNode>>;
++  let realNode: MistNode;
++  const rooms = new Map<string, { lease: RoomLease; unsubscribe: () => void }>();
++  const leave = (room: string) => {
++    const joined = rooms.get(room);
++    if (!joined) return;
++    rooms.delete(room);
++    joined.unsubscribe();
++    joined.lease.release();
++  };
++  const join = async (room: string) => {
++    const unsubscribe = subscribeRoom(room, (type, from, payload) => dispatchNodeEvent(type, from, payload, room));
++    try {
++      const lease = acquireRoom(room);
++      rooms.set(room, { lease, unsubscribe });
++      await lease.ready;
++    } catch (error) {
++      unsubscribe();
++      rooms.delete(room);
++      throw error;
++    }
++  };
+   const facade: MistNodeLike = {
+     async init() { realNode = await ensureMistNode(); },
+     onEvent(handler) { addNodeEventHandler(handler); },
+-    joinRoom(room) { realNode.joinRoom(room); },
+-    joinRoomAsync(room) { return realNode.joinRoomAsync(room); },
+-    leaveRoom(room) { if (room) realNode.leaveRoom(room); },
++    joinRoom: join,
++    joinRoomAsync: join,
++    leaveRoom(room) { if (room) leave(room); },
+     sendMessage(to, payload, delivery, room) { realNode.sendMessage(to, payload, delivery, room); },
+   };
+   return facade;
+diff --git a/vite.config.ts b/vite.config.ts
+index 1995a10..f661659 100644
+--- a/vite.config.ts
++++ b/vite.config.ts
+@@ -1,5 +1,6 @@
+ import path from 'node:path'
+-import { defineConfig, loadEnv } from 'vite'
++import { loadEnv } from 'vite'
++import { defineConfig } from 'vitest/config'
+ import preact from '@preact/preset-vite'
+ 
+ // https://vite.dev/config/
+@@ -31,8 +32,10 @@ export default defineConfig(({ mode }) => {
+   plugins: [preact()],
+   resolve: { alias },
+   optimizeDeps: {
+-    exclude: ['@tik-choco/mistlib', '@tik-choco/mistlib-web'],
++    exclude: ['@tik-choco/mistlib', '@tik-choco/mistlib-web', '@tik-choco/mistseed'],
+   },
++  // Tests that replace mistlib-web must replace it inside mistseed too.
++  test: { server: { deps: { inline: ['@tik-choco/mistseed'] } } },
+   // The dev server refuses to serve files outside the project root
+   // (server.fs.allow) — and the local engine lives outside it. Widen the
+   // allow list to exactly the aliased pkg dir (plus the project root) only

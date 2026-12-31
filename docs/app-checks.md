@@ -82,6 +82,7 @@ Not in the table:
 | tc-papers, tc-pdf-viewer | They depend on mistseed but are to be retired. Left out by decision, not checked, and in neither number |
 | tc-space | **In use, but not checked yet.** Its move is in its `develop` (`10238db57a5e`, mistseed 0.4.4). The checks of the move as a patch ([interop/tc-space](../interop/tc-space/README.md)) do not count for that commit. It is to be added here in work of its own |
 | tc-translate | **Not passed, because it no longer uses mistseed.** Its move (`05d3e854794f`) was undone by `b45a17495e781275166f9e5a019631ab3ef13de3`, a commit about the deploy workflow that was the head of `develop` on 2026-12-29. Earlier checks of the move do not count for the current head. On 2027-01-01 its head (`ed70e66c8f77`) still had no dependency on mistseed |
+| tc-travel | **Not in use.** Its `develop` (`5ca6718`) has no dependency on mistseed. A patch for the move is ready and checked ([interop/tc-travel](../interop/tc-travel/README.md)), which does not count |
 | mistsign, mistvault | Libraries; mistvault uses mistseed only in its interop tests |
 | mistseed | This repository |
 

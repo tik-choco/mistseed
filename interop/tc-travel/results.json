@@ -1,0 +1,382 @@
+{
+  "ok": true,
+  "commit": "5ca6718104137baf26bcbc7dbcb4d56ad385c0c8",
+  "developHead": "5ca6718104137baf26bcbc7dbcb4d56ad385c0c8",
+  "checkedAt": "2026-12-31T17:42:05.844Z",
+  "node": "v22.22.1",
+  "sha256": {
+    "move.patch": "2990e1f6a89bb54dde2923df154b64a327cc061b15d5eec28395dee654384cb2",
+    "browser.mjs": "df1ace0000d3988fd22d2778ad1e97e2f66b3fecc1e621567124e32166f406b4",
+    "run.mjs": "6fcd5a66bc8ea8fd73bf9554b7b3bc14236e77f01b5f7c3e383b59a6aca5e2ab"
+  },
+  "versions": {
+    "@tik-choco/mistlib": "0.8.0-beta.6",
+    "@tik-choco/mistlib-web": "0.3.1-beta.7",
+    "@tik-choco/mistai": "0.11.0",
+    "@tik-choco/mistseed": "0.4.4"
+  },
+  "oneCopyOfEachLibrary": true,
+  "sameMistseedAsOnNpm": true,
+  "commands": [
+    {
+      "build": "",
+      "command": "git ls-remote https://github.com/tik-choco/tc-travel.git refs/heads/develop",
+      "code": 0
+    },
+    {
+      "build": "",
+      "command": "git clone --quiet --branch develop https://github.com/tik-choco/tc-travel.git <work>/old",
+      "code": 0
+    },
+    {
+      "build": "old",
+      "command": "git checkout --quiet --detach 5ca6718104137baf26bcbc7dbcb4d56ad385c0c8",
+      "code": 0
+    },
+    {
+      "build": "",
+      "command": "git clone --quiet <work>/old <work>/new",
+      "code": 0
+    },
+    {
+      "build": "new",
+      "command": "git apply move.patch",
+      "code": 0
+    },
+    {
+      "build": "new",
+      "command": "npm ci --strict-peer-deps --no-audit --no-fund",
+      "code": 0
+    },
+    {
+      "build": "old",
+      "command": "npm ci --strict-peer-deps --no-audit --no-fund",
+      "code": 0
+    },
+    {
+      "build": "old",
+      "command": "npx tsc -b",
+      "code": 0
+    },
+    {
+      "build": "new",
+      "command": "npx tsc -b",
+      "code": 0
+    },
+    {
+      "build": "old",
+      "command": "npm test",
+      "code": 0,
+      "tests": "557 passed (557)"
+    },
+    {
+      "build": "new",
+      "command": "npm test",
+      "code": 0,
+      "tests": "561 passed (561)"
+    },
+    {
+      "build": "old",
+      "command": "npm run build",
+      "code": 0
+    },
+    {
+      "build": "new",
+      "command": "npm run build",
+      "code": 0
+    },
+    {
+      "build": "",
+      "command": "npm view @tik-choco/mistseed@0.4.4 dist.integrity",
+      "code": 0
+    }
+  ],
+  "checks": [
+    {
+      "ok": true,
+      "pair": "old-old",
+      "sharedId": true,
+      "chromium": "159.0.8154.6",
+      "steps": [
+        {
+          "name": "another app's shared id is on both devices",
+          "ms": 134
+        },
+        {
+          "name": "a writes a journal entry alone and still has it after a reload",
+          "ms": 308
+        },
+        {
+          "name": "both join a room by its link; journal entries go both ways",
+          "ms": 1365
+        },
+        {
+          "name": "a photo of each reaches the other with the same bytes",
+          "ms": 1239
+        },
+        {
+          "name": "each gets the other's AI model through the AI Network room",
+          "ms": 0
+        },
+        {
+          "name": "the node ids are the expected ones",
+          "ms": 14
+        },
+        {
+          "name": "b reloads and joins again: entries, photos, AI model, same node id",
+          "ms": 9360
+        },
+        {
+          "name": "a reloads and joins again: entries, photos, AI model, same node id",
+          "ms": 9492
+        },
+        {
+          "name": "a leaves the travel room only: b is alone there, and still gets a's AI model after a reload",
+          "ms": 9146
+        },
+        {
+          "name": "both enter the room again, a without a reload; entries go both ways",
+          "ms": 1230
+        },
+        {
+          "name": "a gets the new build on the same origin: own and shared data and the node id stay",
+          "ms": 9479
+        },
+        {
+          "name": "a gets the old build on the same origin: own and shared data and the node id stay",
+          "ms": 9986
+        }
+      ],
+      "relayEvents": 447,
+      "refused": []
+    },
+    {
+      "ok": true,
+      "pair": "new-old",
+      "sharedId": true,
+      "chromium": "159.0.8154.6",
+      "steps": [
+        {
+          "name": "another app's shared id is on both devices",
+          "ms": 129
+        },
+        {
+          "name": "a writes a journal entry alone and still has it after a reload",
+          "ms": 326
+        },
+        {
+          "name": "both join a room by its link; journal entries go both ways",
+          "ms": 1959
+        },
+        {
+          "name": "a photo of each reaches the other with the same bytes",
+          "ms": 1240
+        },
+        {
+          "name": "each gets the other's AI model through the AI Network room",
+          "ms": 0
+        },
+        {
+          "name": "the node ids are the expected ones",
+          "ms": 14
+        },
+        {
+          "name": "b reloads and joins again: entries, photos, AI model, same node id",
+          "ms": 9550
+        },
+        {
+          "name": "a reloads and joins again: entries, photos, AI model, same node id",
+          "ms": 9192
+        },
+        {
+          "name": "a leaves the travel room only: b is alone there, and still gets a's AI model after a reload",
+          "ms": 9168
+        },
+        {
+          "name": "both enter the room again, a without a reload; entries go both ways",
+          "ms": 1749
+        },
+        {
+          "name": "a gets the new build on the same origin: own and shared data and the node id stay",
+          "ms": 9591
+        },
+        {
+          "name": "a gets the old build on the same origin: own and shared data and the node id stay",
+          "ms": 9385
+        }
+      ],
+      "relayEvents": 456,
+      "refused": []
+    },
+    {
+      "ok": true,
+      "pair": "old-new",
+      "sharedId": true,
+      "chromium": "159.0.8154.6",
+      "steps": [
+        {
+          "name": "another app's shared id is on both devices",
+          "ms": 129
+        },
+        {
+          "name": "a writes a journal entry alone and still has it after a reload",
+          "ms": 318
+        },
+        {
+          "name": "both join a room by its link; journal entries go both ways",
+          "ms": 1968
+        },
+        {
+          "name": "a photo of each reaches the other with the same bytes",
+          "ms": 936
+        },
+        {
+          "name": "each gets the other's AI model through the AI Network room",
+          "ms": 1
+        },
+        {
+          "name": "the node ids are the expected ones",
+          "ms": 14
+        },
+        {
+          "name": "b reloads and joins again: entries, photos, AI model, same node id",
+          "ms": 9801
+        },
+        {
+          "name": "a reloads and joins again: entries, photos, AI model, same node id",
+          "ms": 9019
+        },
+        {
+          "name": "a leaves the travel room only: b is alone there, and still gets a's AI model after a reload",
+          "ms": 9190
+        },
+        {
+          "name": "both enter the room again, a without a reload; entries go both ways",
+          "ms": 1349
+        },
+        {
+          "name": "a gets the new build on the same origin: own and shared data and the node id stay",
+          "ms": 9469
+        },
+        {
+          "name": "a gets the old build on the same origin: own and shared data and the node id stay",
+          "ms": 9815
+        }
+      ],
+      "relayEvents": 450,
+      "refused": []
+    },
+    {
+      "ok": true,
+      "pair": "new-new",
+      "sharedId": true,
+      "chromium": "159.0.8154.6",
+      "steps": [
+        {
+          "name": "another app's shared id is on both devices",
+          "ms": 124
+        },
+        {
+          "name": "a writes a journal entry alone and still has it after a reload",
+          "ms": 451
+        },
+        {
+          "name": "both join a room by its link; journal entries go both ways",
+          "ms": 1673
+        },
+        {
+          "name": "a photo of each reaches the other with the same bytes",
+          "ms": 1041
+        },
+        {
+          "name": "each gets the other's AI model through the AI Network room",
+          "ms": 1
+        },
+        {
+          "name": "the node ids are the expected ones",
+          "ms": 18
+        },
+        {
+          "name": "b reloads and joins again: entries, photos, AI model, same node id",
+          "ms": 9806
+        },
+        {
+          "name": "a reloads and joins again: entries, photos, AI model, same node id",
+          "ms": 9025
+        },
+        {
+          "name": "a leaves the travel room only: b is alone there, and still gets a's AI model after a reload",
+          "ms": 9177
+        },
+        {
+          "name": "both enter the room again, a without a reload; entries go both ways",
+          "ms": 1244
+        },
+        {
+          "name": "a gets the new build on the same origin: own and shared data and the node id stay",
+          "ms": 9611
+        },
+        {
+          "name": "a gets the old build on the same origin: own and shared data and the node id stay",
+          "ms": 9888
+        }
+      ],
+      "relayEvents": 459,
+      "refused": []
+    },
+    {
+      "ok": true,
+      "pair": "new-new",
+      "sharedId": false,
+      "chromium": "159.0.8154.6",
+      "steps": [
+        {
+          "name": "a writes a journal entry alone and still has it after a reload",
+          "ms": 374
+        },
+        {
+          "name": "both join a room by its link; journal entries go both ways",
+          "ms": 1491
+        },
+        {
+          "name": "a photo of each reaches the other with the same bytes",
+          "ms": 344
+        },
+        {
+          "name": "each gets the other's AI model through the AI Network room",
+          "ms": 2
+        },
+        {
+          "name": "the node ids are the expected ones",
+          "ms": 6
+        },
+        {
+          "name": "b reloads and joins again: entries, photos, AI model, same node id",
+          "ms": 9559
+        },
+        {
+          "name": "a reloads and joins again: entries, photos, AI model, same node id",
+          "ms": 9930
+        },
+        {
+          "name": "a leaves the travel room only: b is alone there, and still gets a's AI model after a reload",
+          "ms": 9226
+        },
+        {
+          "name": "both enter the room again, a without a reload; entries go both ways",
+          "ms": 1170
+        },
+        {
+          "name": "a gets the new build on the same origin: own and shared data and the node id stay",
+          "ms": 9351
+        },
+        {
+          "name": "a gets the old build on the same origin: own and shared data and the node id stay",
+          "ms": 9616
+        }
+      ],
+      "relayEvents": 486,
+      "refused": []
+    }
+  ]
+}
