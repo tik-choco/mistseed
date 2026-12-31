@@ -70,6 +70,7 @@ Not counted:
 | Repository | Reason |
 | --- | --- |
 | tc-papers, tc-pdf-viewer | They depend on mistseed but are to be retired. Left out by decision, not checked, and in neither number |
+| tc-space | Its move is ready and checked as a patch ([interop/tc-space](../interop/tc-space/README.md)), but is not in its `develop` yet |
 | tc-translate | **Not passed, because it no longer uses mistseed.** Its move (`05d3e854794f`) was undone by `b45a17495e781275166f9e5a019631ab3ef13de3`, a commit about the deploy workflow that was the head of `develop` on 2026-12-29. Earlier checks of the move do not count for the current head |
 | mistsign, mistvault | Libraries; mistvault uses mistseed only in its interop tests |
 | mistseed | This repository |

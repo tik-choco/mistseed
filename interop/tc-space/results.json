@@ -1,0 +1,550 @@
+{
+  "ok": true,
+  "commit": "092b696fd82dc7d38ccf8f709ab9c63c582f1e26",
+  "checkedAt": "2026-12-31T14:52:27.114Z",
+  "node": "v22.22.1",
+  "sha256": {
+    "move.patch": "76465943acd99f71636a5c5ce724155b292b780b1daf9d3970e6c9d1444eeb19",
+    "browser.mjs": "7ec5ee7185ee196d0d2d09a15775fe212a90531bafa1a063628f1f5fbbbed841",
+    "run.mjs": "f8e1c7bc94d47c23fa251baab2bb2a4ba7ef1d15801d89d48488c07fac9d1cf7"
+  },
+  "oneCopyOfEachLibrary": true,
+  "everyoneReachedInMixedRooms": true,
+  "noVoiceAcrossRooms": true,
+  "commands": [
+    {
+      "build": "",
+      "command": "git clone --quiet https://github.com/tik-choco/tc-space.git <work>/old",
+      "code": 0
+    },
+    {
+      "build": "old",
+      "command": "git checkout --quiet --detach 092b696fd82dc7d38ccf8f709ab9c63c582f1e26",
+      "code": 0
+    },
+    {
+      "build": "",
+      "command": "git clone --quiet <work>/old <work>/new",
+      "code": 0
+    },
+    {
+      "build": "new",
+      "command": "git apply move.patch",
+      "code": 0
+    },
+    {
+      "build": "old",
+      "command": "npx --yes npm@11 ci --strict-peer-deps --no-audit --no-fund",
+      "code": 0
+    },
+    {
+      "build": "new",
+      "command": "npx --yes npm@11 ci --strict-peer-deps --no-audit --no-fund",
+      "code": 0
+    },
+    {
+      "build": "old",
+      "command": "npm run build",
+      "code": 0
+    },
+    {
+      "build": "new",
+      "command": "npm run build",
+      "code": 0
+    },
+    {
+      "build": "new",
+      "command": "npx --yes npm@11 ls @tik-choco/mistlib @tik-choco/mistlib-web",
+      "code": 0
+    },
+    {
+      "build": "new",
+      "command": "npm test",
+      "code": 0,
+      "tests": "1506 passed (1506)"
+    },
+    {
+      "build": "new",
+      "command": "node scripts/e2e-room-reach.mjs --build old=<work>/old/dist --build new=<work>/new/dist --apart new",
+      "code": 0,
+      "measured": [
+        {
+          "apart": "new",
+          "rooms": "P0+P1 | P2",
+          "people": [
+            {
+              "who": "P0",
+              "heard": [
+                "P1"
+              ],
+              "voiceBytesReceived": 78135,
+              "voiceBytesSent": 81378,
+              "lobbyLinks": 1
+            },
+            {
+              "who": "P1",
+              "heard": [
+                "P0"
+              ],
+              "voiceBytesReceived": 79101,
+              "voiceBytesSent": 78236,
+              "lobbyLinks": 1
+            },
+            {
+              "who": "P2",
+              "heard": [],
+              "voiceBytesReceived": 0,
+              "voiceBytesSent": 0,
+              "lobbyLinks": 2
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "build": "new",
+      "command": "node scripts/e2e-realspace.mjs",
+      "code": 0,
+      "measured": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "build": "new",
+      "command": "node scripts/e2e-room-reach.mjs --build old=<work>/old/dist --build new=<work>/new/dist --room old,new --rounds 1",
+      "code": 0,
+      "measured": [
+        {
+          "room": "old,new",
+          "run": 1,
+          "stage": "gathered",
+          "others": 1,
+          "linked": {
+            "ok": 2,
+            "of": 2,
+            "median": 2.1,
+            "last": 2.1
+          },
+          "seen": {
+            "ok": 2,
+            "of": 2,
+            "median": 1.5,
+            "last": 1.5
+          },
+          "heard": {
+            "ok": 2,
+            "of": 2,
+            "median": 2.9,
+            "last": 2.9
+          },
+          "later": {
+            "of": 2,
+            "linked": 2,
+            "seen": 2,
+            "heard": 2,
+            "heardWithoutLink": 0,
+            "linkedNotHeard": 0,
+            "cpu": 55,
+            "worstLagMs": 13
+          }
+        },
+        {
+          "room": "old,new",
+          "run": 1,
+          "stage": "reload",
+          "round": 1,
+          "others": 1,
+          "toMover": {
+            "linked": {
+              "ok": 1,
+              "of": 1,
+              "median": 1.3,
+              "last": 1.3
+            },
+            "seen": {
+              "ok": 1,
+              "of": 1,
+              "median": 0.5,
+              "last": 0.5
+            },
+            "heard": {
+              "ok": 1,
+              "of": 1,
+              "median": 1,
+              "last": 1
+            }
+          },
+          "toOthers": {
+            "linked": {
+              "ok": 1,
+              "of": 1,
+              "median": 0.8,
+              "last": 0.8
+            },
+            "seen": {
+              "ok": 1,
+              "of": 1,
+              "median": 0.5,
+              "last": 0.5
+            },
+            "heard": {
+              "ok": 1,
+              "of": 1,
+              "median": 1,
+              "last": 1
+            }
+          },
+          "cpu": 24,
+          "later": {
+            "of": 2,
+            "linked": 2,
+            "seen": 2,
+            "heard": 2,
+            "heardWithoutLink": 0,
+            "linkedNotHeard": 0,
+            "cpu": 16,
+            "worstLagMs": 6
+          },
+          "teardowns": 2
+        }
+      ]
+    },
+    {
+      "build": "new",
+      "command": "node scripts/e2e-room-reach.mjs --build old=<work>/old/dist --build new=<work>/new/dist --room new,old,new --rounds 1",
+      "code": 0,
+      "measured": [
+        {
+          "room": "new,old,new",
+          "run": 1,
+          "stage": "gathered",
+          "others": 2,
+          "linked": {
+            "ok": 6,
+            "of": 6,
+            "median": 2.4,
+            "last": 3.2
+          },
+          "seen": {
+            "ok": 6,
+            "of": 6,
+            "median": 2.4,
+            "last": 2.7
+          },
+          "heard": {
+            "ok": 6,
+            "of": 6,
+            "median": 3.7,
+            "last": 12.7
+          },
+          "later": {
+            "of": 6,
+            "linked": 6,
+            "seen": 6,
+            "heard": 6,
+            "heardWithoutLink": 0,
+            "linkedNotHeard": 0,
+            "cpu": 34,
+            "worstLagMs": 9
+          }
+        },
+        {
+          "room": "new,old,new",
+          "run": 1,
+          "stage": "reload",
+          "round": 1,
+          "others": 2,
+          "toMover": {
+            "linked": {
+              "ok": 2,
+              "of": 2,
+              "median": 1.3,
+              "last": 1.3
+            },
+            "seen": {
+              "ok": 2,
+              "of": 2,
+              "median": 0.5,
+              "last": 0.5
+            },
+            "heard": {
+              "ok": 2,
+              "of": 2,
+              "median": 1.8,
+              "last": 1.8
+            }
+          },
+          "toOthers": {
+            "linked": {
+              "ok": 2,
+              "of": 2,
+              "median": 1.3,
+              "last": 1.3
+            },
+            "seen": {
+              "ok": 2,
+              "of": 2,
+              "median": 0.5,
+              "last": 0.5
+            },
+            "heard": {
+              "ok": 2,
+              "of": 2,
+              "median": 2,
+              "last": 2
+            }
+          },
+          "cpu": 22,
+          "later": {
+            "of": 6,
+            "linked": 6,
+            "seen": 6,
+            "heard": 6,
+            "heardWithoutLink": 0,
+            "linkedNotHeard": 0,
+            "cpu": 9,
+            "worstLagMs": 7
+          },
+          "teardowns": 4
+        }
+      ]
+    },
+    {
+      "build": "new",
+      "command": "node scripts/e2e-voice-leave.mjs --check",
+      "code": 0,
+      "measured": [
+        {
+          "run": 1,
+          "step": "together",
+          "bothHeardMs": 4243
+        },
+        {
+          "run": 1,
+          "step": "apart",
+          "lobbyLinks": [
+            1,
+            1,
+            2
+          ],
+          "heardAcross": 0,
+          "aloneSent": 0,
+          "aloneReceived": 0
+        },
+        {
+          "run": 1,
+          "step": "left",
+          "sentMs": 62,
+          "receivedMs": 52,
+          "playedMs": 1,
+          "playedByStayedMs": 10
+        },
+        {
+          "run": 1,
+          "step": "came back",
+          "bothHeardMs": 2158
+        },
+        {
+          "run": 1,
+          "step": "moved",
+          "bothHeardInNewRoomMs": 1257,
+          "sentMs": 24,
+          "playedMs": 0,
+          "playedByStayedMs": 0,
+          "heardAcross": 0
+        },
+        {
+          "run": 1,
+          "step": "moved back",
+          "bothHeardMs": 942
+        },
+        {
+          "run": 1,
+          "step": "cut off",
+          "sentMs": 6666,
+          "playedByStayedMs": 166
+        },
+        {
+          "run": 1,
+          "step": "connection back",
+          "bothHeardMs": 1020
+        }
+      ]
+    }
+  ],
+  "checks": [
+    {
+      "ok": true,
+      "pair": "old-old",
+      "chromium": "159.0.8154.6",
+      "steps": [
+        {
+          "name": "both enter a room; positions and chat go both ways",
+          "ms": 2827
+        },
+        {
+          "name": "a uses b's voice through the AI Network room",
+          "ms": 104,
+          "note": "40000 bytes"
+        },
+        {
+          "name": "a leaves for real-space mode, which takes a's node off the network",
+          "ms": 3966
+        },
+        {
+          "name": "a comes back and enters again: positions, chat and voice, with the same id",
+          "ms": 2522,
+          "note": "40000 bytes"
+        },
+        {
+          "name": "a opens real-space mode while the engine is still starting",
+          "ms": 6627,
+          "note": "40000 bytes"
+        },
+        {
+          "name": "each reloads and returns to the room; positions, chat and voice again",
+          "ms": 3888,
+          "note": "ms: b in the room 658, met 2135, a in the room 2635, met 3793, spoken 3886"
+        },
+        {
+          "name": "a's build is replaced on the same origin; the tab keeps its node id",
+          "ms": 1369
+        }
+      ],
+      "relayEvents": 912,
+      "refused": []
+    },
+    {
+      "ok": true,
+      "pair": "new-old",
+      "chromium": "159.0.8154.6",
+      "steps": [
+        {
+          "name": "both enter a room; positions and chat go both ways",
+          "ms": 3264
+        },
+        {
+          "name": "a uses b's voice through the AI Network room",
+          "ms": 109,
+          "note": "40000 bytes"
+        },
+        {
+          "name": "a leaves for real-space mode, which takes a's node off the network",
+          "ms": 4099
+        },
+        {
+          "name": "a comes back and enters again: positions, chat and voice, with the same id",
+          "ms": 2189,
+          "note": "40000 bytes"
+        },
+        {
+          "name": "a opens real-space mode while the engine is still starting",
+          "ms": 6392,
+          "note": "40000 bytes"
+        },
+        {
+          "name": "each reloads and returns to the room; positions, chat and voice again",
+          "ms": 3756,
+          "note": "ms: b in the room 495, met 2128, a in the room 2636, met 3703, spoken 3756"
+        },
+        {
+          "name": "a's build is replaced on the same origin; the tab keeps its node id",
+          "ms": 1345
+        }
+      ],
+      "relayEvents": 909,
+      "refused": []
+    },
+    {
+      "ok": true,
+      "pair": "old-new",
+      "chromium": "159.0.8154.6",
+      "steps": [
+        {
+          "name": "both enter a room; positions and chat go both ways",
+          "ms": 3178
+        },
+        {
+          "name": "a uses b's voice through the AI Network room",
+          "ms": 84,
+          "note": "40000 bytes"
+        },
+        {
+          "name": "a leaves for real-space mode, which takes a's node off the network",
+          "ms": 4180
+        },
+        {
+          "name": "a comes back and enters again: positions, chat and voice, with the same id",
+          "ms": 2484,
+          "note": "40000 bytes"
+        },
+        {
+          "name": "a opens real-space mode while the engine is still starting",
+          "ms": 6663,
+          "note": "40000 bytes"
+        },
+        {
+          "name": "each reloads and returns to the room; positions, chat and voice again",
+          "ms": 4159,
+          "note": "ms: b in the room 1190, met 2263, a in the room 3070, met 4106, spoken 4159"
+        },
+        {
+          "name": "a's build is replaced on the same origin; the tab keeps its node id",
+          "ms": 1163
+        }
+      ],
+      "relayEvents": 813,
+      "refused": []
+    },
+    {
+      "ok": true,
+      "pair": "new-new",
+      "chromium": "159.0.8154.6",
+      "steps": [
+        {
+          "name": "both enter a room; positions and chat go both ways",
+          "ms": 3292
+        },
+        {
+          "name": "a uses b's voice through the AI Network room",
+          "ms": 59,
+          "note": "40000 bytes"
+        },
+        {
+          "name": "a leaves for real-space mode, which takes a's node off the network",
+          "ms": 4045
+        },
+        {
+          "name": "a comes back and enters again: positions, chat and voice, with the same id",
+          "ms": 2266,
+          "note": "40000 bytes"
+        },
+        {
+          "name": "a opens real-space mode while the engine is still starting",
+          "ms": 6491,
+          "note": "40000 bytes"
+        },
+        {
+          "name": "each reloads and returns to the room; positions, chat and voice again",
+          "ms": 3957,
+          "note": "ms: b in the room 605, met 2074, a in the room 2683, met 3907, spoken 3957"
+        },
+        {
+          "name": "a's build is replaced on the same origin; the tab keeps its node id",
+          "ms": 1341
+        }
+      ],
+      "relayEvents": 975,
+      "refused": []
+    }
+  ]
+}
