@@ -1,0 +1,235 @@
+diff --git a/src/hooks/__tests__/useCollabTyping.test.ts b/src/hooks/__tests__/useCollabTyping.test.ts
+new file mode 100644
+index 0000000..a75683f
+--- /dev/null
++++ b/src/hooks/__tests__/useCollabTyping.test.ts
+@@ -0,0 +1,145 @@
++import { h, render } from "preact";
++import { useState } from "preact/hooks";
++import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
++import type { MistNodeLike } from "@tik-choco/mistai";
++
++// Real Preact timing matters here: effects wait for a paint, but a new render
++// first runs those still waiting, after the next keystroke has set its state.
++const nodes = vi.hoisted(() => new Map<string, unknown>());
++vi.mock("../../lib/folderSync", () => ({
++  folderSync: {
++    prioritize: () => {}, livePeers: () => ["peer"], status: () => "connected",
++    documentNode: (noteId: string) => nodes.get(noteId),
++  },
++}));
++vi.mock("../../lib/mistNode", () => ({ currentNodeId: () => "me", createSharedMistNode: vi.fn() }));
++
++import { CollabSession } from "../../lib/collab";
++import { joinBlocks } from "../../lib/blocks";
++import { useCollab } from "../useCollab";
++
++const EVENT_RAW = 0;
++type Handler = Parameters<MistNodeLike["onEvent"]>[0];
++
++/** The two ends of one note's room. Messages arrive as tasks of their own. */
++function connect(noteId: string): MistNodeLike {
++  const handlers: Record<string, Handler | undefined> = {};
++  const end = (me: string, other: string) => ({
++    onEvent: (handler: Handler) => { handlers[me] = handler; },
++    joinRoom: async () => {},
++    leaveRoom: () => { delete handlers[me]; },
++    sendMessage: (_to: string | null, payload: Uint8Array) => {
++      setTimeout(() => handlers[other]?.(EVENT_RAW, me, payload), 0);
++    },
++  }) as unknown as MistNodeLike;
++  nodes.set(noteId, end("me", "peer"));
++  return end("peer", "me");
++}
++
++interface Note { noteId: string; title: string; blocks: string[]; active: number | null }
++let screen: Note & { content: string; set(note: Partial<Note>): void };
++
++function Editor({ initial }: { initial: Note }) {
++  const [noteId, setNoteId] = useState(initial.noteId);
++  const [title, setTitle] = useState(initial.title);
++  const [content, setContent] = useState(joinBlocks(initial.blocks));
++  const [blocks, setBlocks] = useState(initial.blocks);
++  const [active, setActive] = useState(initial.active);
++  useCollab({
++    noteId, folderRoomId: "room", title, blocksSnapshot: blocks, activeBlockIndex: active,
++    setTitle, setContent, setBlocksSnapshot: setBlocks,
++  });
++  screen = {
++    noteId, title, blocks, active, content,
++    set(next) {
++      if (next.noteId !== undefined) setNoteId(next.noteId);
++      if (next.title !== undefined) setTitle(next.title);
++      if (next.active !== undefined) setActive(next.active);
++      if (next.blocks) { setBlocks(next.blocks); setContent(joinBlocks(next.blocks)); }
++    },
++  };
++  return null;
++}
++
++const root = { nodeType: 1, childNodes: [], firstChild: null } as unknown as Element;
++const task = () => new Promise<void>((resolve) => setImmediate(resolve));
++const settle = () => new Promise((resolve) => setTimeout(resolve, 120));
++const peers: CollabSession[] = [];
++const textOf = (session: CollabSession) => session.order.toArray().map((id) => session.blockContents.get(id));
++
++async function openWithPeer(note: Note) {
++  const peer = new CollabSession({ name: "Peer", color: "#888" }, {}, {
++    ensure: async () => connect(note.noteId), currentId: () => "peer",
++  });
++  peers.push(peer);
++  await peer.join("room");
++  peer.seed(note.noteId, note.title, note.blocks);
++  render(h(Editor, { initial: note }), root);
++  await settle();
++  return peer;
++}
++
++/** One key: the active block gets the character, as in LivePreviewEditor. */
++async function key(character: string) {
++  const blocks = screen.blocks.slice();
++  blocks[screen.active!] += character;
++  screen.set({ blocks });
++  await task();
++}
++
++describe("typing while a peer has the note open", () => {
++  beforeEach(() => {
++    vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
++    vi.stubGlobal("document", {}); // render() only compares its root with it
++    vi.spyOn(console, "debug").mockImplementation(() => {});
++  });
++  afterEach(() => {
++    render(null, root);
++    for (const peer of peers.splice(0)) peer.destroy();
++    vi.restoreAllMocks();
++    vi.unstubAllGlobals();
++  });
++
++  it("keeps every key that comes before the next paint, on both sides", async () => {
++    const peer = await openWithPeer({ noteId: "keys", title: "Title", blocks: ["first", ""], active: 1 });
++    for (const character of "abcdefgh") await key(character);
++    expect(screen.blocks).toEqual(["first", "abcdefgh"]);
++    await settle();
++    expect(screen.blocks).toEqual(["first", "abcdefgh"]);
++    expect(screen.content).toBe("first\n\nabcdefgh");
++    expect(textOf(peer)).toEqual(["first", "abcdefgh"]);
++  });
++
++  it("keeps keys that directly follow a split", async () => {
++    const peer = await openWithPeer({ noteId: "split", title: "Title", blocks: ["one"], active: 0 });
++    await key("!");
++    screen.set({ blocks: ["one!", ""], active: 1 });
++    await task();
++    for (const character of "two") await key(character);
++    await settle();
++    expect(screen.blocks).toEqual(["one!", "two"]);
++    expect(textOf(peer)).toEqual(["one!", "two"]);
++  });
++
++  it("keeps the keys, and the peer's text, when the peer edits another block meanwhile", async () => {
++    const peer = await openWithPeer({ noteId: "both", title: "Title", blocks: ["theirs", ""], active: 1 });
++    const id = peer.order.get(0);
++    for (const character of "mine") {
++      await key(character);
++      peer.transact(() => peer.blockContents.set(id, peer.blockContents.get(id) + "+"));
++    }
++    await settle();
++    expect(screen.blocks).toEqual(["theirs++++", "mine"]);
++    expect(textOf(peer)).toEqual(["theirs++++", "mine"]);
++  });
++
++  it("does not write the next note into the document of the one just left", async () => {
++    const peer = await openWithPeer({ noteId: "left", title: "Left", blocks: ["left"], active: 0 });
++    connect("next");
++    screen.set({ noteId: "next", title: "Next", blocks: ["next"], active: null });
++    await settle();
++    expect(textOf(peer)).toEqual(["left"]);
++    expect(peer.meta.get("title")).toBe("Left");
++    expect(screen.blocks).toEqual(["next"]);
++  });
++});
+diff --git a/src/hooks/useCollab.ts b/src/hooks/useCollab.ts
+index b4264b8..0cfe6af 100644
+--- a/src/hooks/useCollab.ts
++++ b/src/hooks/useCollab.ts
+@@ -1,4 +1,4 @@
+-import { useEffect, useRef, useState } from "preact/hooks";
++import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+ import {
+   CollabSession,
+   clampUserName,
+@@ -170,10 +170,15 @@ export function useCollab(params: UseCollabParams) {
+   const latest = useRef(params);
+   latest.current = params;
+   const current = useRef<CollabSession | null>(null);
++  /** The note and room `current` belongs to. */
++  const currentKey = useRef<string | null>(null);
++  const writing = useRef(false);
+   const applied = useRef<{ blocks: string[]; title: string } | null>(null);
+   const online = !!folderRoomId && folderSync.livePeers(folderRoomId).length > 0;
+   const joined = folderRoomId && folderSync.status(folderRoomId) === "connected";
+ 
++  const sessionKey = JSON.stringify([folderRoomId, noteId]);
++
+   useEffect(() => {
+     folderSync.prioritize(folderRoomId);
+     setPeers([]);
+@@ -187,6 +192,8 @@ export function useCollab(params: UseCollabParams) {
+       onStatusChange: setStatus,
+       onPeersChange: setPeers,
+       onDocChange: () => {
++        // Our own write came from the screen; it has nothing to bring back.
++        if (writing.current) return;
+         const p = latest.current;
+         if (current.current !== session || p.noteId !== noteId || p.folderRoomId !== folderRoomId || !session.order.length) return;
+         if (baseline) {
+@@ -210,6 +217,7 @@ export function useCollab(params: UseCollabParams) {
+       },
+     }, { ensure: async () => folderSync.documentNode(noteId), currentId: currentNodeId });
+     current.current = session;
++    currentKey.current = sessionKey;
+     void session.join(folderRoomId).then(() => {
+       if (current.current !== session) return;
+       // Prefer an existing live document. Simultaneous first openers elect
+@@ -229,20 +237,28 @@ export function useCollab(params: UseCollabParams) {
+     return () => {
+       clearTimeout(timer);
+       current.current = null;
++      currentKey.current = null;
+       session.destroy();
+       applied.current = null;
+     };
+   }, [folderRoomId, noteId, online, joined]);
+ 
+-  useEffect(() => {
++  // A layout effect, so that every render is in the document before the next
++  // key or message is handled. A plain effect waits for a paint, or for the
++  // next render: it then wrote text that was one key old, and that text came
++  // back through onDocChange over the newer key.
++  useLayoutEffect(() => {
+     if (applied.current?.blocks === blocksSnapshot && applied.current.title === title) return;
+     const { diff } = planBlockIds(plan.current, ids.current, values.current, blocksSnapshot, () => crypto.randomUUID());
+     plan.current = null;
+     ids.current = diff.ids;
+     values.current = blocksSnapshot;
+     const session = current.current;
+-    if (!session?.order.length) return;
+-    session.transact(() => {
++    // Right after a switch, the session of the previous note is still there:
++    // it is closed by the effect above, which runs later than this one.
++    if (!session?.order.length || currentKey.current !== sessionKey) return;
++    writing.current = true;
++    try { session.transact(() => {
+       diff.removedIds.forEach(id => session.blockContents.delete(id));
+       diff.contentWrites.forEach(({ id, value }) => session.blockContents.set(id, value));
+       for (const op of diff.orderOps) {
+@@ -250,7 +266,7 @@ export function useCollab(params: UseCollabParams) {
+         else session.order.insert(op.index, op.ids);
+       }
+       session.meta.set("title", title);
+-    });
++    }); } finally { writing.current = false; }
+   }, [blocksSnapshot, title]);
+ 
+   useEffect(() => { current.current?.setLocalActiveBlock(activeBlockIndex); }, [activeBlockIndex, online]);

@@ -46,4 +46,36 @@ Weekly ids are covered by the patch's unit tests only. The relays are stand-ins 
 [room check](../../docs/room-check.md). Public relays, the vault, AI rooms, agent tools and other browsers are not covered.
 
 The check types with 40 ms between keys. Keys sent without any pause can lose their last characters while a peer is in the
-note. The old build does this too, so the move does not cause it.
+note. The old build does this too, so the move does not cause it. The next section has the cause and the fix.
+
+## Lost characters while a peer has the note open
+
+At `1054375f4eff`, tc-note loses text that is entered faster than the screen is painted. `useCollab` wrote each render to the
+shared document in a plain effect. Preact runs a waiting effect at the start of the next render, when the next key has already
+set its state. The effect wrote text that was one key old, `onDocChange` ran at once for that same write, and the old text
+replaced the newer key.
+
+[typing.patch](typing.patch) applies to `1054375f4eff`. It writes in a layout effect, does not bring the app's own writes back
+to the screen, and does not write to the session of a note that was just left. Its unit tests use Preact's own timing.
+
+```sh
+node interop/tc-note/typing.mjs <tc-note dist> [rounds]   # after npm run build here; at most about a minute
+```
+
+[typing.mjs](typing.mjs) enters text from both browsers in turn and requires both to show all of it. Results on 2026-12-31:
+
+| Input | Lost before the fix | Lost with the fix |
+| --- | --- | --- |
+| Keys without pauses | 3 of 4 | 0 of 6 |
+| Keys without pauses, then blur | 2 of 4 | 0 of 6 |
+| Inserted text in quick pieces | 4 of 4 | 0 of 6 |
+| One paste | 4 of 4 (missing in the peer) | 0 of 6 |
+| Keys, a paste, then keys | 4 of 4 | 0 of 6 |
+| A paste of several blocks, then keys | 4 of 4 | 0 of 6 |
+| Enter between keys | 4 of 4 | 0 of 6 |
+| One conversion (IME) | 4 of 4 | 0 of 6 |
+| Conversions one after another | 4 of 4 | 0 of 6 |
+| Keys in both browsers at once | 3 of 3 | 0 of 3 |
+
+The pastes are synthetic paste events and the conversions use Chromium's `Input.imeSetComposition`; no real clipboard or
+input method was used. Only Chromium was tried.
