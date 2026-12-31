@@ -1,0 +1,89 @@
+# Deleting the blocks of the shared record
+
+Earlier versions of the apps stored the shared identity record, which holds the private key, as mistlib blocks: a chunk with the
+content and a manifest that lists it. Peers that know the CID can fetch them, so the app that starts first moves the record to the
+key-value store and deletes the blocks.
+
+Equal content has the same chunk on the whole origin, whoever stored it. If the user saved a copy of the record as a file, both have one
+chunk, and deleting it breaks the file. So the first app must check everything on the origin, not only its own data.
+
+## Conditions
+
+The blocks may be deleted only when all of these hold. They apply to every app, in whatever order the apps start.
+`deleteRecordBlocks` in [src/local-blocks.ts](../src/local-blocks.ts) checks 2 to 6; its caller `nodeStorageBackend` checks 1.
+
+1. The chunk is a valid identity record. A valid record can be read back from the key-value entry `tc-shared-did-identity-v1`, and
+   `tc-shared-did-identity-cid-v1` points to that entry.
+2. The record's manifest has the name `tc-shared` or `did-identity.json`, the only names that the apps used.
+3. Every other manifest that lists the chunk is, byte for byte, the manifest of the same record under one of these two names, and was
+   stored at least 10 seconds ago. These copies are deleted too.
+4. Neither the CID of the chunk nor that of any manifest to be deleted appears in
+   - a **pin**, except the pin of the record's own manifest, because older versions of tc-storage pinned every record they shared;
+   - **localStorage**, in a key or a value, except mistseed's list `tc-shared-did-identity-old-cids-v1`;
+   - another **key-value entry**, in its name or value;
+   - **IndexedDB**, in a key, a value, bytes or a Blob of any database;
+   - the **content of any other block**, including a CID that is cut where a file continues in its next chunk.
+5. All of this could be read. Whatever cannot be read counts as a reference.
+6. The manifests, pins, localStorage and key-value entries are checked again right before the deletion, because apps store things without a lock.
+
+The chunk goes first, since the manifests give nothing away without it, and the record's own manifest last, since it leads to the rest
+when the deletion is cut off.
+
+If a condition does not hold, **every block stays**, and only the pointer changes. The DID stays the same. mistseed keeps the CID in its list and
+checks again on the next `nodeStorageBackend()`, so the blocks go once nothing needs them any more.
+
+## What stays open
+
+- **Kept blocks still contain the key, and a peer that knows the CID can fetch it.** Losing a user's file cannot be undone, so the file comes first.
+- After old versions of both tc-storage and another app, a pinned `did-identity.json` and a `tc-shared` may list the same chunk. When the pointer names `tc-shared`, the
+  other pin counts, and the key stays. A pin says nothing about who set it. mistseed up to 0.4.4 deleted these blocks. Removing them safely
+  is left to tc-chat, which needs its own narrower conditions.
+- tc-chat (`b3db0b3`) counts mistseed's list as a reference, so it keeps blocks whose CID is in it. It should leave this key out, as condition 4 does.
+- References that are encrypted, compressed or not written as the usual text cannot be seen, nor can those in sessionStorage, Cache Storage or files that an app itself
+  keeps in the origin private file system.
+- Another app may still store a reference between the last check and the deletion.
+- The key of another DID that an old app published is not copied before its blocks are deleted, as before. tc-chat copies it.
+
+The check reads every block, once per record: 2.9 s with 5,000 chunks of 160 kB in Chromium, and no time when there is no old record.
+It is repeated on each start while only the content of another block refers to the record. An app that stops waiting after 5 seconds, as tc-lingo and tc-books do,
+must not treat that as a failed deletion and set the pointer back while the check is still running.
+
+## Apps
+
+Checked on 2026-12-31 by running each app's own code at the head of `develop`, with the app as the first to start.
+
+| App | Commit | Deletes blocks that other data needs | Needed |
+| --- | --- | --- | --- |
+| tc-chat | `b3db0b3` | No | Nothing for this fault. See the note on mistseed's list above |
+| mistseed | `5e467c4` | **Yes** | Fixed here. Apps that call `nodeStorageBackend()` get it with the next release |
+| tc-storage | `e87dc98` | **Yes** | The conditions in `deleteLocalFile`, `src/storage/localBlocks.ts`. It deletes before it changes the pointer, so the pointer to this record must not count as a reference, or has to change first |
+| tc-vrm-viewer | `fdb922d` | **Yes** | The conditions in `deleteLocalFile`, `src/profile/localBlocks.ts` |
+| tc-lingo | `47ec1a1` | **Yes** | The conditions in `deleteLocalFile`, `src/lib/did/localBlocks.ts`, and the 5-second limit |
+| tc-books | `e51835e` | **Yes** | The conditions in `deleteLocalFile`, `src/lib/localBlocks.ts`, and the 5-second limit |
+| tc-music | `3d1a94c` | **Yes** | The conditions in `remove`, `src/shared-record.ts` |
+
+"Yes" means all six references of the check: a file with the same content, the pin of another copy, IndexedDB, a key-value entry, localStorage and the content of
+another file. **As long as one of these apps is not fixed, the data is lost when that app starts first**, whatever the others do.
+When the record was stored under both names and nothing else needs it, the same apps delete the key but leave one manifest behind, which holds no key.
+
+tc-travel (`5ca6718`) only reads the shared record. This was read in its code, not run.
+
+## Run the check again
+
+```sh
+npm ci && npm run build
+npx playwright-core install --only-shell chromium   # once
+node interop/shared-blocks/run.mjs                  # about a minute; exit code 0 when every checked case passes
+```
+
+[run.mjs](../interop/shared-blocks/run.mjs) clones the apps at the commits above and builds a page for each that calls the app's own function for resolving the shared
+DID, with the app's own dependencies. In real Chromium it puts a made-up identity and made-up data on an empty origin, opens the apps one after another, and
+compares every block, key-value entry, localStorage entry and the test's database before and after. The network is cut off. It covers nine cases: six in which something else needs
+the blocks, and three in which they must go (the record alone, pinned by tc-storage, and stored under both names).
+
+- **present**: each app unchanged and alone. The table above comes from this part.
+- **checked**: the same apps with `deleteRecordBlocks` in place of their own deletion (tc-chat keeps its own), in all 24 orders of tc-storage, tc-vrm-viewer, tc-chat and mistseed,
+  and in three more that start with tc-lingo, tc-books and tc-music. All 243 cases passed: other data was never changed, and the blocks went when nothing needed them.
+
+This shows that the conditions are enough in every order, not that the apps already follow them. The last results are in
+[results.json](../interop/shared-blocks/results/results.json). `src/__tests__/identity.test.ts` has further references, such as bytes in IndexedDB, split CIDs and unreadable pins.

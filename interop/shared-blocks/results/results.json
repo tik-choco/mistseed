@@ -1,0 +1,147 @@
+{
+  "date": "2026-12-31T04:55:31.345Z",
+  "browser": "159.0.8154.6",
+  "commits": {
+    "tc-vrm-viewer": "fdb922ddb480f212cfdc49b3bd47ab5c3356c8b2",
+    "mistseed": "5e467c41c25a86d47620de2dd2cbffbc831fa5f9",
+    "tc-storage": "e87dc98926b7dd9dbf0327ce8326f3fb9cf3cee5",
+    "tc-chat": "b3db0b387c187dc16efc3f2ef16187ee5c7f5507",
+    "tc-books": "e51835e15564b7e531a48e6ad1888fecacb5ab30",
+    "tc-music": "3d1a94c76f62bffc38f36d36927f82b364f2872a",
+    "tc-lingo": "47ec1a167ea53c2069f7d789c7db1303dcb85bb9"
+  },
+  "expected": {
+    "alone": "deleted",
+    "own-pin": "deleted",
+    "copy": "deleted",
+    "file": "kept",
+    "pin": "kept",
+    "indexedDB": "kept",
+    "kv": "kept",
+    "localStorage": "kept",
+    "content": "kept"
+  },
+  "present": {
+    "tc-storage": {
+      "alone": "pass",
+      "own-pin": "pass",
+      "copy": "the key is gone, but a manifest of it is left",
+      "file": "blocks that other data needs were deleted; the file cannot be opened",
+      "pin": "blocks that other data needs were deleted; the file cannot be opened",
+      "indexedDB": "blocks that other data needs were deleted",
+      "kv": "blocks that other data needs were deleted",
+      "localStorage": "blocks that other data needs were deleted",
+      "content": "blocks that other data needs were deleted"
+    },
+    "tc-vrm-viewer": {
+      "alone": "pass",
+      "own-pin": "pass",
+      "copy": "the key is gone, but a manifest of it is left",
+      "file": "blocks that other data needs were deleted; the file cannot be opened",
+      "pin": "blocks that other data needs were deleted; the file cannot be opened",
+      "indexedDB": "blocks that other data needs were deleted",
+      "kv": "blocks that other data needs were deleted",
+      "localStorage": "blocks that other data needs were deleted",
+      "content": "blocks that other data needs were deleted"
+    },
+    "tc-chat": {
+      "alone": "pass",
+      "own-pin": "pass",
+      "copy": "pass",
+      "file": "pass",
+      "pin": "pass",
+      "indexedDB": "pass",
+      "kv": "pass",
+      "localStorage": "pass",
+      "content": "pass"
+    },
+    "mistseed": {
+      "alone": "pass",
+      "own-pin": "pass",
+      "copy": "the key is gone, but a manifest of it is left",
+      "file": "blocks that other data needs were deleted; the file cannot be opened",
+      "pin": "blocks that other data needs were deleted; the file cannot be opened",
+      "indexedDB": "blocks that other data needs were deleted",
+      "kv": "blocks that other data needs were deleted",
+      "localStorage": "blocks that other data needs were deleted",
+      "content": "blocks that other data needs were deleted"
+    },
+    "tc-lingo": {
+      "alone": "pass",
+      "own-pin": "pass",
+      "copy": "the key is gone, but a manifest of it is left",
+      "file": "blocks that other data needs were deleted; the file cannot be opened",
+      "pin": "blocks that other data needs were deleted; the file cannot be opened",
+      "indexedDB": "blocks that other data needs were deleted",
+      "kv": "blocks that other data needs were deleted",
+      "localStorage": "blocks that other data needs were deleted",
+      "content": "blocks that other data needs were deleted"
+    },
+    "tc-books": {
+      "alone": "pass",
+      "own-pin": "pass",
+      "copy": "the key is gone, but a manifest of it is left",
+      "file": "blocks that other data needs were deleted; the file cannot be opened",
+      "pin": "blocks that other data needs were deleted; the file cannot be opened",
+      "indexedDB": "blocks that other data needs were deleted",
+      "kv": "blocks that other data needs were deleted",
+      "localStorage": "blocks that other data needs were deleted",
+      "content": "blocks that other data needs were deleted"
+    },
+    "tc-music": {
+      "alone": "pass",
+      "own-pin": "pass",
+      "copy": "the key is gone, but a manifest of it is left",
+      "file": "blocks that other data needs were deleted; the file cannot be opened",
+      "pin": "blocks that other data needs were deleted; the file cannot be opened",
+      "indexedDB": "blocks that other data needs were deleted",
+      "kv": "blocks that other data needs were deleted",
+      "localStorage": "blocks that other data needs were deleted",
+      "content": "blocks that other data needs were deleted"
+    }
+  },
+  "checked": {
+    "orders": [
+      "tc-storage > tc-vrm-viewer > tc-chat > mistseed",
+      "tc-storage > tc-vrm-viewer > mistseed > tc-chat",
+      "tc-storage > tc-chat > tc-vrm-viewer > mistseed",
+      "tc-storage > tc-chat > mistseed > tc-vrm-viewer",
+      "tc-storage > mistseed > tc-vrm-viewer > tc-chat",
+      "tc-storage > mistseed > tc-chat > tc-vrm-viewer",
+      "tc-vrm-viewer > tc-storage > tc-chat > mistseed",
+      "tc-vrm-viewer > tc-storage > mistseed > tc-chat",
+      "tc-vrm-viewer > tc-chat > tc-storage > mistseed",
+      "tc-vrm-viewer > tc-chat > mistseed > tc-storage",
+      "tc-vrm-viewer > mistseed > tc-storage > tc-chat",
+      "tc-vrm-viewer > mistseed > tc-chat > tc-storage",
+      "tc-chat > tc-storage > tc-vrm-viewer > mistseed",
+      "tc-chat > tc-storage > mistseed > tc-vrm-viewer",
+      "tc-chat > tc-vrm-viewer > tc-storage > mistseed",
+      "tc-chat > tc-vrm-viewer > mistseed > tc-storage",
+      "tc-chat > mistseed > tc-storage > tc-vrm-viewer",
+      "tc-chat > mistseed > tc-vrm-viewer > tc-storage",
+      "mistseed > tc-storage > tc-vrm-viewer > tc-chat",
+      "mistseed > tc-storage > tc-chat > tc-vrm-viewer",
+      "mistseed > tc-vrm-viewer > tc-storage > tc-chat",
+      "mistseed > tc-vrm-viewer > tc-chat > tc-storage",
+      "mistseed > tc-chat > tc-storage > tc-vrm-viewer",
+      "mistseed > tc-chat > tc-vrm-viewer > tc-storage",
+      "tc-lingo > tc-books > tc-music > tc-storage > tc-vrm-viewer > tc-chat > mistseed",
+      "tc-books > tc-lingo > tc-music > tc-storage > tc-vrm-viewer > tc-chat > mistseed",
+      "tc-music > tc-lingo > tc-books > tc-storage > tc-vrm-viewer > tc-chat > mistseed"
+    ],
+    "cases": 243,
+    "verdicts": {
+      "alone": "pass",
+      "own-pin": "pass",
+      "copy": "pass",
+      "file": "pass",
+      "pin": "pass",
+      "indexedDB": "pass",
+      "kv": "pass",
+      "localStorage": "pass",
+      "content": "pass"
+    },
+    "failed": []
+  }
+}

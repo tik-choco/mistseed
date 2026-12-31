@@ -175,21 +175,31 @@ describe("node storage backend", () => {
     vi.mocked(storage_kv_get).mockImplementation(async key => kv.get(key));
     return kv;
   }
-  /** The blocks mistlib wrote for `bytes`, as files of the origin. */
+  /** The manifest that mistlib writes for a file of one chunk. */
+  function manifest(name: string, size: number, chunk: string) {
+    const length = size < 24 ? [size] : size < 256 ? [0x18, size] : [0x19, size >> 8, size & 255];
+    return new Uint8Array([0xa3, ...encoder.encode(`dname${String.fromCharCode(0x60 + name.length)}${name}dsize`), ...length,
+      ...encoder.encode("fchunks"), 0x81, 0x78, chunk.length, ...encoder.encode(chunk)]);
+  }
+  /** The blocks mistlib wrote for `bytes`, as files of the origin, and its key-value entries. `fresh` names the files stored just now. */
   function memoryBlocks(bytes: Uint8Array, root = `bafyrei${"b".repeat(52)}`) {
-    const chunk = `bafkrei${"a".repeat(52)}`;
-    const files = new Map([[chunk, bytes], [root, encoder.encode(`\u00a3dnameitc-sharedfchunks\u0081x;${chunk}`)]]);
-    const dir = {
-      getDirectoryHandle: async () => dir,
+    const chunk = `bafkrei${"a".repeat(52)}`, fresh = new Set<string>();
+    const files = new Map([[chunk, bytes], [root, manifest("tc-shared", bytes.length, chunk)]]), meta = new Map<string, Uint8Array>();
+    const missing = () => new DOMException("missing", "NotFoundError");
+    const directory = (files: Map<string, Uint8Array>) => ({
+      keys: async function* () { yield* [...files.keys()]; },
       getFileHandle: async (name: string) => {
         const content = files.get(name);
-        if (!content) throw new DOMException("missing", "NotFoundError");
-        return { getFile: async () => new Blob([content as Uint8Array<ArrayBuffer>]) };
+        if (!content) throw missing();
+        return { getFile: async () => new File([content as Uint8Array<ArrayBuffer>], name, { lastModified: fresh.has(name) ? Date.now() : 1 }) };
       },
-      removeEntry: vi.fn(async (name: string) => { if (!files.delete(name)) throw new DOMException("missing", "NotFoundError"); }),
-    };
-    vi.stubGlobal("navigator", { storage: { getDirectory: async () => dir } });
-    return { files, root, chunk, removeEntry: dir.removeEntry };
+      removeEntry: vi.fn(async (name: string) => { if (!files.delete(name)) throw missing(); }),
+    });
+    const blocks = directory(files), entries = directory(meta);
+    vi.stubGlobal("navigator", { storage: { getDirectory: async () => ({
+      getDirectoryHandle: async (name: string) => { if (name === "mistlib-meta" && !meta.size) throw missing(); return name === "mistlib-meta" ? entries : blocks; },
+    }) } });
+    return { files, meta, fresh, root, chunk, removeEntry: blocks.removeEntry };
   }
   const neverShared = () => { expect(storage_add).not.toHaveBeenCalled(); expect(storage_get).not.toHaveBeenCalled(); };
 
@@ -293,6 +303,88 @@ describe("node storage backend", () => {
     await nodeStorageBackend();
     expect(kept.files.size).toBe(2);
     neverShared();
+  });
+
+  describe("with other data of the origin", () => {
+    beforeEach(() => { vi.stubGlobal("indexedDB", new IDBFactory()); });
+    const hex = (text: string) => [...encoder.encode(text)].map(byte => byte.toString(16).padStart(2, "0")).join(""), other = `bafyrei${"c".repeat(52)}`, text = `bafkrei${"d".repeat(52)}`;
+    const pins = (roots: Record<string, string[]>) => encoder.encode(JSON.stringify({ v: 1, roots }));
+    const put = (name: string, key: IDBValidKey, value: unknown) => new Promise<void>((resolve, reject) => {
+      const request = indexedDB.open(name);
+      request.onupgradeneeded = () => { request.result.createObjectStore("entries").put(value, key); };
+      request.onsuccess = () => { request.result.close(); resolve(); };
+      request.onerror = () => reject(request.error);
+    });
+    type Origin = ReturnType<typeof memoryBlocks> & { size: number };
+    const kept: Record<string, (origin: Origin) => unknown> = {
+      "a file with the same content": ({ files, chunk, size }) => files.set(other, manifest("my-backup.json", size, chunk)),
+      "a larger file with the same chunk": ({ files, chunk }) => files.set(other, new Uint8Array([...manifest("large", 1, text), ...encoder.encode(chunk)])),
+      "a copy of the record that is only just stored": ({ files, fresh, chunk, size }) => { files.set(other, manifest("did-identity.json", size, chunk)); fresh.add(other); },
+      "the pin of another copy": ({ files, meta, chunk, size }) => {
+        files.set(other, manifest("did-identity.json", size, chunk)); meta.set("m_70696e73", pins({ [other]: [chunk, other] }));
+      },
+      "the pin of a file whose manifest is gone": ({ meta, chunk }) => meta.set("m_70696e73", pins({ [other]: [chunk, other] })),
+      "pins of an unknown format": ({ meta }) => meta.set("m_70696e73", encoder.encode('{"v":2}')),
+      "a key-value entry": ({ meta, root }) => meta.set(`m_${hex("files")}`, encoder.encode(`["${root}"]`)),
+      "the name of a key-value entry": ({ meta, chunk }) => meta.set(`m_${hex(`note:${chunk}`)}`, encoder.encode("1")),
+      "localStorage": ({ root }) => localStorage.setItem("fake-app-files", JSON.stringify([{ cid: root }])),
+      "a localStorage key": ({ chunk }) => localStorage.setItem(`fake-app:${chunk}`, "1"),
+      "the content of a file": ({ files, root }) => files.set(text, encoder.encode(`see ${root}.`)),
+      "content that is cut within the CID": ({ files, root }) => files.set(text, encoder.encode(`see ${root.slice(0, 35)}`)),
+      "IndexedDB": ({ root }) => put("fake-app", 1, { list: [new Map([["cid", root]])] }),
+      "an IndexedDB key": ({ chunk }) => put("fake-app", chunk, 1),
+      "bytes in IndexedDB": ({ root }) => put("fake-app", 1, encoder.encode(root)),
+      "a database that cannot be read": () => vi.spyOn(indexedDB, "databases").mockRejectedValue(new Error("blocked")),
+    };
+    const start = async (name = "tc-shared") => {
+      const kv = memoryKv(), old = await createDidIdentity(), bytes = encoder.encode(JSON.stringify(old)), origin = { ...memoryBlocks(bytes), size: bytes.length };
+      origin.files.set(origin.root, manifest(name, bytes.length, origin.chunk));
+      localStorage.setItem(cidKey, origin.root);
+      return { kv, old, origin };
+    };
+
+    it.each(Object.keys(kept))("moves the record but keeps every block for %s", async reference => {
+      const { kv, old, origin } = await start(), { files, root } = origin;
+      await kept[reference]!(origin);
+      const before = new Map(files);
+      for (let i = 0; i < 2; i++) expect(await ensureSharedDidIdentity({ app, backend: await nodeStorageBackend() })).toEqual(old);
+      expect(files).toEqual(before); expect(origin.removeEntry).not.toHaveBeenCalled();
+      expect(localStorage.getItem(cidKey)).toBe(kvPointer); expect(oldCids()).toBe(root); expect(kv.size).toBe(1);
+      neverShared();
+    });
+
+    it("deletes the blocks once nothing needs them any more", async () => {
+      const { origin } = await start();
+      kept["a file with the same content"]!(origin);
+      await nodeStorageBackend();
+      expect(origin.files.size).toBe(3);
+      origin.files.delete(other);
+      await nodeStorageBackend();
+      expect(origin.files.size).toBe(0); expect(oldCids()).toBe("");
+    });
+
+    it("deletes a record that tc-storage pinned, with a second copy of it, and nothing else", async () => {
+      const { old, origin } = await start("did-identity.json"), { files, meta, chunk, root, size } = origin;
+      files.set(other, manifest("tc-shared", size, chunk)); files.set(text, encoder.encode("notes"));
+      meta.set("m_70696e73", pins({ [root]: [chunk, root], [`bafyrei${"e".repeat(52)}`]: [text] }));
+      meta.set(`m_${hex("files")}`, encoder.encode(text)); await put("fake-app", 1, { cid: text });
+      expect(await ensureSharedDidIdentity({ app, backend: await nodeStorageBackend() })).toEqual(old);
+      expect([...files.keys()]).toEqual([text]); expect(meta.size).toBe(2);
+      expect(origin.removeEntry.mock.calls.map(([name]) => name)).toEqual([chunk, other, root]);
+    });
+
+    it("keeps the blocks when something refers to them during the check", async () => {
+      const { origin } = await start(), databases = indexedDB.databases.bind(indexedDB);
+      vi.spyOn(indexedDB, "databases").mockImplementation(() => { kept["a file with the same content"]!(origin); return databases(); });
+      await nodeStorageBackend();
+      expect(origin.files.size).toBe(3); expect(origin.removeEntry).not.toHaveBeenCalled();
+    });
+
+    it("keeps a record under a name that no app used", async () => {
+      const { origin } = await start("notes.json");
+      await nodeStorageBackend();
+      expect(origin.files.size).toBe(2); expect(localStorage.getItem(cidKey)).toBe(kvPointer);
+    });
   });
 
   it.each(["own", "legacy", "none"])("does not take a damaged entry for a missing one (mirror: %s)", async mirror => {

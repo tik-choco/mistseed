@@ -11,7 +11,7 @@ export const SHARED_IDENTITY_CID_KEY = "tc-shared-did-identity-cid-v1";
 export const SHARED_IDENTITY_KV_KEY = "tc-shared-did-identity-v1";
 export const SHARED_IDENTITY_KV_POINTER = `kv:${SHARED_IDENTITY_KV_KEY}`;
 /** CIDs of earlier shared records, separated by spaces, whose blocks still have to be deleted from this device. */
-const OLD_CIDS_KEY = "tc-shared-did-identity-old-cids-v1";
+export const OLD_CIDS_KEY = "tc-shared-did-identity-old-cids-v1";
 export const DEFAULT_LEGACY_KEYS = Object.freeze([
   "tc-linkai-did-identity-v1", "tc-storage-did-identity-v1", "tc-chat-did-identity-v1",
   "tc-vrm-viewer-did-identity-v1", "tc-news-did-identity-v1", "tc-vrsns2-did-identity-v1",

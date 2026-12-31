@@ -1,7 +1,7 @@
 import { createDidIdentity, parseStoredDidIdentity, requestGrants, type DidIdentity, type RequestGrantsOptions } from "./identity/index.js";
 import { assertAppName } from "./app-name.js";
 import { DEFAULT_LEGACY_KEYS, MIRROR_SUFFIX, PUBLIC_SUFFIX, SHARED_IDENTITY_CID_KEY, SHARED_IDENTITY_KV_KEY, SHARED_IDENTITY_KV_POINTER, LocalRecords, forgetSharedCid, mirrorKey, oldSharedCids, rememberSharedCid, safeLocalStorage, storageKeys, type JsonStorage, type SharedStorageBackend } from "./identity-storage.js";
-import { deleteLocalFile, localFileCid, readLocalFile } from "./local-blocks.js";
+import { deleteRecordBlocks, localFileCid, readLocalFile } from "./local-blocks.js";
 import type { GrantV1 } from "./auth/grant.js";
 import { saveGrants } from "./auth/grant-store.js";
 import { deviceStatus } from "./auth/device.js";
@@ -141,8 +141,8 @@ async function inUse(storage: Storage, did: string): Promise<boolean> {
  * or networking is disabled.
  *
  * Earlier versions, and apps that still use them, keep the record in content-addressed storage. Such a record is read from this
- * device, moved, and its blocks are deleted: on this call, or when `retrieve` gets its CID. A deletion that fails or is cut off is
- * tried again on the next call.
+ * device, moved, and its blocks are deleted: on this call, or when `retrieve` gets its CID. Blocks that other data of the origin may
+ * need are kept (docs/shared-blocks.md). A deletion that was not possible, failed or was cut off is tried again on the next call.
  *
  * `retrieve` resolves to undefined only when there is no record. A failed read rejects.
  */
@@ -174,8 +174,8 @@ export async function nodeStorageBackend(_options: NodeStorageOptions = {}): Pro
         if (storage.getItem(SHARED_IDENTITY_CID_KEY)?.trim() === cid) continue; // published again, so it has to be moved first
         try {
           const bytes = await readLocalFile(cid);
-          if (!bytes || parse(bytes)) await deleteLocalFile(cid);
-          forgetSharedCid(storage, cid);
+          // Blocks that something else needs are kept, and looked at again on the next call.
+          if ((bytes && !parse(bytes)) || await deleteRecordBlocks(cid)) forgetSharedCid(storage, cid);
         } catch { /* tried again on the next call */ }
       }
     };
