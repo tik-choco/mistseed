@@ -14,7 +14,7 @@ The table is written from [interop/apps/results/](../interop/apps/results/) by `
 after each verdict is the exit code of the command.
 
 <!-- results:start -->
-**19 of 19 apps passed all three conditions.**
+**20 of 20 apps passed all three conditions.**
 
 | App | Commit | mistseed | Tests | Build | Room | Checked (JST) | Evidence | Verdict |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -31,6 +31,7 @@ after each verdict is the exit code of the command.
 | tc-mistllm (private) | `c89b0adbadd6f79925bb8c837b22fda6b49d0820` | 0.4.3 | pass (0), 72 tests | pass (0) | pass (0) | 2026-12-29 | [json](../interop/apps/results/tc-mistllm.json) | **passed** |
 | tc-music | `3d1a94c76f62bffc38f36d36927f82b364f2872a` | 0.4.2 | pass (0), 56 tests | pass (0) | pass (0) | 2026-12-29 | [json](../interop/apps/results/tc-music.json), [log](../interop/apps/results/logs/tc-music.log) | **passed** |
 | tc-news | `d5843487d7fd7455c77c2aac983aeba5b819dc72` | 0.2.0 | pass (0), 880 tests | pass (0) | pass (0) | 2026-12-31 | [json](../interop/apps/results/tc-news.json), [log](../interop/apps/results/logs/tc-news.log) | **passed** |
+| tc-note | `1054375f4eff1765f1de0319811ceb55cc4de5a7` | 0.4.4 | pass (0), 1288 tests | pass (0) | pass (0) | 2026-12-31 | [json](../interop/apps/results/tc-note.json), [log](../interop/apps/results/logs/tc-note.log) | **passed** |
 | tc-presenter | `09d7955a29e3e6f6ae2b5f6e8fd09cc0b9e2d7a6` | 0.2.0 | pass (0), 80 tests | pass (0) | pass (0) | 2026-12-31 | [json](../interop/apps/results/tc-presenter.json), [log](../interop/apps/results/logs/tc-presenter.log) | **passed** |
 | tc-streaming (private) | `18ecdd919b51679a9bf0731c40d59921e300cd66` | 0.2.0 | pass (0), 649 tests | pass (0) | pass (0) | 2026-12-29 | [json](../interop/apps/results/tc-streaming.json) | **passed** |
 | tc-town | `0127f76cf8bdba2837de93d8b5b74b8165edadea` | 0.2.0 | pass (0), 446 tests | pass (0) | pass (0) | 2026-12-31 | [json](../interop/apps/results/tc-town.json), [log](../interop/apps/results/logs/tc-town.log) | **passed** |
@@ -45,9 +46,12 @@ The list was made on 2026-12-29 from the head of `develop` (or the default branc
 repository of tik-choco, tik-choco-lab and metaverse-gdm that is neither archived nor a fork. An app counts when a
 `package.json` has `@tik-choco/mistseed` in `dependencies` and code other than tests imports it. Each repository counts once.
 
-The heads were compared again on 2026-12-31. Nine apps had moved on (gdm-web-world, tc-chat, tc-home, tc-linkai, tc-livetail,
+tc-note was added on 2026-12-31, when its move to mistseed 0.4.4 was in its `develop` (`1054375f4eff`): `dependencies` has mistseed
+and `src/lib/mistNode.ts` imports it. That makes 20 apps in use, all 20 of them checked and passed.
+
+The heads were compared again on 2026-12-31. Of the 19 apps listed before, nine had moved on (gdm-web-world, tc-chat, tc-home, tc-linkai, tc-livetail,
 tc-news, tc-presenter, tc-town and tc-web-p2p) and were checked again at their new heads; the other ten had not. So every commit
-above was the head of `develop` on 2026-12-31. The list of repositories was not searched again.
+above, tc-note's included, was the head of `develop` at 18:55 JST on 2026-12-31. The list of repositories was not searched again.
 
 Not counted:
 
@@ -83,6 +87,7 @@ shows that the app works, not that mistseed connected it.
 | tc-mistllm | shared | the same app | A question to the provider's (stand-in) AI and its answer, again after the provider reloads |
 | tc-music | shared | provider page | A music model shared in the room, offered in the app's list |
 | tc-news, tc-town | shared | the same app | As tc-books |
+| tc-note | shared | the same app | The daily note of a shared folder, under the same id, and text typed into it, both ways, again after each reloads |
 | tc-presenter | shared | the real CLI | Slides and presentations, from the CLI to the app and back. Three tests of the app's own `scripts/e2e.mjs` |
 | tc-streaming | signaling | the same app | As tc-books |
 | tc-vrm-viewer | signaling | sender page | A shared file and its sender's name. The app only receives |
@@ -91,6 +96,10 @@ shows that the app works, not that mistseed connected it.
 
 In tc-chat, a message sent just after a reload did not arrive and was sent once more; the steps in its JSON note how often each was
 sent. The check accepts up to four tries, so a pass does not mean that no message is lost at that moment.
+
+For tc-note, the check is [interop/tc-note/browser.mjs](../interop/tc-note/README.md), written to compare the builds before and after the
+move. Here it gets the build of the commit in the table as both, so "old" and "new" in the names of its steps are the same build. How the
+two builds work together is shown there, not here.
 
 The provider, sender and gateway pages are in [interop/apps/peers/](../interop/apps/peers/) and use the packages installed in the app
 under test. For tc-livetail, the run adds a setting for the relay to the CLI's copy, which has none; the dashboard is unchanged. For
@@ -116,6 +125,8 @@ new commit, `db9e97d9ee2d35505e8f4d6ba5cfe1457ee2db8a`, is also the one that the
 
 Each `results/<app>.json` has the commit, the installed versions of mistseed and mistlib, every command with its exit code, time, number of
 lines and the SHA-256 of its output, the counts of the tests, the steps of the room check, and the hashes of the scripts used.
+Adding an app changes `apps.mjs` and may change `rooms.mjs`, so older results name earlier hashes of these two. tc-note's was the last
+such change: it added one room check and left the others as they were, and the other apps were not run again for it.
 `results/logs/<app>.log` has the last 40 lines of each output, with the temporary and home directories replaced. Repositories marked
 private have no log here: the JSON has counts and hashes only.
 

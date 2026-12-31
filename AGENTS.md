@@ -20,7 +20,7 @@ read [llms.txt](llms.txt) and [skills/mistseed/SKILL.md](skills/mistseed/SKILL.m
   `src/mistlib-mcp*` only re-export the bundled libraries. `src/mistai-node.ts` is mistseed's own mistai adapter.
 - `interop/` holds the tests that run mistseed together with mistai and mistvault.
   `interop/tc-meeting/` checks and records tc-meeting's move to mistseed; run it by hand ([README](interop/tc-meeting/README.md)).
-  `interop/tc-note/` holds a tested patch that moves tc-note to mistseed and keeps its note ids ([README](interop/tc-note/README.md)).
+  `interop/tc-note/` holds the patch that moved tc-note to mistseed, now in its `develop`, and checks that it keeps the note ids ([README](interop/tc-note/README.md)).
   `interop/tc-vrsns/` does the same as `interop/tc-meeting/` for tc-vrsns in a room, voice included ([README](interop/tc-vrsns/README.md)).
   `interop/apps/` checks every app on mistseed at a fixed commit; the count and the evidence are in [docs/app-checks.md](docs/app-checks.md).
   `interop/shared-blocks/` opens the apps that share the DID in every order and checks that no other data is lost ([docs/shared-blocks.md](docs/shared-blocks.md)); run it by hand.

@@ -1,0 +1,178 @@
+{
+  "ok": true,
+  "name": "tc-note",
+  "repository": "https://github.com/tik-choco/tc-note.git",
+  "public": true,
+  "commit": "1054375f4eff1765f1de0319811ceb55cc4de5a7",
+  "startedAt": "2026-12-31T09:55:58.782Z",
+  "conditions": {
+    "tests": {
+      "ok": true,
+      "passed": 1288,
+      "failed": 0,
+      "skipped": 0
+    },
+    "build": {
+      "ok": true
+    },
+    "room": {
+      "ok": true,
+      "check": "interop/apps/rooms.mjs: note",
+      "pair": "new-new",
+      "chromium": "159.0.8154.6",
+      "steps": [
+        {
+          "name": "the old build makes today's note and stores its text",
+          "ms": 1874
+        },
+        {
+          "name": "the new build shows the same note, text and index, and Today opens the same id",
+          "ms": 159
+        },
+        {
+          "name": "a second tab has another network id and the same daily note",
+          "ms": 273
+        },
+        {
+          "name": "the note is moved to the shared folder",
+          "ms": 1
+        },
+        {
+          "name": "new and new connect; the daily note goes both ways",
+          "ms": 8912
+        },
+        {
+          "name": "new and new: each reloads and the exchange works again",
+          "ms": 13339
+        },
+        {
+          "name": "both browsers end with the same id, and a's own id never changed",
+          "ms": 7,
+          "note": "7 texts"
+        }
+      ],
+      "relayEvents": 435,
+      "script": {
+        "file": "interop/tc-note/browser.mjs",
+        "sha256": "7d0bd3dbb58b4e435c7d2efb5e9b2fa7acdba1bd55ca70ffb3225cecae08c161"
+      },
+      "refused": []
+    }
+  },
+  "commitDate": "2026-12-31T18:40:03+09:00",
+  "dependency": "0.4.4",
+  "installed": [
+    {
+      "name": "@tik-choco/mistlib",
+      "version": "0.8.0-beta.6",
+      "path": "node_modules/@tik-choco/mistlib"
+    },
+    {
+      "name": "@tik-choco/mistlib-web",
+      "version": "0.3.1-beta.7",
+      "path": "node_modules/@tik-choco/mistlib-web"
+    },
+    {
+      "name": "@tik-choco/mistseed",
+      "version": "0.4.4",
+      "path": "node_modules/@tik-choco/mistseed"
+    }
+  ],
+  "changedByCommands": [],
+  "finishedAt": "2026-12-31T09:56:49.808Z",
+  "commands": [
+    {
+      "step": "clone",
+      "command": "git clone --quiet --no-checkout https://github.com/tik-choco/tc-note.git <work>/tc-note",
+      "exitCode": 0,
+      "startedAt": "2026-12-31T09:55:58.782Z",
+      "ms": 848,
+      "lines": 1,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "step": "checkout",
+      "command": "git -c advice.detachedHead=false checkout --quiet --detach 1054375f4eff1765f1de0319811ceb55cc4de5a7",
+      "exitCode": 0,
+      "startedAt": "2026-12-31T09:55:59.631Z",
+      "ms": 21,
+      "lines": 1,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "step": "commit",
+      "command": "git rev-parse HEAD",
+      "exitCode": 0,
+      "startedAt": "2026-12-31T09:55:59.653Z",
+      "ms": 3,
+      "lines": 1,
+      "sha256": "1003062b6ca7dcf42066187e8b3765474e1f3ec23654e3f698ad14b90e978d06"
+    },
+    {
+      "step": "install",
+      "command": "npm ci",
+      "exitCode": 0,
+      "startedAt": "2026-12-31T09:55:59.660Z",
+      "ms": 3726,
+      "lines": 16,
+      "sha256": "7d725027ed0f1b94b4d76e52f6c69f9b13215ad90be9a203e13f6b3ba3eadd17"
+    },
+    {
+      "step": "tests",
+      "command": "npm test",
+      "exitCode": 0,
+      "startedAt": "2026-12-31T09:56:03.448Z",
+      "ms": 15079,
+      "lines": 12,
+      "sha256": "016f1bdb62b8fddc26dd7eb12a68240d22a247ca6d0b87be8cc097808b5661c8"
+    },
+    {
+      "step": "build",
+      "command": "npm run build",
+      "exitCode": 0,
+      "startedAt": "2026-12-31T09:56:18.527Z",
+      "ms": 6230,
+      "lines": 389,
+      "sha256": "70b02070ed0a687ffdbff3e5810789454b27e3313b143100e2dc4649ccc9e468"
+    },
+    {
+      "step": "status",
+      "command": "git status --porcelain",
+      "exitCode": 0,
+      "startedAt": "2026-12-31T09:56:24.757Z",
+      "ms": 11,
+      "lines": 1,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "step": "room",
+      "command": "node <mistseed>/interop/apps/room.mjs note <work>/tc-note",
+      "exitCode": 0,
+      "startedAt": "2026-12-31T09:56:24.769Z",
+      "ms": 25039,
+      "lines": 42,
+      "sha256": "7fa80c208e3da459c3646dfa226d01baa9d7f1339c96a5c706dabaa726564511"
+    }
+  ],
+  "environment": {
+    "node": "v22.22.1",
+    "npm": "9.2.0",
+    "platform": "linux x64",
+    "playwrightCore": "1.65.2",
+    "mistseedCommit": "4091020cf021c7d4a341322ce1a9c8fc235258b9",
+    "mistseedSourceChanges": "",
+    "scripts": {
+      "apps.mjs": "0a5e2ba05db366401287801044b963ea0e87651123f7564f9c26ba7d7598885d",
+      "peers/mcp-gateway/gateway.js": "ca1c5e925065c917e2c2d9dd8a0ea1bc71ae88c397e3f0b4d5c0ac09bdc47fdf",
+      "peers/mcp-gateway/index.html": "0b00961e672da8a5eed1c72819231212bca7be3f1c0b066792cea045c7b8c3c2",
+      "peers/provider/index.html": "9af46da9a3de0d61f79cf7889e8eea5c6f91bd3e4755d3f557f954aeb22a623a",
+      "peers/provider/provider.js": "3d7a7e5d0bfa13e96255f987124773276bd519f4e5a33c2005602dc399ea946b",
+      "peers/vrm-sender/index.html": "fcf28e102289a7e32eb188c936458d94880bd93cd39973334161a216091aa0df",
+      "peers/vrm-sender/sender.js": "f0f47ecaae9503a97b5de4d2d140aa1a37fc1ca8a893872c6778e96c08461992",
+      "room.mjs": "0d21ac9209e9ecf0a218c0e992eebfa8e65c2a60d6f162e0bf8891d59ab0ce77",
+      "rooms.mjs": "a4632a3ef5da3ec7ca78cf3808827d1307f5c0f0507070cf0b48363939c4d4d1",
+      "run.mjs": "20b600dcd860da97115ce646e157c6eded22b23946a518176f254cd0baf53e81",
+      "table.mjs": "f0d8f85b9eae8938fb7eb6da6eca59adc554e3a6cf85841762000d7d752cd275"
+    }
+  }
+}

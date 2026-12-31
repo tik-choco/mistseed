@@ -1,8 +1,10 @@
 # tc-note's move to mistseed 0.4.4
 
 [move.patch](move.patch) moves tc-note (`develop`, commit `afdd678`) to mistseed's shared node without changing the
-ids of its daily and weekly notes. It is a tested proposal: **tc-note itself is not changed by this directory** and
-counts as an app on mistseed only once the move is in its own `develop`.
+ids of its daily and weekly notes. **The move is done**: tc-note's `develop` has it since `1054375f4eff` (2026-12-31), whose
+files are exactly those that the patch gives. tc-note therefore counts as an app on mistseed, and its check at that commit is in
+[docs/app-checks.md](../../docs/app-checks.md). This directory keeps the comparison of the builds before and after the move;
+[browser.mjs](browser.mjs) is also the room check that [interop/apps](../apps/rooms.mjs) uses for tc-note.
 
 ## Why the ids need care
 

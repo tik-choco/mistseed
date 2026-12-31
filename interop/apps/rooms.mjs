@@ -3,7 +3,7 @@
 // A check passes only when something the other side made up for this run shows up in the app.
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { appendFile, mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { createServer as createSecureServer } from "node:https";
@@ -15,6 +15,7 @@ import { build } from "vite";
 import { WebSocketServer } from "ws";
 import { isolatedArgs, LocalRelays } from "../../dist/testing.js";
 import { LocalRelay } from "../../dist/testing/relay.js";
+import { check as checkNote } from "../tc-note/browser.mjs";
 
 const TIMEOUT = 60_000;
 const TYPES = { ".html": "text/html", ".js": "text/javascript", ".mjs": "text/javascript", ".css": "text/css", ".json": "application/json",
@@ -537,8 +538,15 @@ async function jukebox(options) {
   });
 }
 
+/** The script compares two builds; given one build twice, its "old" and "new" are both the commit under test. */
+async function note({ dist }) {
+  const script = await readFile(new URL("../tc-note/browser.mjs", import.meta.url));
+  // run.mjs hashes the scripts of this directory only.
+  return { ...await checkNote({ old: dist, new: dist }, "new-new"), script: { file: "interop/tc-note/browser.mjs", sha256: createHash("sha256").update(script).digest("hex") } };
+}
+
 export const ROOMS = {
-  chat, guild, mistllm, linkai, vrmViewer, webP2p, livetail, jukebox,
+  chat, guild, mistllm, linkai, vrmViewer, webP2p, livetail, jukebox, note,
   books: sharedModels({ settings: roomProvide => ({ "tc-books:onboarding-done": "1", ...llmSettings("tc-books:settings-v1")(roomProvide) }) }),
   news: sharedModels({ settings: roomProvide => ({ "tc-news:onboarding-done": "1", ...llmSettings("tc-news:provider-settings")(roomProvide) }) }),
   town: sharedModels({ settings: roomProvide => ({ "tc-town:onboarding-done": "1", ...llmSettings("tc-town:provider-settings")(roomProvide) }) }),
