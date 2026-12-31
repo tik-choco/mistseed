@@ -55,5 +55,14 @@ Nothing is pushed or published, and the clones are deleted. [results.json](resul
 
 ## Not covered
 
-Public relays, browsers other than Chromium, a camera or a VRM model, a question to an AI and its answer in the browser (tc-travel's unit tests cover the messages),
-two tabs at once, the other apps on the same origin, and the published page.
+None of these was tried, so nothing here says that they work or that they fail. They do not count as passed.
+
+| Not checked | Why |
+| --- | --- |
+| Public relays | The check answers the relay list and every relay connection itself and refuses other addresses, so that a run does not depend on outside servers and nothing of it leaves the machine. That includes the relays on the same device that `nostr_auto` tries first: their connections are closed |
+| Browsers other than Chromium | [browser.mjs](browser.mjs) starts only Chromium, with Chromium's own switches for the isolation. It has no such setup for Firefox or WebKit |
+| A camera or a VRM model | The headless browsers get no camera and no model file. The patch does not change that code, only the node it loads shared models through |
+| A question to an AI and its answer in the browser | The app offers the conversation only with a VRM model loaded, and the check loads none. It goes as far as the name of the other's model arriving through the AI Network room; tc-travel's unit tests cover the messages of a question and its answer, on a stand-in for the connection |
+| Two tabs at once | Each browser has one tab. The patch keeps one node id for all tabs, as before the move, so this known limit was left as it is and not measured |
+| The other apps on the same origin | Only tc-travel's two builds are served. The shared record is a made-up one, written with the engine of the old build in place of another app. Running the apps that share the DID together belongs to their joint release |
+| The published page | The move is not in tc-travel's `develop` and is not published, so there is no page with it. The check serves the builds from this machine at `/`, not at `/tc-travel/` |
