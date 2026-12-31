@@ -1,0 +1,780 @@
+diff --git a/src/profile/didIdentity.ts b/src/profile/didIdentity.ts
+index 6398622..b2d46fe 100644
+--- a/src/profile/didIdentity.ts
++++ b/src/profile/didIdentity.ts
+@@ -13,7 +13,8 @@
+  */
+ import { createDidIdentity, parseStoredDidIdentity, type DidIdentity } from '@tik-choco/mistseed/identity/core'
+ import { sharedIdentityKvKey, type IdentityStore } from './identityStorage.js'
+-import { deleteLocalFile, readLocalFile } from './localBlocks.js'
++import { readLocalFile } from './localBlocks.js'
++import { retireRecordBlocks } from './sharedRecordBlocks.js'
+ 
+ type JsonStorage = Pick<Storage, 'getItem' | 'setItem'>
+ 
+@@ -121,8 +122,8 @@ async function resolveSharedIdentity(store: IdentityStore, storage: JsonStorage)
+   setLocalMirror(storage, saved)
+   try {
+     if (storage.getItem(sharedIdentityCidKey)?.trim() === pointer) {
+-      storage.setItem(sharedIdentityCidKey, sharedIdentityPointer)
+-      if (oldCid && oldRecord) await deleteOldRecord(oldCid, storage)
++      if (oldCid && oldRecord) await retireRecordBlocks(oldCid)
++      else storage.setItem(sharedIdentityCidKey, sharedIdentityPointer)
+     }
+   } catch (error) {
+     console.warn('Failed to finish moving the shared identity record', error)
+@@ -161,16 +162,6 @@ async function createFirstIdentity(storage: JsonStorage): Promise<StoredIdentity
+   return { identity, text: JSON.stringify(identity) }
+ }
+ 
+-async function deleteOldRecord(cid: string, storage: JsonStorage): Promise<void> {
+-  try {
+-    await deleteLocalFile(cid)
+-  } catch (error) {
+-    // Only the pointer leads to the blocks, so keep it for the next attempt.
+-    storage.setItem(sharedIdentityCidKey, cid)
+-    throw error
+-  }
+-}
+-
+ function parseStored(text: string | null): StoredIdentity | undefined {
+   const identity = parseStoredDidIdentity(text)
+   return identity && text ? { identity, text } : undefined
+diff --git a/src/profile/localBlocks.ts b/src/profile/localBlocks.ts
+index 97cd948..df9357f 100644
+--- a/src/profile/localBlocks.ts
++++ b/src/profile/localBlocks.ts
+@@ -1,7 +1,7 @@
+ /**
+- * Reads and deletes files that mistlib stored on this origin, without asking
+- * peers. mistlib itself has no such call: storage_get announces the CID of a
+- * missing block to every connected peer. Same as tc-chat's localBlocks.
++ * Reads files that mistlib stored on this origin, without asking peers.
++ * mistlib itself has no such call: storage_get announces the CID of a missing
++ * block to every connected peer.
+  */
+ const BLOCK_DIR = 'mistlib-blocks'
+ const CID = /^baf[a-z2-7]{20,80}$/
+@@ -9,7 +9,7 @@ const CID = /^baf[a-z2-7]{20,80}$/
+ const CHUNK_CID = /bafkrei[a-z2-7]{52}/g
+ 
+ /** Undefined only when the entry does not exist. An unreadable entry throws, so it is never taken for a missing one. */
+-async function existing<T>(entry: Promise<T>): Promise<T | undefined> {
++export async function existing<T>(entry: Promise<T>): Promise<T | undefined> {
+   try {
+     return await entry
+   } catch (error) {
+@@ -22,29 +22,22 @@ function openBlocks(): Promise<FileSystemDirectoryHandle | undefined> {
+   return existing(navigator.storage.getDirectory().then((root) => root.getDirectoryHandle(BLOCK_DIR)))
+ }
+ 
+-async function readBlock(dir: FileSystemDirectoryHandle, cid: string): Promise<Uint8Array | undefined> {
++export async function readBlock(dir: FileSystemDirectoryHandle, cid: string): Promise<Uint8Array | undefined> {
+   const file = await existing(dir.getFileHandle(cid).then((handle) => handle.getFile()))
+   return file && new Uint8Array(await file.arrayBuffer())
+ }
+ 
+ /** Only for small files: the only chunk that the manifest `cid` lists. */
+-async function findChunk(dir: FileSystemDirectoryHandle, cid: string): Promise<string | undefined> {
+-  const manifest = CID.test(cid) ? await readBlock(dir, cid) : undefined
++export async function findChunk(cid: string): Promise<{ dir: FileSystemDirectoryHandle; chunk: string } | undefined> {
++  if (!CID.test(cid)) return undefined
++  const dir = await openBlocks()
++  const manifest = dir && (await readBlock(dir, cid))
+   const chunks = manifest && new TextDecoder('latin1').decode(manifest).match(CHUNK_CID)
+-  return chunks?.length === 1 ? chunks[0] : undefined
++  return dir && chunks?.length === 1 ? { dir, chunk: chunks[0] } : undefined
+ }
+ 
+ /** The content of a stored file of one chunk. Undefined when a block of it is not on this device; throws when one cannot be read. */
+ export async function readLocalFile(cid: string): Promise<Uint8Array | undefined> {
+-  const dir = await openBlocks()
+-  const chunk = dir && (await findChunk(dir, cid))
+-  return chunk ? readBlock(dir, chunk) : undefined
+-}
+-
+-export async function deleteLocalFile(cid: string): Promise<void> {
+-  const dir = await openBlocks()
+-  const chunk = dir && (await findChunk(dir, cid))
+-  if (!dir || !chunk) return
+-  // The chunk first: without it the manifest gives nothing away.
+-  for (const name of [chunk, cid]) await existing(dir.removeEntry(name))
++  const found = await findChunk(cid)
++  return found && readBlock(found.dir, found.chunk)
+ }
+diff --git a/src/profile/sharedRecordBlocks.ts b/src/profile/sharedRecordBlocks.ts
+new file mode 100644
+index 0000000..680b1d6
+--- /dev/null
++++ b/src/profile/sharedRecordBlocks.ts
+@@ -0,0 +1,243 @@
++// Deletes the blocks of the shared identity record after it was moved to the key-value store.
++//
++// Equal content has one chunk on the whole origin, whoever stored it, so a user's file with the same bytes shares
++// the record's chunk. The blocks therefore go only when nothing else on the origin needs them. The conditions are in
++// docs/shared-blocks.md of tik-choco/mistseed, and src/local-blocks.ts there does the same.
++import { existing, findChunk, readBlock } from './localBlocks.js'
++
++const POINTER_KEY = 'tc-shared-did-identity-cid-v1'
++const KV_POINTER = 'kv:tc-shared-did-identity-v1'
++/** mistseed's list of records to check again later. It needs none of their blocks. */
++const OLD_CIDS_KEY = 'tc-shared-did-identity-old-cids-v1'
++/** The names under which the apps of the origin stored the record. */
++const RECORD_NAMES = ['tc-shared', 'did-identity.json']
++const META_DIR = 'mistlib-meta'
++/** mistlib's file for its key-value entry "pins". */
++const PINS_FILE = 'm_70696e73'
++/** mistlib writes a chunk first, then its manifest and its pin, and the app its reference after that. */
++const SETTLED_MS = 10_000
++/** Another tab may hold up the opening of a database for as long as it likes. */
++const DATABASE_MS = 5_000
++const PARALLEL = 16
++const SLICE = 1 << 20
++
++type Mentions = (text: string) => boolean
++
++const latin1 = (bytes: AllowSharedBufferSource) => new TextDecoder('latin1').decode(bytes)
++const readPointer = () => localStorage.getItem(POINTER_KEY)?.trim()
++const running = new Map<string, Promise<void>>()
++
++/**
++ * Points the apps at the key-value store, which must already hold a record that can be read back, and deletes the
++ * blocks of the old record `root` if nothing else needs them. If something does, every block stays.
++ *
++ * Throws when that cannot be checked now or a block cannot be deleted. The pointer still names `root` then, so the
++ * next start tries again. It also does while the check runs: a caller may stop waiting, but must not set the pointer.
++ */
++export function retireRecordBlocks(root: string): Promise<void> {
++  let work = running.get(root)
++  if (!work) {
++    work = retire(root).finally(() => running.delete(root))
++    running.set(root, work)
++  }
++  return work
++}
++
++async function retire(root: string): Promise<void> {
++  const found = await findChunk(root)
++  const findUnused = async () => {
++    const manifests = found && (await findManifests(found.dir, root, found.chunk))
++    const cids = manifests && [found.chunk, ...manifests]
++    return cids && !(await isReferenced(cids, root)) ? cids : undefined
++  }
++  const cids = await findUnused()
++  const unused = found && cids && !(await isMentionedInContent(found.dir, cids))
++  // Another tab or app was faster.
++  if (readPointer() !== root) return
++  localStorage.setItem(POINTER_KEY, KV_POINTER)
++  if (!unused) return
++  try {
++    // The check took a while, and other apps take no lock when they store something.
++    if ((await findUnused())?.join() !== cids.join()) return
++    // The chunk first: without it the manifests give nothing away. `root` last: it leads to the others.
++    for (const cid of cids) await existing(found.dir.removeEntry(cid))
++  } catch (error) {
++    // Nothing else leads to the key that is left.
++    if (readPointer() === KV_POINTER) localStorage.setItem(POINTER_KEY, root)
++    throw error
++  }
++}
++
++async function forEachFile(
++  dir: FileSystemDirectoryHandle,
++  work: (name: string, file: File) => Promise<void>,
++): Promise<void> {
++  const names: string[] = []
++  for await (const name of (dir as unknown as { keys(): AsyncIterable<string> }).keys()) names.push(name)
++  const next = async () => {
++    for (let name = names.pop(); name !== undefined; name = names.pop()) {
++      const file = await existing(dir.getFileHandle(name).then((handle) => handle.getFile()))
++      if (file) await work(name, file)
++    }
++  }
++  await Promise.all(Array.from({ length: PARALLEL }, next))
++}
++
++/** Looks for each half of the CIDs, since a CID may be cut where a file continues in its next chunk. */
++function mentionOf(cids: string[]): Mentions {
++  const halves = cids.flatMap((cid) => [cid.slice(0, 30), cid.slice(30)])
++  return (text) => halves.some((half) => text.includes(half))
++}
++
++async function blobMentions(blob: Blob, mentions: Mentions): Promise<boolean> {
++  for (let at = 0; at < blob.size; at += SLICE) {
++    if (mentions(latin1(await blob.slice(at, at + SLICE).arrayBuffer()))) return true
++  }
++  return false
++}
++
++/** Every manifest that lists the record's chunk, `root` last. Undefined when one of them is another file. */
++async function findManifests(
++  dir: FileSystemDirectoryHandle,
++  root: string,
++  chunk: string,
++): Promise<string[] | undefined> {
++  // In CBOR, a map of 3 entries that starts with "name": one of the names.
++  const heads = RECORD_NAMES.map((name) => `\xa3dname${String.fromCharCode(0x60 + name.length)}${name}`)
++  const bytes = await readBlock(dir, root)
++  const text = bytes && latin1(bytes)
++  const head = heads.find((start) => text?.startsWith(start))
++  if (!text || !head) return undefined
++  const copies = heads.map((other) => other + text.slice(head.length))
++  const mentions = mentionOf([chunk, root])
++  const others: string[] = []
++  let foreign = false
++  let unsettled = false
++  await forEachFile(dir, async (name, file) => {
++    if (foreign || name === root || name.startsWith('bafkrei')) return
++    const content = latin1(await file.arrayBuffer())
++    if (!copies.includes(content)) foreign ||= mentions(content)
++    else if (Date.now() - file.lastModified < SETTLED_MS) unsettled = true
++    else others.push(name)
++  })
++  if (foreign) return undefined
++  // Its pin or its reference may not be written yet.
++  if (unsettled) throw new Error('Another app is storing the shared identity record')
++  return [...others.sort(), root]
++}
++
++/** Whether localStorage, a pin or another key-value entry names one of `cids`. */
++async function isReferenced(cids: string[], root: string): Promise<boolean> {
++  const mentions = mentionOf(cids)
++  for (let index = 0; index < localStorage.length; index++) {
++    const key = localStorage.key(index) ?? ''
++    const value = localStorage.getItem(key) ?? ''
++    if (key === OLD_CIDS_KEY || (key === POINTER_KEY && value.trim() === root)) continue
++    if (mentions(key) || mentions(value)) return true
++  }
++  // Read from the files, because storage_kv_get reports an entry that it cannot open as absent. The directory must
++  // be there: the record was just stored in it.
++  const dir = await (await navigator.storage.getDirectory()).getDirectoryHandle(META_DIR)
++  let referenced = false
++  await forEachFile(dir, async (name, file) => {
++    if (referenced) return
++    if (name === PINS_FILE) {
++      if (mentions(otherPins(await file.text(), root))) referenced = true
++      return
++    }
++    const key = name.replace(/^m_/, '').replace(/../g, (hex) => String.fromCharCode(parseInt(hex, 16)))
++    if (mentions(key) || (await blobMentions(file, mentions))) referenced = true
++  })
++  return referenced
++}
++
++/** The pins without that of `root`, because older versions of tc-storage pinned every record that they shared. */
++function otherPins(text: string, root: string): string {
++  const pins = JSON.parse(text) as { v?: unknown; roots?: Record<string, unknown> } | null
++  if (pins?.v !== 1 || !pins.roots || typeof pins.roots !== 'object') throw new Error('The pins cannot be read')
++  delete pins.roots[root]
++  return JSON.stringify(pins)
++}
++
++/** Whether an IndexedDB database of the origin or the content of another block names one of `cids`. Reads them all. */
++async function isMentionedInContent(dir: FileSystemDirectoryHandle, cids: string[]): Promise<boolean> {
++  const mentions = mentionOf(cids)
++  for (const { name } of await indexedDB.databases()) {
++    // An empty name is a valid one.
++    if (name === undefined) throw new Error('An IndexedDB database has no name')
++    if (await databaseMentions(name, mentions)) return true
++  }
++  let mentioned = false
++  await forEachFile(dir, async (name, file) => {
++    if (!mentioned && !cids.includes(name) && (await blobMentions(file, mentions))) mentioned = true
++  })
++  return mentioned
++}
++
++function openDatabase(name: string): Promise<IDBDatabase> {
++  return new Promise((resolve, reject) => {
++    const request = indexedDB.open(name)
++    let late = false
++    const timer = setTimeout(() => {
++      late = true
++      reject(new Error('An IndexedDB database could not be opened in time'))
++    }, DATABASE_MS)
++    // Deleted since it was listed: do not create it again.
++    request.onupgradeneeded = () => request.transaction?.abort()
++    request.onsuccess = () => {
++      clearTimeout(timer)
++      if (late) request.result.close()
++      else resolve(request.result)
++    }
++    request.onerror = () => {
++      clearTimeout(timer)
++      reject(request.error)
++    }
++  })
++}
++
++async function databaseMentions(name: string, mentions: Mentions): Promise<boolean> {
++  const db = await openDatabase(name)
++  // Never hold up another tab. Reading on fails then, and the next start checks again.
++  db.onversionchange = () => db.close()
++  const blobs: Blob[] = []
++  try {
++    for (const store of db.objectStoreNames) if (await storeMentions(db, store, mentions, blobs)) return true
++    for (const blob of blobs) if (await blobMentions(blob, mentions)) return true
++    return false
++  } finally {
++    db.close()
++  }
++}
++
++/** Collects the Blobs in `blobs`: waiting for their content would end the transaction. */
++function storeMentions(db: IDBDatabase, store: string, mentions: Mentions, blobs: Blob[]): Promise<boolean> {
++  const search = (value: unknown, seen: Set<object>): boolean => {
++    if (typeof value === 'string') return mentions(value)
++    if (typeof value !== 'object' || value === null || seen.has(value)) return false
++    seen.add(value)
++    if (value instanceof Blob) {
++      blobs.push(value)
++      return value instanceof File && mentions(value.name)
++    }
++    if (value instanceof ArrayBuffer || ArrayBuffer.isView(value)) return mentions(latin1(value as ArrayBuffer))
++    if (value instanceof Map || value instanceof Set) return [...value].some((entry) => search(entry, seen))
++    return Object.entries(value).some(([key, entry]) => mentions(key) || search(entry, seen))
++  }
++  return new Promise((resolve, reject) => {
++    const transaction = db.transaction(store)
++    transaction.onabort = () => reject(transaction.error ?? new Error('An IndexedDB database could not be read'))
++    const request = transaction.objectStore(store).openCursor()
++    request.onerror = () => reject(request.error)
++    request.onsuccess = () => {
++      const cursor = request.result
++      try {
++        if (!cursor) resolve(false)
++        else if (search(cursor.key, new Set()) || search(cursor.value, new Set())) resolve(true)
++        else cursor.continue()
++      } catch (error) {
++        reject(error)
++      }
++    }
++  })
++}
+diff --git a/tests/didIdentity.test.ts b/tests/didIdentity.test.ts
+index 78f2ecc..dbdefcf 100644
+--- a/tests/didIdentity.test.ts
++++ b/tests/didIdentity.test.ts
+@@ -24,6 +24,8 @@ let removeFails: boolean
+ let unreadable: boolean
+ 
+ const storage = {
++  get length() { return values.size },
++  key: (index: number) => [...values.keys()][index] ?? null,
+   getItem: (key: string) => values.get(key) ?? null,
+   setItem: (key: string, value: string) => void values.set(key, value),
+ }
+@@ -44,7 +46,7 @@ const resolve = (overrides: Partial<ReturnType<typeof createMist>> = {}) =>
+ /** Puts the blocks that an earlier version wrote for `record`, and its pointer. */
+ function storeAsBlocks(record: unknown) {
+   files.set(chunk, encode(record))
+-  files.set(root, new TextEncoder().encode(`dnameitc-sharedfchunks\u0081x;${chunk}`))
++  files.set(root, new Uint8Array([0xa3, ...new TextEncoder().encode(`dnameitc-sharedfchunks\u0081x;${chunk}`)]))
+   values.set(pointerKey, root)
+ }
+ 
+@@ -56,11 +58,12 @@ beforeEach(() => {
+   removeFails = false
+   unreadable = false
+   const blocks = {
++    keys: async function* () { yield* [...files.keys()] },
+     getFileHandle: async (name: string) => {
+       if (unreadable) throw new DOMException('locked', 'NotReadableError')
+       const content = files.get(name)
+       if (!content) throw new DOMException('missing', 'NotFoundError')
+-      return { getFile: async () => new Blob([content.slice()]) }
++      return { getFile: async () => new File([content.slice()], name, { lastModified: 0 }) }
+     },
+     removeEntry: async (name: string) => {
+       if (removeFails) throw new DOMException('locked', 'NoModificationAllowedError')
+@@ -69,15 +72,20 @@ beforeEach(() => {
+   }
+   const directory = {
+     getDirectoryHandle: async (name: string) => {
++      if (name === 'mistlib-meta') return { keys: async function* () {} }
+       assert.equal(name, 'mistlib-blocks')
+       return blocks
+     },
+   }
+   Object.defineProperty(navigator, 'storage', { configurable: true, value: { getDirectory: async () => directory } })
++  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: storage })
++  Object.defineProperty(globalThis, 'indexedDB', { configurable: true, value: { databases: async () => [] } })
+ })
+ 
+ afterEach(() => {
+   Reflect.deleteProperty(navigator, 'storage')
++  Reflect.deleteProperty(globalThis, 'localStorage')
++  Reflect.deleteProperty(globalThis, 'indexedDB')
+   assert.deepEqual(peerReadableCalls, [])
+ })
+ 
+@@ -101,6 +109,17 @@ test('a record stored as blocks keeps its DID, moves to the key-value store and
+   assert.deepEqual(await resolve(), old)
+ })
+ 
++test("the blocks that a user's file shares stay, but the record moves", async () => {
++  const old = await createDidIdentity()
++  storeAsBlocks(old)
++  const backup = `bafyrei${'c'.repeat(52)}`
++  files.set(backup, new Uint8Array([0xa3, ...new TextEncoder().encode(`dnamenmy-backup.jsonfchunks\u0081x;${chunk}`)]))
++  assert.deepEqual(await resolve(), old)
++  assert.deepEqual(savedRecord(), old)
++  assert.equal(values.get(pointerKey), kvPointer)
++  assert.equal(files.size, 3)
++})
++
+ test('the blocks and the DID stay when the copy cannot be written or read back', async (t) => {
+   quiet(t)
+   const old = await createDidIdentity()
+diff --git a/tests/sharedRecordBlocks.test.ts b/tests/sharedRecordBlocks.test.ts
+new file mode 100644
+index 0000000..d99c947
+--- /dev/null
++++ b/tests/sharedRecordBlocks.test.ts
+@@ -0,0 +1,346 @@
++import assert from 'node:assert/strict'
++import { afterEach, it } from 'node:test'
++import { retireRecordBlocks } from '../src/profile/sharedRecordBlocks.js'
++
++const POINTER_KEY = 'tc-shared-did-identity-cid-v1'
++const KV_POINTER = 'kv:tc-shared-did-identity-v1'
++const ROOT = `bafyrei${'b'.repeat(52)}`
++const CHUNK = `bafkrei${'a'.repeat(52)}`
++const OTHER_ROOT = `bafyrei${'c'.repeat(52)}`
++const OTHER_CHUNK = `bafkrei${'d'.repeat(52)}`
++const NEXT_CHUNK = `bafkrei${'f'.repeat(52)}`
++const PINS = 'm_70696e73'
++const RECORD = 'a made-up record that is long enough'
++
++const encode = (text: string) => new TextEncoder().encode(text)
++const metaFile = (key: string) => `m_${Array.from(encode(key), (byte) => byte.toString(16).padStart(2, '0')).join('')}`
++const pins = (...roots: string[]) => encode(JSON.stringify({ v: 1, roots: Object.fromEntries(roots.map((root) => [root, {}])) }))
++
++/** The manifest that mistlib writes for a file of one chunk (CBOR). */
++function manifest(name: string, size: number, chunk = CHUNK): Uint8Array {
++  const text = (value: string) => [...(value.length < 24 ? [0x60 + value.length] : [0x78, value.length]), ...encode(value)]
++  return Uint8Array.from([0xa3, ...text('name'), ...text(name), ...text('size'), 0x18, size, ...text('chunks'), 0x81, ...text(chunk)])
++}
++
++type Database = Record<string, [key: unknown, value: unknown][]>
++
++/** An origin with an old record, and the parts of localStorage, OPFS and IndexedDB that the check uses. */
++function fakeOrigin() {
++  const local = new Map([[POINTER_KEY, ROOT]])
++  const blocks = new Map([
++    [CHUNK, encode(RECORD)],
++    [ROOT, manifest('did-identity.json', RECORD.length)],
++  ])
++  const meta = new Map([
++    [metaFile('tc-shared-did-identity-v1'), encode(RECORD)],
++    [PINS, pins(ROOT)],
++  ])
++  const databases: Record<string, Database> = {}
++  /** Files that were stored just now; all others are a minute old. */
++  const recent = new Set([ROOT])
++  const removed: string[] = []
++  const failures = { file: '', remove: '', database: false }
++  const hooks = { listDatabases: async () => Object.keys(databases).map((name): { name?: string } => ({ name })) }
++
++  const directory = (files: Map<string, Uint8Array>) => ({
++    keys: async function* () {
++      yield* [...files.keys()]
++    },
++    getFileHandle: async (name: string) => {
++      if (failures.file === name) throw new DOMException('busy', 'NotReadableError')
++      const content = files.get(name)
++      if (!content) throw new DOMException('missing', 'NotFoundError')
++      return { getFile: async () => new File([content.slice()], name, { lastModified: Date.now() - (recent.has(name) ? 0 : 60_000) }) }
++    },
++    removeEntry: async (name: string) => {
++      if (failures.remove === name) throw new DOMException('locked', 'NoModificationAllowedError')
++      removed.push(name)
++      files.delete(name)
++    },
++  })
++  const directories: Record<string, unknown> = { 'mistlib-blocks': directory(blocks), 'mistlib-meta': directory(meta) }
++  const request = (result: () => unknown) => {
++    const pending: { result?: unknown; error?: unknown; onsuccess?: () => void; onerror?: () => void } = {}
++    const settle = () =>
++      queueMicrotask(() => {
++        try {
++          pending.result = result()
++        } catch (error) {
++          pending.error = error
++          return pending.onerror?.()
++        }
++        pending.onsuccess?.()
++      })
++    settle()
++    return { pending, settle }
++  }
++  const openCursor = (entries: [unknown, unknown][]) => {
++    let index = 0
++    const { pending, settle } = request(() => {
++      const entry = entries[index]
++      return entry
++        ? {
++            key: entry[0],
++            value: entry[1],
++            continue: () => {
++              index++
++              settle()
++            },
++          }
++        : null
++    })
++    return pending
++  }
++  const globals = {
++    navigator: {
++      storage: {
++        getDirectory: async () => ({
++          getDirectoryHandle: async (name: string) => {
++            if (!directories[name]) throw new DOMException('missing', 'NotFoundError')
++            return directories[name]
++          },
++        }),
++      },
++    },
++    localStorage: {
++      get length() {
++        return local.size
++      },
++      key: (index: number) => [...local.keys()][index] ?? null,
++      getItem: (key: string) => local.get(key) ?? null,
++      setItem: (key: string, value: string) => void local.set(key, value),
++    },
++    indexedDB: {
++      databases: () => hooks.listDatabases(),
++      open: (name: string) =>
++        request(() => {
++          if (failures.database) throw new DOMException('broken', 'UnknownError')
++          return {
++            objectStoreNames: Object.keys(databases[name]),
++            close: () => {},
++            transaction: (store: string) => ({ objectStore: () => ({ openCursor: () => openCursor(databases[name][store]) }) }),
++          }
++        }).pending,
++    },
++  }
++  for (const [name, value] of Object.entries(globals))
++    Object.defineProperty(globalThis, name, { configurable: true, writable: true, value })
++  return { local, blocks, meta, databases, recent, removed, failures, hooks, directories, pointer: () => local.get(POINTER_KEY) }
++}
++type Origin = ReturnType<typeof fakeOrigin>
++
++const names = ['navigator', 'localStorage', 'indexedDB']
++const originals = names.map((name) => [name, Object.getOwnPropertyDescriptor(globalThis, name)] as const)
++afterEach(() => {
++  for (const [name, original] of originals) {
++    if (original) Object.defineProperty(globalThis, name, original)
++    else Reflect.deleteProperty(globalThis, name)
++  }
++})
++
++/** A large file whose chunks end inside a CID, `at` characters into it. */
++const cut =
++  (cid: string, at: number) =>
++  ({ blocks }: Origin) => {
++    blocks.set(OTHER_CHUNK, encode(`link: ${cid.slice(0, at)}`))
++    blocks.set(NEXT_CHUNK, encode(`${cid.slice(at)} end`))
++  }
++/** References that are looked for once, and those that are looked for again right before the deletion. */
++const contentReferences: Record<string, (origin: Origin) => void> = {
++  'the content of another block': ({ blocks }) => blocks.set(OTHER_CHUNK, encode(`link: ${ROOT}`)),
++  'a CID that is cut early': cut(ROOT, 12),
++  'a CID that is cut in the middle': cut(CHUNK, 30),
++  'a CID that is cut late': cut(CHUNK, 50),
++  'an IndexedDB key': ({ databases }) => {
++    databases.example = {
++      empty: [],
++      files: [
++        ['other', 1],
++        [['file', CHUNK], 1],
++      ],
++    }
++  },
++  'an IndexedDB value': ({ databases }) => {
++    databases.example = { files: [[1, { list: [null, { cid: ROOT }] }]] }
++  },
++  'an IndexedDB property name': ({ databases }) => {
++    databases.example = { files: [[1, { [ROOT]: 1 }]] }
++  },
++  'an IndexedDB Map': ({ databases }) => {
++    databases.example = { files: [[1, new Map([[ROOT, 1]])]] }
++  },
++  'an IndexedDB Set': ({ databases }) => {
++    databases.example = { files: [[1, new Set([CHUNK])]] }
++  },
++  'IndexedDB bytes': ({ databases }) => {
++    databases.example = { files: [[1, { bytes: encode(`x${CHUNK}`) }]] }
++  },
++  'an IndexedDB Blob': ({ databases }) => {
++    databases.example = { files: [[1, { blob: new Blob([`x${ROOT}`]) }]] }
++  },
++  'a database with an empty name': ({ databases }) => {
++    databases[''] = { files: [[1, CHUNK]] }
++  },
++}
++const directReferences: Record<string, (origin: Origin) => void> = {
++  "a user's file with the same content": ({ blocks }) => blocks.set(OTHER_ROOT, manifest('my-backup.json', RECORD.length)),
++  "a user's file with the chunk among others": ({ blocks }) => blocks.set(OTHER_ROOT, encode(`x;${CHUNK}x;${OTHER_CHUNK}`)),
++  'a pin of another copy': ({ blocks, meta }) => {
++    blocks.set(OTHER_ROOT, manifest('tc-shared', RECORD.length))
++    meta.set(PINS, pins(ROOT, OTHER_ROOT))
++  },
++  'a pin of the chunk': ({ meta }) => meta.set(PINS, pins(ROOT, CHUNK)),
++  'a key-value entry': ({ meta }) => meta.set(metaFile('tc-example'), encode(`{"file":"${ROOT}"}`)),
++  'the name of a key-value entry': ({ meta }) => meta.set(metaFile(`tc-example:${ROOT}`), encode('1')),
++  'a localStorage value': ({ local }) => local.set('tc-example', `{"file":"${ROOT}"}`),
++  'a localStorage key': ({ local }) => local.set(`tc-example:${CHUNK}`, '1'),
++}
++
++for (const [name, refer] of Object.entries({ ...contentReferences, ...directReferences })) {
++  it(`keeps every block for ${name}`, async () => {
++    const origin = fakeOrigin()
++    refer(origin)
++    const before = new Map(origin.blocks)
++    await retireRecordBlocks(ROOT)
++    assert.deepEqual(origin.blocks, before)
++    assert.deepEqual(origin.removed, [])
++    assert.equal(origin.pointer(), KV_POINTER)
++  })
++}
++
++for (const [name, refer] of Object.entries(directReferences)) {
++  it(`keeps every block for ${name} that appears during the check`, async () => {
++    const origin = fakeOrigin()
++    origin.hooks.listDatabases = async () => {
++      refer(origin)
++      return []
++    }
++    await retireRecordBlocks(ROOT)
++    assert.deepEqual(origin.removed, [])
++    assert.equal(origin.pointer(), KV_POINTER)
++  })
++}
++
++it('deletes every manifest of the record after the chunk, and nothing else', async () => {
++  const origin = fakeOrigin()
++  const userRoot = `bafyrei${'e'.repeat(52)}`
++  origin.blocks.set(OTHER_ROOT, manifest('tc-shared', RECORD.length))
++  origin.blocks.set(userRoot, manifest('notes.txt', 40, OTHER_CHUNK))
++  origin.blocks.set(OTHER_CHUNK, encode('unrelated'))
++  origin.meta.set(PINS, pins(ROOT, userRoot))
++  origin.local.set('tc-example', userRoot)
++  // mistseed's own list needs none of the blocks.
++  origin.local.set('tc-shared-did-identity-old-cids-v1', ROOT)
++  origin.databases.example = { files: [[1, { cid: userRoot, blob: new Blob(['unrelated']) }]] }
++  await Promise.all([retireRecordBlocks(ROOT), retireRecordBlocks(ROOT)])
++  assert.deepEqual(origin.removed, [CHUNK, OTHER_ROOT, ROOT])
++  assert.deepEqual([...origin.blocks.keys()].sort(), [OTHER_CHUNK, userRoot].sort())
++  assert.equal(origin.pointer(), KV_POINTER)
++})
++
++it('keeps blocks whose manifest has another name', async () => {
++  const origin = fakeOrigin()
++  origin.blocks.set(ROOT, manifest('my-backup.json', RECORD.length))
++  await retireRecordBlocks(ROOT)
++  assert.equal(origin.blocks.size, 2)
++  assert.equal(origin.pointer(), KV_POINTER)
++})
++
++it('leaves the blocks and the pointer alone when another app moves the pointer during the check', async () => {
++  const origin = fakeOrigin()
++  origin.hooks.listDatabases = async () => {
++    origin.local.set(POINTER_KEY, OTHER_ROOT)
++    return []
++  }
++  await retireRecordBlocks(ROOT)
++  assert.equal(origin.blocks.size, 2)
++  assert.equal(origin.pointer(), OTHER_ROOT)
++})
++
++const obstacles: Record<string, (origin: Origin) => () => void> = {
++  'the pins cannot be read': ({ failures }) => {
++    failures.file = PINS
++    return () => {
++      failures.file = ''
++    }
++  },
++  'the pins have another format': ({ meta }) => {
++    meta.set(PINS, encode('{"v":2}'))
++    return () => {
++      meta.set(PINS, pins(ROOT))
++    }
++  },
++  'the key-value store is not found': ({ directories }) => {
++    const meta = directories['mistlib-meta']
++    delete directories['mistlib-meta']
++    return () => {
++      directories['mistlib-meta'] = meta
++    }
++  },
++  'a block cannot be read': ({ blocks, failures }) => {
++    blocks.set(OTHER_CHUNK, encode('unrelated'))
++    failures.file = OTHER_CHUNK
++    return () => {
++      failures.file = ''
++      blocks.delete(OTHER_CHUNK)
++    }
++  },
++  'a database cannot be read': ({ databases, failures }) => {
++    databases.example = {}
++    failures.database = true
++    return () => {
++      failures.database = false
++    }
++  },
++  'a database has no name': ({ hooks }) => {
++    const { listDatabases } = hooks
++    hooks.listDatabases = async () => [{}]
++    return () => {
++      hooks.listDatabases = listDatabases
++    }
++  },
++  'another app is storing the record': ({ blocks, recent }) => {
++    blocks.set(OTHER_ROOT, manifest('tc-shared', RECORD.length))
++    recent.add(OTHER_ROOT)
++    return () => {
++      recent.delete(OTHER_ROOT)
++    }
++  },
++  'the chunk cannot be deleted': ({ failures }) => {
++    failures.remove = CHUNK
++    return () => {
++      failures.remove = ''
++    }
++  },
++}
++for (const [name, obstruct] of Object.entries(obstacles)) {
++  it(`changes nothing while ${name}, and finishes later`, async () => {
++    const origin = fakeOrigin()
++    const recover = obstruct(origin)
++    const before = new Map(origin.blocks)
++    await assert.rejects(retireRecordBlocks(ROOT))
++    assert.deepEqual(origin.blocks, before)
++    assert.equal(origin.pointer(), ROOT)
++    recover()
++    await retireRecordBlocks(ROOT)
++    assert.equal(origin.blocks.size, 0)
++    assert.equal(origin.pointer(), KV_POINTER)
++  })
++}
++
++it('keeps the pointer to the old record until the check is done', async () => {
++  const origin = fakeOrigin()
++  let finish = () => {}
++  origin.hooks.listDatabases = () =>
++    new Promise((resolve) => {
++      finish = () => resolve([])
++    })
++  const retired = retireRecordBlocks(ROOT)
++  await new Promise((resolve) => setTimeout(resolve, 20))
++  assert.equal(origin.pointer(), ROOT)
++  assert.equal(origin.blocks.size, 2)
++  finish()
++  await retired
++  assert.equal(origin.blocks.size, 0)
++  assert.equal(origin.pointer(), KV_POINTER)
++})

@@ -45,22 +45,22 @@ checks again on the next `nodeStorageBackend()`, so the blocks go once nothing n
 - The key of another DID that an old app published is not copied before its blocks are deleted, as before. tc-chat copies it.
 
 The check reads every block, once per record: 2.9 s with 5,000 chunks of 160 kB in Chromium, and no time when there is no old record.
-It is repeated on each start while only the content of another block refers to the record. An app that stops waiting after 5 seconds, as tc-lingo and tc-books do,
+In mistseed it is repeated on each start while only the content of another block refers to the record. An app that stops waiting after 5 seconds, as tc-lingo and tc-books do,
 must not treat that as a failed deletion and set the pointer back while the check is still running.
 
 ## Apps
 
-Checked on 2026-12-31 by running each app's own code at the head of `develop`, with the app as the first to start.
+Checked on 2027-01-01 by running each app's own code at the head of `develop`, with the app as the first to start.
 
 | App | Commit | Deletes blocks that other data needs | Needed |
 | --- | --- | --- | --- |
 | tc-chat | `b3db0b3` | No | Nothing for this fault. See the note on mistseed's list above |
-| mistseed | `5e467c4` | **Yes** | Fixed here. Apps that call `nodeStorageBackend()` get it with the next release |
-| tc-storage | `e87dc98` | **Yes** | The conditions in `deleteLocalFile`, `src/storage/localBlocks.ts`. It deletes before it changes the pointer, so the pointer to this record must not count as a reference, or has to change first |
-| tc-vrm-viewer | `fdb922d` | **Yes** | The conditions in `deleteLocalFile`, `src/profile/localBlocks.ts` |
-| tc-lingo | `47ec1a1` | **Yes** | The conditions in `deleteLocalFile`, `src/lib/did/localBlocks.ts`, and the 5-second limit |
-| tc-books | `e51835e` | **Yes** | The conditions in `deleteLocalFile`, `src/lib/localBlocks.ts`, and the 5-second limit |
-| tc-music | `3d1a94c` | **Yes** | The conditions in `remove`, `src/shared-record.ts` |
+| mistseed | `59b703f` | No | Nothing. Apps that call `nodeStorageBackend()` get the fix with the next release |
+| tc-storage | `7ec8f9e` | No | Nothing |
+| tc-vrm-viewer | `fdb922d` | **Yes** | [tc-vrm-viewer.patch](../interop/shared-blocks/patches/tc-vrm-viewer.patch) |
+| tc-lingo | `47ec1a1` | **Yes** | [tc-lingo.patch](../interop/shared-blocks/patches/tc-lingo.patch) |
+| tc-books | `e51835e` | **Yes** | [tc-books.patch](../interop/shared-blocks/patches/tc-books.patch) |
+| tc-music | `3d1a94c` | **Yes** | [tc-music.patch](../interop/shared-blocks/patches/tc-music.patch) |
 
 "Yes" means all six references of the check: a file with the same content, the pin of another copy, IndexedDB, a key-value entry, localStorage and the content of
 another file. **As long as one of these apps is not fixed, the data is lost when that app starts first**, whatever the others do.
@@ -68,12 +68,24 @@ When the record was stored under both names and nothing else needs it, the same 
 
 tc-travel (`5ca6718`) only reads the shared record. This was read in its code, not run.
 
+### The patches
+
+Each patch applies to the commit in the table and brings its tests. All four add the same module, `retireRecordBlocks`, in the style of the app. It follows the conditions above, with two
+differences from `deleteRecordBlocks`, because these apps keep no list of old CIDs:
+
+- **The pointer names the old record until the slow check is done**, and does not count as a reference. It changes right before the last check and the deletion. If the page is closed during
+  the check, the next start does it again. tc-lingo and tc-books still wait for 5 seconds at most; the check then goes on, and nothing sets the pointer back.
+- **When something cannot be read, a copy is less than 10 seconds old, or a block cannot be deleted, the pointer stays at the old record**, so the next start tries again. The record in the
+  key-value store is used meanwhile.
+
+When something else needs the blocks, the pointer changes for good, and these apps do not look at the blocks again.
+
 ## Run the check again
 
 ```sh
 npm ci && npm run build
 npx playwright-core install --only-shell chromium   # once
-node interop/shared-blocks/run.mjs                  # about a minute; exit code 0 when every checked case passes
+node interop/shared-blocks/run.mjs                  # about a minute; exit code 0 when every fixed case passes
 ```
 
 [run.mjs](../interop/shared-blocks/run.mjs) clones the apps at the commits above and builds a page for each that calls the app's own function for resolving the shared
@@ -82,8 +94,10 @@ compares every block, key-value entry, localStorage entry and the test's databas
 the blocks, and three in which they must go (the record alone, pinned by tc-storage, and stored under both names).
 
 - **present**: each app unchanged and alone. The table above comes from this part.
-- **checked**: the same apps with `deleteRecordBlocks` in place of their own deletion (tc-chat keeps its own), in all 24 orders of tc-storage, tc-vrm-viewer, tc-chat and mistseed,
-  and in three more that start with tc-lingo, tc-books and tc-music. All 243 cases passed: other data was never changed, and the blocks went when nothing needed them.
+- **fixed**: the same apps with their patches, and mistseed from the working tree. Each alone, then in all 24 orders of tc-storage, tc-vrm-viewer, tc-chat and mistseed,
+  and in three more that start with tc-lingo, tc-books and tc-music. All 63 cases alone and all 243 in order passed: other data was never changed, and the blocks went when nothing needed them.
 
-This shows that the conditions are enough in every order, not that the apps already follow them. The last results are in
-[results.json](../interop/shared-blocks/results/results.json). `src/__tests__/identity.test.ts` has further references, such as bytes in IndexedDB, split CIDs and unreadable pins.
+Once a patch is in an app's `develop`, set the app's `commit` in `run.mjs` to it, and remove `patch: true` and the patch. Its row in **present** must then pass.
+
+The last results are in [results.json](../interop/shared-blocks/results/results.json). `src/__tests__/identity.test.ts` and the tests in the patches have further references, such as bytes in
+IndexedDB, split CIDs and unreadable pins.

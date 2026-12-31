@@ -14,26 +14,24 @@ const here = fileURLToPath(new URL(".", import.meta.url)), root = join(here, "..
 const { values } = parseArgs({ options: { out: { type: "string", default: join(here, "results") } } });
 const POINTER = "kv:tc-shared-did-identity-v1";
 
-/** `entry` runs the app's own code that resolves the shared DID. `remove` finds the deletion that the checked variant replaces. */
-const blocksModule = { pattern: /export async function deleteLocalFile\(cid: string\): Promise<void> \{[\s\S]*?\n\}/, checked: "export { retire as deleteLocalFile } from ADAPTER" };
+/** `entry` runs the app's own code that resolves the shared DID. With `patch`, the app needs patches/<app>.patch, which is not in its `develop` yet. */
 const APPS = {
   "tc-storage": {
-    commit: "e87dc98", entry: `import { createSharedIdentityStore } from "APP/src/storage/mistStorage.ts";
+    commit: "7ec8f9e", entry: `import { createSharedIdentityStore } from "APP/src/storage/mistStorage.ts";
       import { reconcileSharedDidIdentity, resolveDidIdentity } from "APP/src/crypto/sharedDidIdentity.ts";
       window.launch = async () => { const store = createSharedIdentityStore(), { did } = await resolveDidIdentity(store); await reconcileSharedDidIdentity(store); return did; };`,
-    remove: { file: "src/storage/localBlocks.ts", ...blocksModule },
   },
   "tc-vrm-viewer": {
     commit: "fdb922d", entry: `import { getIdentityStore } from "APP/src/profile/identityStorage.ts";
       import { ensureSharedDidIdentity } from "APP/src/profile/didIdentity.ts";
       window.launch = async () => (await ensureSharedDidIdentity({ store: await getIdentityStore("fake-node") })).did;`,
-    remove: { file: "src/profile/localBlocks.ts", ...blocksModule },
+    patch: true,
   },
   "tc-chat": {
     commit: "b3db0b3", entry: `import { resolveSharedIdentity } from "APP/src/lib/identityStorage.ts"; window.launch = async () => (await resolveSharedIdentity()).did;`,
   },
   "mistseed": {
-    commit: "5e467c4", entry: `import { ensureSharedDidIdentity, nodeStorageBackend } from "APP/src/identity.ts";
+    commit: "59b703f", entry: `import { ensureSharedDidIdentity, nodeStorageBackend } from "APP/src/identity.ts";
       import { configureNode } from "APP/src/node.ts";
       configureNode({ app: "fake-app" });
       window.launch = async () => (await ensureSharedDidIdentity({ app: "fake-app", backend: await nodeStorageBackend() })).did;`,
@@ -41,18 +39,18 @@ const APPS = {
   },
   "tc-lingo": {
     commit: "47ec1a1", entry: `import { ensureDidIdentity } from "APP/src/lib/did/identity.ts"; window.launch = async () => (await ensureDidIdentity()).did;`,
-    remove: { file: "src/lib/did/localBlocks.ts", ...blocksModule },
+    patch: true,
   },
   "tc-books": {
     commit: "e51835e", entry: `import { resolveSharedIdentity } from "APP/src/lib/sharedIdentity.ts"; window.launch = async () => (await resolveSharedIdentity()).did;`,
-    remove: { file: "src/lib/localBlocks.ts", ...blocksModule },
+    patch: true,
   },
   "tc-music": {
     commit: "3d1a94c", entry: `import { loadIdentity } from "APP/src/identity.ts";
       import { configureNode } from "APP/node_modules/@tik-choco/mistseed/dist/index.js";
       configureNode({ app: "tc-music" });
       window.launch = async () => (await loadIdentity()).did;`,
-    remove: { file: "src/shared-record.ts", pattern: /remove: async \(\) => \{ for .*\},\n/, checked: "remove: async () => { await (await import(ADAPTER)).retire(cid) },\n" },
+    patch: true,
   },
 };
 /** Whether the record's blocks must go, or everything must stay. */
@@ -79,45 +77,26 @@ async function parallel(count, list, work) {
   return results;
 }
 
-/** The page of one app, as it is at its commit or with the check in place of its own deletion. */
-async function buildPage(name, entry, plugins = []) {
+/** The page of one app, as it is in the folder it was cloned to. */
+async function buildPage(name, entry) {
   const folder = join(work, "pages", name);
   await mkdir(folder, { recursive: true });
   await writeFile(join(folder, "index.html"), '<!doctype html><meta charset="utf-8"><script type="module" src="./main.js"></script>');
   await writeFile(join(folder, "main.js"), entry);
-  await build({ configFile: false, root: folder, base: `/${name}/`, logLevel: "error", plugins, build: { outDir: join(work, "site", name), target: "es2022", minify: false } });
-}
-function replaceDeletion(checkout, { file, pattern, checked }) {
-  let replaced = false;
-  const path = join(checkout, file);
-  return { name: "checked-deletion", enforce: "pre",
-    transform(code, id) {
-      if (id !== path) return;
-      if (code.split(pattern).length !== 2) throw new Error(`${file} has another deletion now`);
-      replaced = true;
-      return code.replace(pattern, () => checked.replace("ADAPTER", JSON.stringify(join(work, "adapter.js"))));
-    },
-    buildEnd(error) { if (!error && !replaced) throw new Error(`${file} was not used`); },
-  };
+  await build({ configFile: false, root: folder, base: `/${name}/`, logLevel: "error", build: { outDir: join(work, "site", name), target: "es2022", minify: false } });
 }
 
 try {
-  // What an app without its own check has to do: the pointer first, then the check. The kept blocks need no second attempt here.
-  await writeFile(join(work, "adapter.js"), `import { deleteRecordBlocks } from ${JSON.stringify(join(root, "src/local-blocks.ts"))};
-    export async function retire(cid) {
-      const key = "tc-shared-did-identity-cid-v1";
-      if (localStorage.getItem(key)?.trim() === cid) localStorage.setItem(key, ${JSON.stringify(POINTER)});
-      await deleteRecordBlocks(cid);
-    }`);
   const commits = {};
   await parallel(4, names, async name => {
-    const { commit, entry, remove, checkedFrom } = APPS[name], checkout = join(work, "apps", name);
+    const { commit, entry, patch, checkedFrom } = APPS[name], checkout = join(work, "apps", name);
     await run("git", ["clone", "-q", "--branch", "develop", `https://github.com/tik-choco/${name}.git`, checkout], work);
     await run("git", ["checkout", "-q", commit], checkout);
     commits[name] = await run("git", ["rev-parse", "HEAD"], checkout);
     await run("npm", ["ci", "--ignore-scripts", "--no-audit", "--no-fund"], checkout);
     await buildPage(`${name}-present`, entry.replaceAll("APP", checkout));
-    await buildPage(`${name}-checked`, entry.replaceAll("APP", checkedFrom ?? checkout), remove && [replaceDeletion(checkout, remove)]);
+    if (patch) await run("git", ["apply", join(here, "patches", `${name}.patch`)], checkout);
+    await buildPage(`${name}-fixed`, entry.replaceAll("APP", checkedFrom ?? checkout));
   });
   await buildPage("data", `import ${JSON.stringify(join(here, "page.ts"))};`);
   server = await preview({ configFile: false, root: work, logLevel: "error", build: { outDir: join(work, "site") }, preview: { host: "127.0.0.1", port: 0 } });
@@ -161,17 +140,20 @@ try {
     } finally { await context.close(); }
   };
   const kinds = Object.keys(KINDS), cases = (orders, variant) => orders.flatMap(order => kinds.map(kind => ({ kind, order, variant })));
-  const results = await parallel(8, [...cases(names.map(name => [name]), "present"), ...cases(ORDERS, "checked")], check);
+  const alone = names.map(name => [name]);
+  const results = await parallel(12, [...cases(alone, "present"), ...cases(alone, "fixed"), ...cases(ORDERS, "fixed")], check);
 
   const verdicts = list => Object.fromEntries(kinds.map(kind => [kind, [...new Set(list.filter(result => result.kind === kind).flatMap(result => result.problems))].join("; ") || "pass"]));
-  const present = Object.fromEntries(names.map(name => [name, verdicts(results.filter(result => result.variant === "present" && result.order[0] === name))]));
-  const checked = results.filter(result => result.variant === "checked"), failed = checked.filter(result => result.problems.length);
-  const report = { date: new Date().toISOString(), browser: browser.version(), commits, expected: KINDS,
-    present, checked: { orders: ORDERS.map(order => order.join(" > ")), cases: checked.length, verdicts: verdicts(checked), failed } };
+  const table = variant => Object.fromEntries(names.map(name => [name, verdicts(results.filter(({ order, ...result }) => result.variant === variant && order.length === 1 && order[0] === name))]));
+  const present = table("present"), fixed = table("fixed"), ordered = results.filter(({ order }) => order.length > 1);
+  const failed = results.filter(({ variant, problems }) => variant === "fixed" && problems.length);
+  const report = { date: new Date().toISOString(), browser: browser.version(), commits, patched: names.filter(name => APPS[name].patch), expected: KINDS,
+    present, fixed, orders: { orders: ORDERS.map(order => order.join(" > ")), cases: ordered.length, verdicts: verdicts(ordered) }, failed };
   await mkdir(values.out, { recursive: true });
   await writeFile(join(values.out, "results.json"), `${JSON.stringify(report, null, 2)}\n`);
-  console.table(present);
-  console.log(`checked: ${checked.length - failed.length} of ${checked.length} cases passed in ${ORDERS.length} orders`);
+  console.log("present:"); console.table(present);
+  console.log("fixed:"); console.table(fixed);
+  console.log(`fixed, in ${ORDERS.length} orders: ${ordered.filter(({ problems }) => !problems.length).length} of ${ordered.length} cases passed`);
   for (const { kind, order, problems } of failed) console.log(kind, order.join(" > "), problems.join("; "));
   if (failed.length) process.exitCode = 1;
 } finally {

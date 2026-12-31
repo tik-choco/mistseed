@@ -1,15 +1,21 @@
 {
-  "date": "2026-12-31T04:55:31.345Z",
+  "date": "2026-12-31T15:28:57.657Z",
   "browser": "159.0.8154.6",
   "commits": {
     "tc-vrm-viewer": "fdb922ddb480f212cfdc49b3bd47ab5c3356c8b2",
-    "mistseed": "5e467c41c25a86d47620de2dd2cbffbc831fa5f9",
-    "tc-storage": "e87dc98926b7dd9dbf0327ce8326f3fb9cf3cee5",
+    "tc-storage": "7ec8f9e1a30c509c045b4dc54539d68d589d2814",
+    "mistseed": "59b703f4b18649966ad951301d4533022384ee48",
     "tc-chat": "b3db0b387c187dc16efc3f2ef16187ee5c7f5507",
     "tc-books": "e51835e15564b7e531a48e6ad1888fecacb5ab30",
-    "tc-music": "3d1a94c76f62bffc38f36d36927f82b364f2872a",
-    "tc-lingo": "47ec1a167ea53c2069f7d789c7db1303dcb85bb9"
+    "tc-lingo": "47ec1a167ea53c2069f7d789c7db1303dcb85bb9",
+    "tc-music": "3d1a94c76f62bffc38f36d36927f82b364f2872a"
   },
+  "patched": [
+    "tc-vrm-viewer",
+    "tc-lingo",
+    "tc-books",
+    "tc-music"
+  ],
   "expected": {
     "alone": "deleted",
     "own-pin": "deleted",
@@ -25,13 +31,13 @@
     "tc-storage": {
       "alone": "pass",
       "own-pin": "pass",
-      "copy": "the key is gone, but a manifest of it is left",
-      "file": "blocks that other data needs were deleted; the file cannot be opened",
-      "pin": "blocks that other data needs were deleted; the file cannot be opened",
-      "indexedDB": "blocks that other data needs were deleted",
-      "kv": "blocks that other data needs were deleted",
-      "localStorage": "blocks that other data needs were deleted",
-      "content": "blocks that other data needs were deleted"
+      "copy": "pass",
+      "file": "pass",
+      "pin": "pass",
+      "indexedDB": "pass",
+      "kv": "pass",
+      "localStorage": "pass",
+      "content": "pass"
     },
     "tc-vrm-viewer": {
       "alone": "pass",
@@ -58,13 +64,13 @@
     "mistseed": {
       "alone": "pass",
       "own-pin": "pass",
-      "copy": "the key is gone, but a manifest of it is left",
-      "file": "blocks that other data needs were deleted; the file cannot be opened",
-      "pin": "blocks that other data needs were deleted; the file cannot be opened",
-      "indexedDB": "blocks that other data needs were deleted",
-      "kv": "blocks that other data needs were deleted",
-      "localStorage": "blocks that other data needs were deleted",
-      "content": "blocks that other data needs were deleted"
+      "copy": "pass",
+      "file": "pass",
+      "pin": "pass",
+      "indexedDB": "pass",
+      "kv": "pass",
+      "localStorage": "pass",
+      "content": "pass"
     },
     "tc-lingo": {
       "alone": "pass",
@@ -100,7 +106,86 @@
       "content": "blocks that other data needs were deleted"
     }
   },
-  "checked": {
+  "fixed": {
+    "tc-storage": {
+      "alone": "pass",
+      "own-pin": "pass",
+      "copy": "pass",
+      "file": "pass",
+      "pin": "pass",
+      "indexedDB": "pass",
+      "kv": "pass",
+      "localStorage": "pass",
+      "content": "pass"
+    },
+    "tc-vrm-viewer": {
+      "alone": "pass",
+      "own-pin": "pass",
+      "copy": "pass",
+      "file": "pass",
+      "pin": "pass",
+      "indexedDB": "pass",
+      "kv": "pass",
+      "localStorage": "pass",
+      "content": "pass"
+    },
+    "tc-chat": {
+      "alone": "pass",
+      "own-pin": "pass",
+      "copy": "pass",
+      "file": "pass",
+      "pin": "pass",
+      "indexedDB": "pass",
+      "kv": "pass",
+      "localStorage": "pass",
+      "content": "pass"
+    },
+    "mistseed": {
+      "alone": "pass",
+      "own-pin": "pass",
+      "copy": "pass",
+      "file": "pass",
+      "pin": "pass",
+      "indexedDB": "pass",
+      "kv": "pass",
+      "localStorage": "pass",
+      "content": "pass"
+    },
+    "tc-lingo": {
+      "alone": "pass",
+      "own-pin": "pass",
+      "copy": "pass",
+      "file": "pass",
+      "pin": "pass",
+      "indexedDB": "pass",
+      "kv": "pass",
+      "localStorage": "pass",
+      "content": "pass"
+    },
+    "tc-books": {
+      "alone": "pass",
+      "own-pin": "pass",
+      "copy": "pass",
+      "file": "pass",
+      "pin": "pass",
+      "indexedDB": "pass",
+      "kv": "pass",
+      "localStorage": "pass",
+      "content": "pass"
+    },
+    "tc-music": {
+      "alone": "pass",
+      "own-pin": "pass",
+      "copy": "pass",
+      "file": "pass",
+      "pin": "pass",
+      "indexedDB": "pass",
+      "kv": "pass",
+      "localStorage": "pass",
+      "content": "pass"
+    }
+  },
+  "orders": {
     "orders": [
       "tc-storage > tc-vrm-viewer > tc-chat > mistseed",
       "tc-storage > tc-vrm-viewer > mistseed > tc-chat",
@@ -141,7 +226,7 @@
       "kv": "pass",
       "localStorage": "pass",
       "content": "pass"
-    },
-    "failed": []
-  }
+    }
+  },
+  "failed": []
 }
