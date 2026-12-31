@@ -99,7 +99,20 @@ minute. Results on 2026-12-31, in three notes with each browser as the writer on
 The first also requires that the caret stays inside the text and that the editor is not replaced. In the second, "wrong" means
 that the keys went into another block.
 
-tc-note's `develop` has this fix since `0a43ce49d704`.
+tc-note's `develop` has this fix since `0a43ce49d704`, whose files are exactly those that the patch gives. Nothing was missing.
+
+It was checked again on 2026-12-31 at `58b2dd0ef2f08bc6a9d660faf71543478d571d2f`, then the head of `develop`:
+
+| Check | `321bdd516c7e`, before the fix | `58b2dd0ef2f0` |
+| --- | --- | --- |
+| Peer adds a line above, then removes it (two browsers) | 6 of 6 wrong | 0 of 6 wrong |
+| Peer removes the block being edited (two browsers) | 6 of 6 wrong | 0 of 6 wrong |
+| The tests that `0a43ce49d704` has in `useCollabTyping.test.ts` | 6 of 11 fail | all pass |
+| All tests | not run | 1336 pass, in 121 files |
+| `npm ci --strict-peer-deps` and the build | not recorded | pass |
+
+At `58b2dd0ef2f0` every other line of [typing.mjs](typing.mjs) passed too, with two rounds of each input, and so did the moves and the
+Enter of the next section.
 
 ## Two people in one block after a move or an Enter
 
@@ -131,4 +144,5 @@ With the patch, the inputs and the other changes above still pass, all 1323 test
 [browser.mjs](browser.mjs) passes with `cb4ae8b440db` in one browser and the patched build in the other, both ways round.
 That pair was not tried with moves or Enter. A conversion (IME) that is open while the peer moves the block was not tried either.
 
-Still open: leaving a block removes every empty block in the note, also one that a peer is in. That peer's editor closes.
+At `cb4ae8b440db` with the patch, leaving a block still removed every empty block in the note, also one that a peer is in.
+`58b2dd0ef2f0` changes this: it tells peers which block is open and keeps it. That was not tried in two browsers here.
