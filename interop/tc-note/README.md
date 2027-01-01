@@ -144,5 +144,19 @@ With the patch, the inputs and the other changes above still pass, all 1323 test
 [browser.mjs](browser.mjs) passes with `cb4ae8b440db` in one browser and the patched build in the other, both ways round.
 That pair was not tried with moves or Enter. A conversion (IME) that is open while the peer moves the block was not tried either.
 
+tc-note's `develop` has this fix since `abb3d6f20f01`. Its files are those that the patch gives, plus one more test in
+`NotePaneSelection.test.ts`. Nothing was missing. It was checked again on 2027-01-01 at
+`0866232bdf6f4132526db050a76f77ac4f4df110`, then the head of `develop`:
+
+| Check | `cb4ae8b440db`, before the fix | `0866232bdf6f` |
+| --- | --- | --- |
+| Peer moves the block being edited, then the one above it (two browsers) | 6 of 6 wrong | 0 of 6 wrong |
+| Peer presses Enter above the empty block being edited, and both type (two browsers) | 6 of 6 wrong | 0 of 6 wrong |
+| The tests that `abb3d6f20f01` has in `useCollabTyping.test.ts` and `blockDiff.test.ts` | 11 of 29 fail | those 11 pass |
+| All tests | not run | 1355 pass, in 121 files |
+| `npm ci --strict-peer-deps` and the build | pass | pass |
+
+Every other line of [typing.mjs](typing.mjs) passed at `0866232bdf6f` too, with two rounds of each input.
+
 At `cb4ae8b440db` with the patch, leaving a block still removed every empty block in the note, also one that a peer is in.
 `58b2dd0ef2f0` changes this: it tells peers which block is open and keeps it. That was not tried in two browsers here.
