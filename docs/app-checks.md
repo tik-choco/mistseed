@@ -40,6 +40,61 @@ after each verdict is the exit code of the command.
 | tc-web-p2p (private) | `75fec15375b64415b8dd703fbb95f6f0a6241131` | 0.2.0 | pass (0), 543 tests | pass (0) | pass (0) | 2027-01-01 | [json](../interop/apps/results/tc-web-p2p.json) | **passed** |
 <!-- results:end -->
 
+## Apps in use
+
+**21 of 24 apps use mistseed**: 21 in use, 3 not in use, 0 unconfirmed. Two more apps are out of scope and in neither number.
+Counted on 2027-01-01 from the heads of `develop`, 10:01 to 10:02 JST. At the end, all 26 commits below were still the heads
+(`git ls-remote`). None had moved since the count of 02:32 JST on the same day, which gave the same numbers.
+
+This counts use only. Whether an app works is in [Result](#result), which for tc-note is about an older commit and does not have tc-space.
+
+- **In use**: the app's `package.json` has `@tik-choco/mistseed` in `dependencies`, and code that the app's entry point reaches imports a
+  value from it. Imports of types alone, tests and scripts do not count.
+- **Not in use**: neither the dependency nor such an import is there.
+- **Out of scope**: left out by decision, whatever the code does.
+- **Unconfirmed**: the head could not be read, or the two conditions disagree. No app was in this state.
+
+The 24 are the 20 apps of the table above, tc-space, and the three known apps without mistseed. The organisations were not searched again for
+other apps.
+
+"Range" is the version in `package.json`, "Lock" the one in `package-lock.json`. "Import" gives one place as an example, with the entry point of
+mistseed that it uses, and the number of files that count. For private repositories it gives all the entry points used, and no file names.
+
+| App | Commit | Range | Lock | Import | State and reason |
+| --- | --- | --- | --- | --- | --- |
+| gdm-web-world | `6bf1c71ae746c2b0246eb94187742fbc660ee458` | 0.3.1 | 0.3.1 | `src/lib/network.ts:2` (`mistseed/profile`); 16 files | **in use** |
+| tc-books | `5eacf97416438f0522dffc03b6c1e4ae2bf84901` | ^0.2.0 | 0.2.0 | `src/lib/sharedIdentity.ts:9` (`mistseed/identity`); 2 files | **in use** |
+| tc-chat | `b3db0b387c187dc16efc3f2ef16187ee5c7f5507` | 0.4.1 | 0.4.1 | `src/lib/postEnvelope.ts:10` (`mistseed/envelope`); 1 file | **in use** |
+| tc-guild | `8dea94d9e69f8a6db54a67bc161a9a1b7d79372d` | ^0.2.0 | 0.2.0 | `src/lib/network.ts:1` (`mistseed/envelope`); 17 files | **in use** |
+| tc-home | `833436f25fac494b379a29f185607071718c5b2b` | 0.4.2 | 0.4.2 | `src/utils/mist.ts:1` (`mistseed/node`); 5 files | **in use** |
+| tc-jukebox | `7fb0c0703b7c7acad4f343e08c267047bd9d5b7d` | 0.2.0 | 0.2.0 | `src/offscreen/host.ts:1` (`mistseed`); 13 files | **in use** |
+| tc-lingo | `3361c4a3c61c5174e28c1c555337119b823040a3` | 0.4.3 | 0.4.3 | `src/lib/network.ts:3` (`mistseed/node`); 2 files | **in use** |
+| tc-linkai (private) | `e1b62b7c19143114a5150c4969ec93083883892f` | 0.4.1 | 0.4.1 | `mistseed/avatar`, `mistseed/avatar/library`, `mistseed/bus`, `mistseed/envelope`, `mistseed/identity`, `mistseed/mistai`, `mistseed/node`, `mistseed/peer`, `mistseed/profile`, `mistseed/profile/image`, `mistseed/signaling`; 14 files, not named | **in use** |
+| tc-livetail | `b6f185e1464a6a121d3a8b08b309c4094893d6c7` | 0.2.0 | 0.2.0 | `src/lib/mistNode.ts:1` (`mistseed/node`); 5 files | **in use** |
+| tc-meeting | `a82d1ded2f553fb36f45123e2f0232b377bf776f` | 0.4.3 | 0.4.3 | `src/lib/nodeConfig.ts:6` (`mistseed/node`); 2 files | **in use** |
+| tc-mistllm (private) | `c89b0adbadd6f79925bb8c837b22fda6b49d0820` | 0.4.3 | 0.4.3 | `mistseed`, `mistseed/node`; 2 files, not named | **in use** |
+| tc-music | `3d1a94c76f62bffc38f36d36927f82b364f2872a` | 0.4.2 | 0.4.2 | `src/identity.ts:1` (`mistseed`); 4 files | **in use** |
+| tc-news | `d5843487d7fd7455c77c2aac983aeba5b819dc72` | 0.2.0 | 0.2.0 | `src/lib/mistClient.ts:15` (`mistseed/node`); 3 files | **in use** |
+| tc-note | `0866232bdf6f4132526db050a76f77ac4f4df110` | 0.4.4 | 0.4.4 | `src/lib/mistNode.ts:3` (`mistseed/node`); 1 file | **in use** |
+| tc-presenter | `09d7955a29e3e6f6ae2b5f6e8fd09cc0b9e2d7a6` | 0.2.0 | 0.2.0 | `src/lib/mistNode.ts:4` (`mistseed/node`); 5 files | **in use** |
+| tc-space | `10238db57a5e193e333d3ca31156cc837e4c5e64` | 0.4.4 | 0.4.4 | `src/lib/mistNode.ts:6` (`mistseed/node`); 1 file | **in use** |
+| tc-streaming (private) | `18ecdd919b51679a9bf0731c40d59921e300cd66` | 0.2.0 | 0.2.0 | `mistseed/node`, `mistseed/signaling`; 1 file, not named | **in use** |
+| tc-town | `0127f76cf8bdba2837de93d8b5b74b8165edadea` | 0.2.0 | 0.2.0 | `src/lib/mistClient.ts:25` (`mistseed/node`); 2 files | **in use** |
+| tc-vrm-viewer | `995dd2c8a090a8f0de10a3d95d3d2e2edc6f9a8f` | 0.2.0 | 0.2.0 | `src/p2p/p2pMist.ts:1` (`mistseed/signaling`); 7 files | **in use** |
+| tc-vrsns (private) | `8f042f273126ad29a184e52e4cf9df3a28159bda` | 0.4.3 | 0.4.3 | `mistseed/mistlib`, `mistseed/node`; 8 files, not named | **in use** |
+| tc-web-p2p (private) | `75fec15375b64415b8dd703fbb95f6f0a6241131` | 0.2.0 | 0.2.0 | `mistseed/node`, `mistseed/signaling`; 1 file, not named | **in use** |
+| tc-storage | `7ec8f9e1a30c509c045b4dc54539d68d589d2814` | none | none | none | **not in use**: it has its own code for the shared DID; mistseed is named only in comments and a test title |
+| tc-translate | `ed70e66c8f77a20c5c1bf9b1bb03e50e934bce90` | none | none | none | **not in use**: its move was undone by `b45a17495e78` |
+| tc-travel | `5ca6718104137baf26bcbc7dbcb4d56ad385c0c8` | none | none | none | **not in use**: the move is a [patch](../interop/tc-travel/README.md) that has not been applied |
+| tc-papers | `a187579deb999e81d05e76ae6d4876d43d89c231` | 0.2.0 | 0.2.0 | `src/lib/mist.ts:3` (`mistseed/signaling`); 5 files | **out of scope**: in use, but to be retired |
+| tc-pdf-viewer | `e916d331e26dd3ca69926178c67a7881b659802b` | 0.2.0 | 0.2.0 | `src/services/mistllm.js:3` (`mistseed/signaling`); 3 files | **out of scope**: in use, but to be retired |
+
+The files were found by following static and dynamic imports from the script of `index.html` (for tc-jukebox, an extension, from its
+background and offscreen code). tc-vrsns is in the `vrsns/` directory of its repository. tc-news and tc-town also have mistseed 0.4.4 in
+`interop/room-check/`, a test tool of their own, which is not counted.
+
+`develop` can move on at any time. Compare the commits with `git ls-remote` before using these numbers, and count again the apps that have moved.
+
 ## Scope
 
 The list was made on 2026-12-29 from the head of `develop` (or the default branch, where there is no `develop`) of every
@@ -83,6 +138,7 @@ Not in the table:
 | tc-space | **In use, but not checked yet.** Its move is in its `develop` (`10238db57a5e`, mistseed 0.4.4). The checks of the move as a patch ([interop/tc-space](../interop/tc-space/README.md)) do not count for that commit. It is to be added here in work of its own |
 | tc-translate | **Not passed, because it no longer uses mistseed.** Its move (`05d3e854794f`) was undone by `b45a17495e781275166f9e5a019631ab3ef13de3`, a commit about the deploy workflow that was the head of `develop` on 2026-12-29. Earlier checks of the move do not count for the current head. On 2027-01-01 its head (`ed70e66c8f77`) still had no dependency on mistseed |
 | tc-travel | **Not in use.** Its `develop` (`5ca6718`) has no dependency on mistseed. A patch for the move is ready and checked ([interop/tc-travel](../interop/tc-travel/README.md)), which does not count |
+| tc-storage | **Not in use.** Its `develop` (`7ec8f9e1a30c`) has no dependency on mistseed and no import of it |
 | mistsign, mistvault | Libraries; mistvault uses mistseed only in its interop tests |
 | mistseed | This repository |
 
