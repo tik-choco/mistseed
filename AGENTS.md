@@ -25,6 +25,7 @@ read [llms.txt](llms.txt) and [skills/mistseed/SKILL.md](skills/mistseed/SKILL.m
   `interop/tc-travel/` holds the patch that moves tc-travel to mistseed, not in its `develop`, and checks it ([README](interop/tc-travel/README.md)).
   `interop/tc-vrsns/` does the same as `interop/tc-meeting/` for tc-vrsns in a room, voice included ([README](interop/tc-vrsns/README.md)).
   `interop/apps/` checks every app on mistseed at a fixed commit; the count and the evidence are in [docs/app-checks.md](docs/app-checks.md).
+  Its `imports.mjs` counts the imports of mistseed in the private apps again; never publish what it prints with `--files`.
   `interop/shared-blocks/` opens the apps that share the DID in every order and checks that no other data is lost ([docs/shared-blocks.md](docs/shared-blocks.md)); run it by hand.
   Its `patches/` hold the fixes for four apps, not yet in their `develop`.
 - `src/testing.ts` is the room check that apps use too; `e2e/` runs it on a minimal page.

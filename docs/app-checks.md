@@ -93,6 +93,35 @@ The files were found by following static and dynamic imports from the script of 
 background and offscreen code). tc-vrsns is in the `vrsns/` directory of its repository. tc-news and tc-town also have mistseed 0.4.4 in
 `interop/room-check/`, a test tool of their own, which is not counted.
 
+### The private apps: count the imports again
+
+The table does not name the files of the five private apps. With read access to their repositories, this finds them again at the commits of the table:
+
+```sh
+npm ci
+node interop/apps/imports.mjs            # the number of files and the entry points, compared with the table
+node interop/apps/imports.mjs --files    # also the file and line of each import
+```
+
+Expected, with exit code 0 and the entry points of the table above:
+
+| App | Commit | Files |
+| --- | --- | --- |
+| tc-linkai | `e1b62b7c1914` | 14 |
+| tc-mistllm | `c89b0adbadd6` | 2 |
+| tc-streaming | `18ecdd919b51` | 1 |
+| tc-vrsns | `8f042f273126` | 8 |
+| tc-web-p2p | `75fec15375b6` | 1 |
+
+All five gave these numbers and entry points on 2027-01-01. The script fetches each commit by its full hash into a temporary directory, runs nothing
+of the app, and applies the rules above: it follows imports from the scripts of `index.html` and leaves out imports of types alone, tests and scripts.
+It reads the commits and the expected values from the table of all apps, so change that table when an app has moved on, and this one with it.
+It fails when a number or an entry point differs, a commit cannot be read, or an import of the app's own files cannot be followed.
+
+**The output of `--files` names private files. Do not copy it into this repository, an issue or a public log.** `--only tc-vrsns` checks one app.
+
+### Before using these numbers
+
 `develop` can move on at any time. Compare the commits with `git ls-remote` before using these numbers, and count again the apps that have moved.
 
 ## Scope
