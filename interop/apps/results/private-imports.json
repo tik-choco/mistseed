@@ -1,0 +1,157 @@
+{
+  "ok": true,
+  "mistseedCommit": "2fcef98426d64dde1143281d2f79395194089679",
+  "node": "v22.22.1",
+  "git": "git version 2.53.0",
+  "typescript": "6.0.3",
+  "scripts": {
+    "apps.mjs": "00f6a6e2a2a51aee29d778b05101711df45b20dfbfef3f69d39197d1f94389f1",
+    "import-sites.mjs": "99017a8f3b47ccdd7b983e068327ca76f791ebb04e7d52db60f863a2a83bce9f",
+    "imports.mjs": "a0be01fdd495dde8f0bf80fe489ebfa091f37f3a102fc97e60b70c56a7943b9e"
+  },
+  "runs": [
+    {
+      "command": "node interop/apps/imports.mjs",
+      "exitCode": 0,
+      "startedAt": "2027-01-01T02:16:28.223Z",
+      "ms": 4690,
+      "lines": 5,
+      "sha256": "f5f2d657bf90e477e0a66d81798056bc7746a20d1f5e641e03a4f7a45740b3a1",
+      "output": [
+        "PASS tc-linkai e1b62b7c19143114a5150c4969ec93083883892f: 14 of 14 files; mistseed/avatar, mistseed/avatar/library, mistseed/bus, mistseed/envelope, mistseed/identity, mistseed/mistai, mistseed/node, mistseed/peer, mistseed/profile, mistseed/profile/image, mistseed/signaling",
+        "PASS tc-mistllm c89b0adbadd6f79925bb8c837b22fda6b49d0820: 2 of 2 files; mistseed, mistseed/node",
+        "PASS tc-streaming 18ecdd919b51679a9bf0731c40d59921e300cd66: 1 of 1 files; mistseed/node, mistseed/signaling",
+        "PASS tc-vrsns 8f042f273126ad29a184e52e4cf9df3a28159bda: 8 of 8 files; mistseed/mistlib, mistseed/node",
+        "PASS tc-web-p2p 75fec15375b64415b8dd703fbb95f6f0a6241131: 1 of 1 files; mistseed/node, mistseed/signaling"
+      ]
+    },
+    {
+      "command": "node interop/apps/imports.mjs --files",
+      "exitCode": 0,
+      "startedAt": "2027-01-01T02:16:32.914Z",
+      "ms": 3131,
+      "lines": 41,
+      "sha256": "6c3b32b6f73ae1d4a497fe46d3012901b44b716139aec6ae79f8275a184936d6"
+    }
+  ],
+  "apps": [
+    {
+      "name": "tc-linkai",
+      "commit": "e1b62b7c19143114a5150c4969ec93083883892f",
+      "expected": {
+        "files": 14,
+        "entries": [
+          "mistseed/avatar",
+          "mistseed/avatar/library",
+          "mistseed/bus",
+          "mistseed/envelope",
+          "mistseed/identity",
+          "mistseed/mistai",
+          "mistseed/node",
+          "mistseed/peer",
+          "mistseed/profile",
+          "mistseed/profile/image",
+          "mistseed/signaling"
+        ]
+      },
+      "listed": {
+        "files": 14,
+        "imports": 20,
+        "entries": [
+          "mistseed/avatar",
+          "mistseed/avatar/library",
+          "mistseed/bus",
+          "mistseed/envelope",
+          "mistseed/identity",
+          "mistseed/mistai",
+          "mistseed/node",
+          "mistseed/peer",
+          "mistseed/profile",
+          "mistseed/profile/image",
+          "mistseed/signaling"
+        ]
+      },
+      "match": true
+    },
+    {
+      "name": "tc-mistllm",
+      "commit": "c89b0adbadd6f79925bb8c837b22fda6b49d0820",
+      "expected": {
+        "files": 2,
+        "entries": [
+          "mistseed",
+          "mistseed/node"
+        ]
+      },
+      "listed": {
+        "files": 2,
+        "imports": 3,
+        "entries": [
+          "mistseed",
+          "mistseed/node"
+        ]
+      },
+      "match": true
+    },
+    {
+      "name": "tc-streaming",
+      "commit": "18ecdd919b51679a9bf0731c40d59921e300cd66",
+      "expected": {
+        "files": 1,
+        "entries": [
+          "mistseed/node",
+          "mistseed/signaling"
+        ]
+      },
+      "listed": {
+        "files": 1,
+        "imports": 2,
+        "entries": [
+          "mistseed/node",
+          "mistseed/signaling"
+        ]
+      },
+      "match": true
+    },
+    {
+      "name": "tc-vrsns",
+      "commit": "8f042f273126ad29a184e52e4cf9df3a28159bda",
+      "expected": {
+        "files": 8,
+        "entries": [
+          "mistseed/mistlib",
+          "mistseed/node"
+        ]
+      },
+      "listed": {
+        "files": 8,
+        "imports": 9,
+        "entries": [
+          "mistseed/mistlib",
+          "mistseed/node"
+        ]
+      },
+      "match": true
+    },
+    {
+      "name": "tc-web-p2p",
+      "commit": "75fec15375b64415b8dd703fbb95f6f0a6241131",
+      "expected": {
+        "files": 1,
+        "entries": [
+          "mistseed/node",
+          "mistseed/signaling"
+        ]
+      },
+      "listed": {
+        "files": 1,
+        "imports": 2,
+        "entries": [
+          "mistseed/node",
+          "mistseed/signaling"
+        ]
+      },
+      "match": true
+    }
+  ]
+}

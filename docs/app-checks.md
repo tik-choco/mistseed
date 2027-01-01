@@ -118,6 +118,17 @@ of the app, and applies the rules above: it follows imports from the scripts of 
 It reads the commits and the expected values from the table of all apps, so change that table when an app has moved on, and this one with it.
 It fails when a number or an entry point differs, a commit cannot be read, or an import of the app's own files cannot be followed.
 
+The record of a run of both commands on 2027-01-01 is [private-imports.json](../interop/apps/results/private-imports.json): the commit of mistseed, the
+commands with their exit codes, the SHA-256 of their output, and for each app the expected and the found values. `listed` was counted from
+the lines that `--files` printed, not taken from the summary. Those lines are not in the record, but with read access their hash can be compared:
+
+```sh
+node interop/apps/imports.mjs | sha256sum
+node interop/apps/imports.mjs --files | sha256sum
+```
+
+The hashes stay the same as long as the table and the scripts do. After a change of either, they are only comparable at the recorded commit of mistseed.
+
 **The output of `--files` names private files. Do not copy it into this repository, an issue or a public log.** `--only tc-vrsns` checks one app.
 
 ### Before using these numbers
