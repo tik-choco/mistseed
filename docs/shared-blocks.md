@@ -48,7 +48,8 @@ If the check succeeded but a block could not be deleted, the pointer stays chang
 - After old versions of both tc-storage and another app, a pinned `did-identity.json` and a `tc-shared` may list the same chunk. When the pointer names `tc-shared`, the
   other pin counts, and the key stays. A pin says nothing about who set it. mistseed up to 0.4.4 deleted these blocks. Removing them safely
   is left to tc-chat, which needs its own narrower conditions.
-- tc-chat (`b3db0b3`) counts mistseed's list as a reference, so it keeps blocks whose CID is in it. It should leave this key out, as condition 4 does.
+- tc-chat (`b3db0b3`) counts mistseed's list as a reference, so it keeps the key whenever the CID is in the list, even when nothing needs the blocks.
+  [tc-chat.patch](../interop/shared-blocks/patches/tc-chat.patch) leaves this key out, as condition 4 does. It is not in tc-chat's `develop` yet.
 - References that are encrypted, compressed or not written as the usual text cannot be seen, nor can those in sessionStorage, Cache Storage or files that an app itself
   keeps in the origin private file system.
 - Another app may still store a reference between the last check and the deletion.
@@ -64,7 +65,7 @@ Checked on 2027-01-01 by running each app's own code at the head of `develop`, w
 
 | App | Commit | Deletes blocks that other data needs | Needed |
 | --- | --- | --- | --- |
-| tc-chat | `b3db0b3` | No | Nothing for this fault. See the note on mistseed's list above |
+| tc-chat | `b3db0b3` | No, but keeps the key when mistseed's list names it | [tc-chat.patch](../interop/shared-blocks/patches/tc-chat.patch) |
 | mistseed | `59b703f` | No | Nothing. Apps that call `nodeStorageBackend()` get the fix with the next release |
 | tc-storage | `7ec8f9e` | No | Nothing |
 | tc-vrm-viewer | `fdb922d` | **Yes** | [tc-vrm-viewer.patch](../interop/shared-blocks/patches/tc-vrm-viewer.patch) |
@@ -72,7 +73,7 @@ Checked on 2027-01-01 by running each app's own code at the head of `develop`, w
 | tc-books | `e51835e` | **Yes** | [tc-books.patch](../interop/shared-blocks/patches/tc-books.patch) |
 | tc-music | `3d1a94c` | **Yes** | [tc-music.patch](../interop/shared-blocks/patches/tc-music.patch) |
 
-"Yes" means all six references of the check: a file with the same content, the pin of another copy, IndexedDB, a key-value entry, localStorage and the content of
+"**Yes**" means all six references of the check: a file with the same content, the pin of another copy, IndexedDB, a key-value entry, localStorage and the content of
 another file. **As long as one of these apps is not fixed, the data is lost when that app starts first**, whatever the others do.
 When the record was stored under both names and nothing else needs it, the same apps delete the key but leave one manifest behind, which holds no key.
 
@@ -80,7 +81,8 @@ tc-travel (`5ca6718`) only reads the shared record. This was read in its code, n
 
 ### The patches
 
-Each patch applies to the commit in the table and brings its tests. All four add the same module, `retireRecordBlocks`, in the style of the app. It follows the conditions and the table above. If the page is closed during
+Each patch applies to the commit in the table and brings its tests. The one for tc-chat only leaves mistseed's list out of its own check, both for the current record and for
+those of DIDs that are no longer used. The other four add the same module, `retireRecordBlocks`, in the style of the app. It follows the conditions and the table above. If the page is closed during
 the check, the next start does it again. tc-lingo and tc-books still wait for 5 seconds at most; the check then goes on, and nothing sets the pointer back.
 These apps keep no list of old CIDs, which makes three differences from mistseed:
 
@@ -98,12 +100,12 @@ node interop/shared-blocks/run.mjs                  # about a minute; exit code 
 
 [run.mjs](../interop/shared-blocks/run.mjs) clones the apps at the commits above and builds a page for each that calls the app's own function for resolving the shared
 DID, with the app's own dependencies. In real Chromium it puts a made-up identity and made-up data on an empty origin, opens the apps one after another, and
-compares every block, key-value entry, localStorage entry and the test's database before and after. The network is cut off. It covers nine cases: six in which something else needs
-the blocks, and three in which they must go (the record alone, pinned by tc-storage, and stored under both names).
+compares every block, key-value entry, localStorage entry and the test's database before and after. The network is cut off. It covers eleven cases: seven in which something else needs
+the blocks, one of them with the record also on mistseed's list, and four in which they must go (the record alone, pinned by tc-storage, stored under both names, and on mistseed's list).
 
 - **present**: each app unchanged and alone. The table above comes from this part.
 - **fixed**: the same apps with their patches, and mistseed from the working tree. Each alone, then in all 24 orders of tc-storage, tc-vrm-viewer, tc-chat and mistseed,
-  and in three more that start with tc-lingo, tc-books and tc-music. All 63 cases alone and all 243 in order passed: other data was never changed, and the blocks went when nothing needed them.
+  and in three more that start with tc-lingo, tc-books and tc-music. All 77 cases alone and all 297 in order passed: other data was never changed, and the blocks went when nothing needed them.
 
 Once a patch is in an app's `develop`, set the app's `commit` in `run.mjs` to it, and remove `patch: true` and the patch. Its row in **present** must then pass.
 

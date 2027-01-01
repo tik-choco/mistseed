@@ -1,0 +1,122 @@
+diff --git a/docs/retired-did-keys.md b/docs/retired-did-keys.md
+index 2cc3550..6a65b70 100644
+--- a/docs/retired-did-keys.md
++++ b/docs/retired-did-keys.md
+@@ -25,7 +25,7 @@
+ 
+ 1. 中身が DID の記録と完全に一致し、秘密鍵が DID と合う。
+ 2. 参照するマニフェストが 1 つ以上あり、その名前が `tc-shared` か `did-identity.json` だけで、ほかのファイルの一部ではない。
+-3. CID が、ピン、localStorage、KV、ほかのブロック、IndexedDB のどこにも出てこない。
++3. CID が、ピン、localStorage、KV、ほかのブロック、IndexedDB のどこにも出てこない。ただし、localStorage の `tc-shared-did-identity-old-cids-v1` は数えない。mistseed がこれから消すブロックの一覧で、ブロックを必要とする参照ではないため。
+ 4. 保存から 10 秒以上たっている（保存の途中のものを避けるため）。
+ 
+ KV に写して読み戻した後、鍵のブロック、マニフェストの順に消す。
+diff --git a/src/lib/retiredIdentities.test.ts b/src/lib/retiredIdentities.test.ts
+index 91870bd..c2e8338 100644
+--- a/src/lib/retiredIdentities.test.ts
++++ b/src/lib/retiredIdentities.test.ts
+@@ -245,3 +245,74 @@ describe("replacing an identity", () => {
+     expect(localStorage.getItem(sharedIdentityCidKey)).toBe(sharedIdentityKvPointer);
+   });
+ });
++
++// mistseed keeps the CIDs of old records there until their blocks are deleted.
++describe("records on mistseed's list of blocks to delete", () => {
++  const listKey = "tc-shared-did-identity-old-cids-v1";
++  const reference = JSON.stringify([{ cid: cid("cbor", "a") }]);
++  const pins = (root: string, chunk: string) => put(meta, metaName("pins"), JSON.stringify({ v: 1, roots: { [root]: [root, chunk] } }));
++  const database = (value: unknown) => vi.stubGlobal("indexedDB", {
++    databases: async () => [{ name: "fake-app" }],
++    open: () => {
++      const request: Record<string, unknown> = {};
++      const store = {
++        openCursor: () => {
++          const cursor: Record<string, unknown> = {};
++          queueMicrotask(() => { cursor.result = { key: 1, value, continue: () => { cursor.result = null; (cursor.onsuccess as () => void)(); } }; (cursor.onsuccess as () => void)(); });
++          return cursor;
++        },
++      };
++      request.result = { objectStoreNames: ["files"], transaction: () => ({ objectStore: () => store }), close: () => {} };
++      queueMicrotask(() => (request.onsuccess as () => void)());
++      return request;
++    },
++  });
++  const paths: [string, (root: string) => Promise<unknown>][] = [
++    ["of the current DID", (root) => {
++      localStorage.setItem(sharedIdentityCidKey, root);
++      return ensureSharedDidIdentity({ backend: createIdentityStorageBackend() });
++    }],
++    ["that the pointer no longer names", () => sweep()],
++  ];
++
++  describe.each(paths)("%s", (_, start) => {
++    it("deletes the blocks when nothing else names them", async () => {
++      const json = await newRecord();
++      const { chunk, root } = putRecord(json);
++      const list = `${cid("cbor", "z")} ${root} ${chunk}`;
++      localStorage.setItem(listKey, list);
++      database({ cid: cid("cbor", "b") });
++      await start(root);
++      expect(blocks.size).toBe(0);
++      expect([...meta.values()].map((file) => decoder.decode(file.bytes))).toEqual([json]);
++      // mistseed removes the entry itself on its next start.
++      expect(localStorage.getItem(listKey)).toBe(list);
++    });
++
++    it.each<[string, (chunk: string, json: string) => void]>([
++      ["the pin of another file", (chunk) => pins(cid("cbor", "d"), chunk)],
++      ["localStorage", () => localStorage.setItem("fake-app-files", reference)],
++      ["a localStorage key that only starts like the list's", () => localStorage.setItem(`${listKey}-copy`, reference)],
++      ["a key-value entry", () => put(meta, metaName("fake-app-files"), reference)],
++      ["IndexedDB", () => database(JSON.parse(reference))],
++      ["the content of a file", () => put(blocks, cid("raw", "d"), reference.padEnd(2000))],
++      ["a file with the same content", (chunk, json) => put(blocks, cid("cbor", "d"), manifest("my-backup.json", json.length, chunk))],
++    ])("keeps the blocks for %s", async (_, prepare) => {
++      const json = await newRecord();
++      const { chunk, root } = putRecord(json);
++      localStorage.setItem(listKey, root);
++      prepare(chunk, json);
++      const before = [...blocks];
++      await start(root);
++      expect([...blocks]).toEqual(before);
++    });
++  });
++
++  it("keeps a retired record that is pinned itself", async () => {
++    const { chunk, root } = putRecord(await newRecord());
++    localStorage.setItem(listKey, root);
++    pins(root, chunk);
++    await sweep();
++    expect(blocks.size).toBe(2);
++  });
++});
+diff --git a/src/lib/retiredIdentities.ts b/src/lib/retiredIdentities.ts
+index adc0e75..b040e1b 100644
+--- a/src/lib/retiredIdentities.ts
++++ b/src/lib/retiredIdentities.ts
+@@ -28,6 +28,8 @@ const BASE32 = "abcdefghijklmnopqrstuvwxyz234567";
+ const META_DIR = "mistlib-meta";
+ /** mistlib's file for the key-value entry "pins". */
+ const PINS_FILE = "m_70696e73";
++/** mistseed's list of the CIDs whose blocks it still has to delete. It needs none of them. */
++const OLD_CIDS_KEY = "tc-shared-did-identity-old-cids-v1";
+ 
+ const encoder = new TextEncoder();
+ const latin1 = new TextDecoder("latin1");
+@@ -158,12 +160,14 @@ async function leftoverManifests(dir: FileSystemDirectoryHandle, json: string):
+ const mentions = (text: string, cids: string[]) => cids.some((cid) => text.includes(cid));
+ 
+ /**
+- * Pins, pointers and everything else that the apps keep in localStorage or the key-value store. For the manifest
+- * `shared`, the shared pointer and a pin of its own do not count: tc-storage pins every record that it shares.
++ * Pins, pointers and everything else that the apps keep in localStorage or the key-value store, except mistseed's
++ * list of blocks to delete. For the manifest `shared`, the shared pointer and a pin of its own do not count:
++ * tc-storage pins every record that it shares.
+  */
+ async function isReferenced(cids: string[], shared?: string): Promise<boolean> {
+   for (let index = 0; index < localStorage.length; index++) {
+     const key = localStorage.key(index) ?? "";
++    if (key === OLD_CIDS_KEY) continue;
+     if (shared && key === sharedIdentityCidKey) continue;
+     if (mentions(localStorage.getItem(key) ?? "", cids)) return true;
+   }

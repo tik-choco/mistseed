@@ -1,6 +1,7 @@
 // Page for run.mjs: makes up a shared identity record with other data of the origin, and reads back what is there.
 import { storage_add, storage_add_pinned, storage_get, storage_kv_set } from "@tik-choco/mistlib-web";
 import { createDidIdentity, SHARED_IDENTITY_CID_KEY } from "../../src/identity.js";
+import { OLD_CIDS_KEY } from "../../src/identity-storage.js";
 import { configureNode, ensureNode } from "../../src/node.js";
 
 configureNode({ app: "fake-app" });
@@ -33,7 +34,8 @@ const checkPage = {
     const reference = JSON.stringify({ files: [{ name: "saved", cid: root }] });
     if (kind === "copy") await storage_add("did-identity.json", bytes(record));
     if (kind === "file") file = await storage_add("my-backup.json", bytes(record));
-    if (kind === "pin") file = await storage_add_pinned("did-identity.json", bytes(record));
+    if (kind.startsWith("listed")) localStorage.setItem(OLD_CIDS_KEY, root);
+    if (kind === "pin" || kind === "listed-pin") file = await storage_add_pinned("did-identity.json", bytes(record));
     if (kind === "localStorage") localStorage.setItem("fake-app-files", reference);
     if (kind === "kv") await storage_kv_set("fake-app-files", bytes(reference));
     if (kind === "content") await storage_add("folder.json", bytes(reference));

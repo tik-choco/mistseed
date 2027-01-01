@@ -13,6 +13,8 @@ import { isolatedArgs, LocalRelays } from "../../dist/testing.js";
 const here = fileURLToPath(new URL(".", import.meta.url)), root = join(here, "../..");
 const { values } = parseArgs({ options: { out: { type: "string", default: join(here, "results") } } });
 const POINTER = "kv:tc-shared-did-identity-v1";
+/** What the apps change when they move the record: the pointer and mistseed's list. */
+const MOVED = ["localStorage/tc-shared-did-identity-cid-v1", "localStorage/tc-shared-did-identity-old-cids-v1"];
 
 /** `entry` runs the app's own code that resolves the shared DID. With `patch`, the app needs patches/<app>.patch, which is not in its `develop` yet. */
 const APPS = {
@@ -29,6 +31,7 @@ const APPS = {
   },
   "tc-chat": {
     commit: "b3db0b3", entry: `import { resolveSharedIdentity } from "APP/src/lib/identityStorage.ts"; window.launch = async () => (await resolveSharedIdentity()).did;`,
+    patch: true,
   },
   "mistseed": {
     commit: "59b703f", entry: `import { ensureSharedDidIdentity, nodeStorageBackend } from "APP/src/identity.ts";
@@ -53,9 +56,9 @@ const APPS = {
     patch: true,
   },
 };
-/** Whether the record's blocks must go, or everything must stay. */
-const KINDS = { "alone": "deleted", "own-pin": "deleted", "copy": "deleted",
-  "file": "kept", "pin": "kept", "indexedDB": "kept", "kv": "kept", "localStorage": "kept", "content": "kept" };
+/** Whether the record's blocks must go, or everything must stay. "listed": the record is on mistseed's list of blocks to delete. */
+const KINDS = { "alone": "deleted", "own-pin": "deleted", "copy": "deleted", "listed": "deleted",
+  "file": "kept", "pin": "kept", "indexedDB": "kept", "kv": "kept", "localStorage": "kept", "content": "kept", "listed-pin": "kept" };
 
 const permutations = list => list.length < 2 ? [list] : list.flatMap((first, i) => permutations(list.toSpliced(i, 1)).map(rest => [first, ...rest]));
 const names = Object.keys(APPS), core = names.slice(0, 4), others = names.slice(4);
@@ -125,8 +128,8 @@ try {
       const { after, pointer, file } = await data(async tab => ({ after: await tab.evaluate(() => window.checkPage.snapshot()), pointer: await tab.evaluate(() => window.checkPage.pointer()),
         file: seeded.file && await tab.evaluate(cid => window.checkPage.open(cid), seeded.file) }));
       const record = new Set(seeded.recordBlocks.map(name => `blocks/${name}`));
-      if (record.size !== (["alone", "own-pin"].includes(kind) || KINDS[kind] === "kept" && !seeded.file ? 2 : 3)) problems.push("the data was not stored as expected");
-      const lost = Object.keys(before).filter(name => after[name] !== before[name] && name !== "localStorage/tc-shared-did-identity-cid-v1");
+      if (record.size !== (["alone", "own-pin", "listed"].includes(kind) || KINDS[kind] === "kept" && !seeded.file ? 2 : 3)) problems.push("the data was not stored as expected");
+      const lost = Object.keys(before).filter(name => after[name] !== before[name] && !MOVED.includes(name));
       if (pointer !== POINTER) problems.push("the pointer was not moved");
       if (lost.some(name => !record.has(name))) problems.push("unrelated data changed");
       const left = [...record].filter(name => !lost.includes(name));
